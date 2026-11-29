@@ -39,9 +39,9 @@ export default function GestionPaiePage() {
               </div>
               <HeroFact
                 className={s.heroScene}
-                label="Salarié non cadre à 2 500 € brut"
+                ask="Combien coûte un salarié à 2 500 € brut ?"
                 value="3 172,65 €"
-                note="coût mensuel pour l’employeur, détaillé ligne par ligne dans le simulateur ci-dessous."
+                note="par mois pour l’employeur, non cadre. Le détail ligne par ligne est juste en dessous."
               />
             </div>
             <div className={s.demo} id="bulletin">

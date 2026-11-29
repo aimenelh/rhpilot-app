@@ -1,5 +1,6 @@
 import Link from "next/link";
 import Image from "next/image";
+import { HeroFact } from "@/components/landing/HeroFact";
 import { MarketingCTA, MarketingPage, PageIntro } from "@/components/landing/MarketingPage";
 import s from "@/components/landing/MarketingV2.module.css";
 import p from "@/components/landing/InnerPages.module.css";
@@ -72,6 +73,7 @@ export default function SecurityPage() {
         title="Sécurité et protection des données"
         intro="Comment RH Pilot héberge, cloisonne et protège les données RH de votre entreprise, et avec quels sous-traitants."
         tone="paper"
+        scene={<HeroFact tone="paper" ask="Où sont hébergées nos données ?" value="Dans l’Union européenne, à Francfort." note="Base de données et application. Les sous-traitants sont listés plus bas." />}
       />
 
       <section className={p.section}>

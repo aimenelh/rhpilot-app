@@ -2,13 +2,20 @@
 
 import Link from "next/link";
 import { useEffect, useRef } from "react";
+import { Bell } from "lucide-react";
+import { Logomark } from "@/components/Brand";
 import { ProductWindow } from "./home/ProductWindow";
 import s from "./HeroReveal.module.css";
 
 // Haut de page : l'aplat corail, « Gardez le fil. » souligné par le fil blanc,
 // puis le tableau de bord de l'application tel qu'il est, avec une entreprise
-// fictive dont les dates suivent le jour de la visite. Pas de cartes flottantes
-// ni de compteurs animés : le produit seul.
+// fictive dont les dates suivent le jour de la visite. Autour, deux moments du
+// même écran : un rappel qui part, une question posée au Copilote. Les noms et
+// les dates sont ceux du tableau de bord affiché.
+
+const DAY = 86_400_000;
+const dayMonth = (todayIso: string, days: number) =>
+  new Date(new Date(todayIso).getTime() + days * DAY).toLocaleDateString("fr-FR", { day: "numeric", month: "long", timeZone: "Europe/Paris" });
 
 export function HeroReveal({ today }: { today: string }) {
   const root = useRef<HTMLElement>(null);
@@ -105,7 +112,31 @@ export function HeroReveal({ today }: { today: string }) {
       </div>
 
       <div className={s.stage}>
-        <ProductWindow today={today} />
+        <div className={s.scene}>
+          <ProductWindow today={today} />
+
+          <div className={`${s.float} ${s.toast}`} aria-hidden="true">
+            <Bell size={16} strokeWidth={2.2} />
+            <p>
+              <strong>Rappel envoyé à Thomas</strong>
+              Préparer le premier jour de Léa, pour le {dayMonth(today, 5)}.
+            </p>
+          </div>
+
+          <figure className={`${s.float} ${s.copilot}`}>
+            <figcaption className={s.copilotHead}>
+              <Logomark size={30} />
+              <span>
+                <strong>Copilote RH</strong>
+                Répond à partir de votre espace
+              </span>
+            </figcaption>
+            <p className={s.ask}>Qui termine sa période d’essai ce mois-ci ?</p>
+            <p className={s.answer}>
+              Karim Benali, le {dayMonth(today, 9)}. Le point avec lui est prévu le {dayMonth(today, 6)}.
+            </p>
+          </figure>
+        </div>
         <p className={s.caption}>Le tableau de bord de RH Pilot, avec une entreprise fictive.</p>
       </div>
     </section>

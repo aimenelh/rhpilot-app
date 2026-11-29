@@ -17,7 +17,7 @@ export default function TarifsPage() {
       <PageIntro
         title="Tarifs"
         intro="Gratuit jusqu’à 3 salariés. Au-delà, l’offre Pro coûte 15 € HT par mois, plus 3 € HT par salarié suivi."
-        scene={<HeroFact label="Pour 12 salariés, avec l’offre Pro" value="51 € HT" note="par mois : 15 € d’abonnement et 3 € par salarié suivi. Les comptes salariés ne sont pas facturés." />}
+        scene={<HeroFact ask="Combien pour 12 salariés ?" value="51 € HT" note="par mois avec l’offre Pro : 15 € d’abonnement et 3 € par salarié suivi." />}
       />
       <section className={p.section}>
         <div className={s.wrap}>

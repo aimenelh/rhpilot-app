@@ -34,7 +34,7 @@ export function SoftwareOverview({ today }: { today: string }) {
               </div>
               <HeroFact
                 className={h.heroScene}
-                label="Pour une embauche"
+                ask="Léa arrive dans dix jours. On prépare quoi ?"
                 value="8 étapes"
                 note="datées et attribuées, du contrat de travail au suivi de la visite médicale."
               />
