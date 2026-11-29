@@ -41,6 +41,14 @@ jobs:
           distribution: temurin
           java-version: 17
       - run: npm ci
+      # Temporaire : relève les empreintes des versions publiées le 26 novembre 2026 pour les figer ensuite.
+      - name: Empreintes des versions Dsn-Val publiées
+        continue-on-error: true
+        shell: bash
+        run: |
+          for url in https://dsn-val.net-entreprises.fr/2026.1/autocontrole-dsn-val_linux_2026.1.0.19_64.zip https://dsn-val.net-entreprises.fr/2027.1/autocontrole-dsn-val_linux_2027.1.0.6_64.zip; do
+            curl --fail --location --retry 3 --max-time 180 "$url" --output "$RUNNER_TEMP/candidate.zip" && echo "EMPREINTE $(sha256sum "$RUNNER_TEMP/candidate.zip" | cut -d' ' -f1) $url"
+          done
       - name: Install pinned official Dsn-Val
         shell: bash
         run: |
