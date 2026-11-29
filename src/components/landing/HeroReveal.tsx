@@ -101,6 +101,17 @@ export function HeroReveal({ today }: { today: string }) {
             endroit. Vous notez une embauche, une fin d’essai ou une visite médicale, et les étapes, les dates et
             les rappels suivent.
           </p>
+          {/* Assis sur le bord haut de la fenêtre, entre le texte et les boutons */}
+          <span className={s.perch} aria-hidden="true">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              className={s.sitter}
+              src={PERSONNAGES.assisJambeTendue.src}
+              width={PERSONNAGES.assisJambeTendue.width}
+              height={PERSONNAGES.assisJambeTendue.height}
+              alt=""
+            />
+          </span>
           <div className={s.actions}>
             <Link href="/sign-up" className={s.primary}>
               Créer mon espace gratuit
@@ -114,15 +125,6 @@ export function HeroReveal({ today }: { today: string }) {
 
       <div className={s.stage}>
         <div className={s.scene}>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            className={s.sitter}
-            src={PERSONNAGES.assisJambeTendue.src}
-            width={PERSONNAGES.assisJambeTendue.width}
-            height={PERSONNAGES.assisJambeTendue.height}
-            alt=""
-            aria-hidden="true"
-          />
           <ProductWindow today={today} />
 
           <div className={`${s.float} ${s.toast}`} aria-hidden="true">

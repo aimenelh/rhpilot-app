@@ -6,6 +6,8 @@
 .hero {
   --coral: #c8361f;
   --ink: #17181c;
+  /* écart entre le texte et la fenêtre, partagé avec le personnage assis */
+  --stage-gap: clamp(44px, 6vh, 72px);
   position: relative;
   isolation: isolate;
   overflow: clip;
@@ -87,6 +89,30 @@
   margin-top: 28px;
   animation: fadeUp 0.9s calc(var(--intro-offset, 0s) + 0.45s) cubic-bezier(0.16, 1, 0.3, 1) both;
 }
+/*
+  Le personnage assis. .perch est une colonne sans largeur : space-between la
+  centre dans le vide entre le texte et les boutons, au niveau du bas du texte.
+  L'image descend ensuite de --stage-gap, moins la hauteur de son assise
+  (63,3 % du dessin), pour que les fesses touchent le bord de la fenêtre et que
+  la jambe pende devant la barre du haut.
+*/
+.perch {
+  position: relative;
+  flex: none;
+  align-self: flex-end;
+  width: 0;
+  height: 0;
+}
+.sitter {
+  --h: clamp(140px, 11vw, 168px);
+  position: absolute;
+  top: calc(var(--stage-gap) - var(--h) * 0.633);
+  left: calc(var(--h) * -0.316);
+  width: auto;
+  max-width: none;
+  height: var(--h);
+  animation: popIn 0.8s calc(var(--intro-offset, 0s) + 0.9s) cubic-bezier(0.2, 0.9, 0.3, 1.15) both;
+}
 .lead {
   max-width: 560px;
   margin: 0;
@@ -136,22 +162,12 @@
   position: relative;
   z-index: 1;
   width: min(1200px, calc(100% - 80px));
-  margin: clamp(44px, 6vh, 72px) auto 0;
+  margin: var(--stage-gap) auto 0;
   padding-bottom: 56px;
   animation: fadeUp 1s calc(var(--intro-offset, 0s) + 0.6s) cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 .scene {
   position: relative;
-}
-/* assis sur le bord haut de la fenêtre, la jambe dans le vide */
-.sitter {
-  position: absolute;
-  z-index: 4;
-  left: calc(50% - 20px);
-  bottom: calc(100% - 14px);
-  width: auto;
-  height: 132px;
-  animation: popIn 0.8s calc(var(--intro-offset, 0s) + 0.9s) cubic-bezier(0.2, 0.9, 0.3, 1.15) both;
 }
 /* Deux moments du même écran, posés sur ses bords */
 .float {
@@ -260,8 +276,9 @@
   .toast { right: 16px; }
   .copilot { left: 16px; }
 }
+/* En dessous, le vide entre le texte et les boutons devient trop étroit */
 @media (max-width: 1180px) {
-  .sitter { display: none; }
+  .perch { display: none; }
 }
 @media (max-width: 960px) {
   .copilot { bottom: 24px; width: 290px; }
@@ -287,7 +304,6 @@
   .secondary { text-align: center; }
   .stage { margin-top: 40px; padding-bottom: 40px; }
   .toast { display: none; }
-  .sitter { display: block; left: auto; right: 18px; height: 96px; bottom: calc(100% - 10px); }
   .copilot {
     position: relative;
     left: auto;
