@@ -10,7 +10,8 @@ export type DemoInput = {
 };
 
 export const DEFAULT_DEMO_INPUT: DemoInput = { gross: 2500, cadre: false, healthMonthly: 60, healthEmployerRate: 50, atmpRate: 2.08 };
-export const DEMO_LIMITS = { grossMin: 1823, grossMax: 6000, atmpMin: 0.5, atmpMax: 6 };
+// Minimum : Smic mensuel au 1er décembre 2026 (1 897,35 €), arrondi à l’euro supérieur.
+export const DEMO_LIMITS = { grossMin: 1898, grossMax: 6000, atmpMin: 0.5, atmpMax: 6 };
 
 export type DemoReference = { title: string; href: string };
 export type DemoSide = { amount: number; rate: number | null };

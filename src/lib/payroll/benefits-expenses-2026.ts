@@ -29,7 +29,9 @@ export function calculateMealBenefit2026(input: {
   assertFiniteNonNegative(employeeContribution, "La participation du salarié par repas");
 
   const date = input.benefitDate ?? new Date(Date.UTC(2026, 6, 1));
-  const hcrValue = date < new Date(Date.UTC(2026, 5, 1)) ? 4.25 : 4.35;
+  // Avantage nourriture HCR = minimum garanti : 4,25 € puis 4,35 € au 1er juin 2026,
+  // 4,39 € au 1er décembre 2026 (décret n° 2026-1082 du 25 novembre 2026).
+  const hcrValue = date < new Date(Date.UTC(2026, 5, 1)) ? 4.25 : date < new Date(Date.UTC(2026, 11, 1)) ? 4.35 : 4.39;
   const forfait = input.hcr ? hcrValue : 5.5;
   const perMealBenefit = employeeContribution >= forfait / 2 ? 0 : Math.max(0, forfait - employeeContribution);
   const amount = roundMoney(input.meals * perMealBenefit);

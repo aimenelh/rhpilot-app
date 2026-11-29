@@ -258,7 +258,7 @@ export function LivePayslip({ initial, focus = "contributions" }: { initial: Dem
           style={{ ["--p" as string]: `${((input.gross - DEMO_LIMITS.grossMin) / (DEMO_LIMITS.grossMax - DEMO_LIMITS.grossMin)) * 100}%` }}
         />
         <p id={`${uid}-gross-hint`} className={s.hint}>
-          Du Smic (1 823 €) à 6 000 €.
+          Du Smic (1 897 €) à 6 000 €.
         </p>
 
         <div className={s.switch} role="group" aria-label="Statut du salarié">

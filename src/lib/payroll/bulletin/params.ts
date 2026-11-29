@@ -42,14 +42,21 @@ export const ENGINE_LAST_SUPPORTED_DAY = "2026-12-31";
 
 export const PMSS: readonly Dated<number>[] = [
   { from: "2026-01-01", value: 4005, source: "Arrêté portant fixation du plafond de la sécurité sociale pour 2026 (PASS 48 060 €, PMSS 4 005 €)" },
+  // Valeur annoncée, pas encore arrêtée : sans effet tant qu'ENGINE_LAST_SUPPORTED_DAY
+  // reste au 31 décembre 2026. À confirmer par l'arrêté attendu avant le 31 décembre.
+  { from: "2027-01-01", value: 4075, source: "BOSS, communiqué du 16 octobre 2026 : plafond 2027 revalorisé de 1,74 % (PASS 48 900 €, PMSS 4 075 €), arrêté à paraître" },
 ];
 
 export const SMIC_HOURLY: readonly Dated<number>[] = [
   { from: "2026-01-01", value: 12.02, source: "Décret portant relèvement du salaire minimum de croissance au 1er janvier 2026 (12,02 €/h)" },
   { from: "2026-06-01", value: 12.31, source: "Revalorisation automatique du Smic au 1er juin 2026 (12,31 €/h, +2,41 %)" },
+  { from: "2026-12-01", value: 12.51, source: "Décret n° 2026-1082 du 25 novembre 2026 (JO du 26 novembre 2026) : Smic à 12,51 €/h au 1er décembre 2026 (+1,6 %, revalorisation anticipée et coup de pouce)" },
 ];
 
-/** Smic retenu pour la RGDU lorsqu'un texte le fige pour l'année civile. */
+/**
+ * Smic retenu pour la RGDU lorsqu'un texte le fige pour l'année civile. Les
+ * hausses du 1er juin et du 1er décembre 2026 ne changent pas cette valeur.
+ */
 export const RGDU_SMIC_HOURLY: readonly Dated<number>[] = [
   { from: "2026-01-01", value: 12.02, source: "Décret n° 2026-509 du 12 juin 2026 : Smic du 1er janvier retenu pour toute l'année 2026" },
 ];

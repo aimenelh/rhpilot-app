@@ -335,14 +335,15 @@ const GRID = [
   { code: "E2", label: "Employé, niveau 2", cents: 196000 },
   { code: "AM", label: "Agent de maîtrise", cents: 224000 },
 ];
-const SMIC_JUNE_2026 = { hourlyGrossCents: 1231, monthlyGrossCentsAt35Hours: 186702, monthlyHoursAt35Hours: 151.67, ruleCode: "SMIC_GROSS", ruleVersionId: "smic-2026-06" };
+// Smic au 1er décembre 2026 : décret n° 2026-1082 du 25 novembre 2026.
+const SMIC_DECEMBER_2026 = { hourlyGrossCents: 1251, monthlyGrossCentsAt35Hours: 189735, monthlyHoursAt35Hours: 151.67, ruleCode: "SMIC_GROSS", ruleVersionId: "smic-2026-12" };
 
 export function MinimumDemo() {
   const [level, setLevel] = useState(GRID[0].code);
-  const [gross, setGross] = useState(1860);
+  const [gross, setGross] = useState(1900);
   const row = GRID.find((item) => item.code === level) ?? GRID[0];
   const result = resolveMinimumSalary({
-    smic: SMIC_JUNE_2026,
+    smic: SMIC_DECEMBER_2026,
     collectiveMinimum: { status: "APPLICABLE", classificationCode: row.code, monthlyMinimumCents: row.cents, differenceCents: gross * 100 - row.cents, compliant: gross * 100 >= row.cents },
     monthlyHours: 151.67,
     monthlyGrossCents: Math.round(gross * 100),
@@ -374,7 +375,7 @@ export function MinimumDemo() {
               <p className={s.verdict} data-ok={result.compliant}>
                 {result.compliant ? `Salaire conforme, ${money(result.differenceCents / 100)} au-dessus du minimum.` : `Salaire inférieur de ${money(-result.differenceCents / 100)} au minimum. L’écart est signalé avant le calcul.`}
               </p>
-              {result.source === "SMIC" ? <p className={s.note}>Ce minimum conventionnel est inférieur au Smic depuis la revalorisation du 1er juin. Le Smic s’applique.</p> : null}
+              {result.source === "SMIC" ? <p className={s.note}>Ce minimum conventionnel est inférieur au Smic depuis la revalorisation du 1er décembre 2026. Le Smic s’applique.</p> : null}
             </>
           ) : (
             <p className={s.note}>{result.message}</p>
