@@ -1,10 +1,8 @@
-import Link from "next/link";
 import { MarketingHeader } from "./MarketingHeader";
 import { MarketingFooter } from "./MarketingFooter";
 import { ClosingCta } from "./ClosingCta";
-import { InteractiveDemo } from "./InteractiveDemo";
 import { SoftwareSandbox } from "./SoftwareSandbox";
-import { CopilotScene } from "./CopilotScene";
+import { HeroFact } from "./HeroFact";
 import h from "./payroll/PayrollHub.module.css";
 
 // Page « Le logiciel » : on l'essaie avant de le lire. Les ancres #parcours,
@@ -17,7 +15,7 @@ const BEYOND = [
   { title: "Les données reprises en paie", text: "Les salariés, leurs absences et leurs arrêts enregistrés ici sont repris dans le calcul de la paie, sur le palier Pro." },
 ];
 
-export function SoftwareOverview() {
+export function SoftwareOverview({ today }: { today: string }) {
   return (
     <div className={h.page}>
       <MarketingHeader />
@@ -30,19 +28,19 @@ export function SoftwareOverview() {
                   Découvrir le logiciel
                 </h1>
                 <p className={h.intro}>
-                  Essayez RH Pilot ici, sans créer de compte. Écrivez un événement, une embauche par exemple : le
-                  logiciel prépare le parcours daté, le range dans la fiche du salarié et dans le calendrier.
+                  Essayez RH Pilot ici, sans créer de compte. Ajoutez une embauche, une fin de période d’essai ou une
+                  visite médicale : le parcours daté apparaît dans la liste, dans l’équipe et dans le calendrier.
                 </p>
               </div>
-              <CopilotScene
-                figure="suivi"
+              <HeroFact
                 className={h.heroScene}
-                ask={{ persona: "nadia", text: "Karim finit sa période d’essai le 20 octobre." }}
-                answer="Entretien prévu le 16, délai de prévenance vérifié."
+                label="Pour une embauche"
+                value="8 étapes"
+                note="datées et attribuées, du contrat de travail au suivi de la visite médicale."
               />
             </div>
-            <div className={h.demo}>
-              <SoftwareSandbox />
+            <div className={h.demo} id="demo">
+              <SoftwareSandbox today={today} />
             </div>
           </div>
         </section>
@@ -63,20 +61,6 @@ export function SoftwareOverview() {
           </div>
         </section>
 
-        <section id="demo" className={h.topics} aria-labelledby="software-tour-title">
-          <div className={h.inner}>
-            <h2 id="software-tour-title" className={h.h2Small}>
-              Visite guidée du logiciel
-            </h2>
-            <p className={h.lead}>Les écrans de RH Pilot, étape par étape, avec les données d’une entreprise de démonstration.</p>
-            <div className={h.demo}>
-              <InteractiveDemo />
-            </div>
-            <p className={h.sources}>
-              Les mêmes écrans existent en <Link href="/tutoriels">tutoriels vidéo</Link>, si vous préférez regarder.
-            </p>
-          </div>
-        </section>
       </main>
       <ClosingCta />
       <MarketingFooter />

@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { MarketingPage, PageIntro, MarketingCTA } from "@/components/landing/MarketingPage";
-import { CopilotScene } from "@/components/landing/CopilotScene";
 import { FounderVideo } from "@/components/landing/FounderChapter";
 import s from "@/components/landing/MarketingV2.module.css";
 import p from "@/components/landing/InnerPages.module.css";
@@ -18,7 +17,7 @@ export default function AProposPage() {
       <PageIntro
         title="À propos de RH Pilot"
         intro="RH Pilot est conçu et développé à Montpellier par Aimen El Housseini, après un Bachelor et un Master RH en alternance."
-        scene={<CopilotScene figure="fondateur" thought="Pourquoi on court autant, pour avancer si peu ?" />}
+        tone="paper"
       />
 
       <section className={p.section}>

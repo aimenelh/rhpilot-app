@@ -1,5 +1,5 @@
 /**
- * Contrôle juridique d'une règle maison, avant son activation.
+ * Contrôle juridique d'une règle de congés, avant son activation.
  *
  * Déterministe : chaque constat renvoie à un article du Code du travail.
  * Un constat bloquant empêche l'activation ; un avertissement demande une

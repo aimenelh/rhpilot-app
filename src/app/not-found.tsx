@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { MarketingPage, PageIntro } from "@/components/landing/MarketingPage";
-import { CopilotScene } from "@/components/landing/CopilotScene";
 import s from "@/components/landing/MarketingV2.module.css";
 
 export default function NotFound() {
@@ -9,7 +8,7 @@ export default function NotFound() {
       <PageIntro
         title="Page introuvable"
         intro="L’adresse demandée n’existe pas ou a changé. Vous pouvez revenir à l’accueil ou découvrir le logiciel."
-        scene={<CopilotScene figure="perdu" />}
+        tone="paper"
       >
         <div className={s.actions}>
           <Link href="/" className={s.primary}>

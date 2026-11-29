@@ -260,10 +260,6 @@ export function TutorialGuide() {
                 </div>
                 {phase === "intro" && <p className={styles.coverDuration}>{active.duration}</p>}
               </div>
-              <div className={styles.coverArt} aria-hidden="true">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src="/illustrations/copilotes/tutoriels.svg" alt="" width={320} height={400} />
-              </div>
             </div>
           )}
           {phase === "video" && (

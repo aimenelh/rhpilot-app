@@ -6,11 +6,12 @@ import { MarketingHeader } from "./MarketingHeader";
 import { MarketingFooter } from "./MarketingFooter";
 import s from "./MarketingV2.module.css";
 import { ProductStory } from "./ProductStory";
-import { CopilotCards } from "./CopilotCards";
+import { ModulesSection } from "./home/ModulesSection";
 import { FounderChapter } from "./FounderChapter";
 import { ClosingCta } from "./ClosingCta";
 
-export function LandingPage() {
+/** `today` vient du serveur : la page et l’hydratation partagent la même date. */
+export function LandingPage({ today }: { today: string }) {
   return (
     <div className={s.site} data-landing-motion>
       <LandingMotion />
@@ -18,10 +19,10 @@ export function LandingPage() {
       <BrandIntro />
       <MarketingHeader />
       <main id="main-content">
-        <HeroReveal />
-        <CopilotCards />
+        <HeroReveal today={today} />
+        <ModulesSection today={today} />
+        <ProductStory today={today} />
         <FounderChapter />
-        <ProductStory />
         <section className={`${s.section} ${s.case}`}>
           <div className={`${s.wrap} ${s.faqGrid}`}>
             <div>

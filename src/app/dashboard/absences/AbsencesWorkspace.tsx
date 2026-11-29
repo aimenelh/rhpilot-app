@@ -71,7 +71,7 @@ export type AbsenceWorkspaceItem = {
   workAccidentDate: string | null;
   returnDate: string | null;
   returnReasonCode: string | null;
-  /** Verdict des règles maison pour une demande en attente. */
+  /** Verdict des règles de congés pour une demande en attente. */
   ruleVerdict: VerdictSummary | null;
   /** Dernière décision prise sur une demande gouvernée par une règle. */
   ruleDecision: { decision: string; decidedBy: string; followedRules: boolean; hrExplanation: string; createdAt: string } | null;
@@ -755,8 +755,8 @@ function AbsenceDrawer({ mode, absence, employees, isAdmin, isPending, onClose, 
 }
 
 const VERDICT_META: Record<string, { short: string; title: string; tone: string; border: string }> = {
-  APPROVE: { short: "Conforme aux règles", title: "Conforme aux règles maison", tone: "text-accent-teal", border: "border-l-accent-teal" },
-  REFUSE: { short: "Refus proposé", title: "Les règles maison proposent de refuser", tone: "text-accent-rose", border: "border-l-accent-rose" },
+  APPROVE: { short: "Conforme aux règles", title: "Conforme aux règles de congés", tone: "text-accent-teal", border: "border-l-accent-teal" },
+  REFUSE: { short: "Refus proposé", title: "Les règles de congés proposent de refuser", tone: "text-accent-rose", border: "border-l-accent-rose" },
   REVIEW: { short: "À arbitrer", title: "À arbitrer par vous", tone: "text-accent-amber", border: "border-l-accent-amber" },
 };
 
@@ -787,13 +787,13 @@ function HouseRulePanel({ absence }: { absence: AbsenceWorkspaceItem }) {
   if (!decision) return null;
   const when = new Date(decision.createdAt).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
   const text = decision.decidedBy === "RULE"
-    ? `Validée automatiquement le ${when}, selon les règles maison.`
+    ? `Validée automatiquement le ${when}, selon les règles de congés.`
     : decision.followedRules
-      ? `${decision.decision === "VALIDATED" ? "Validée" : "Refusée"} le ${when}, comme le proposaient les règles maison.`
-      : `${decision.decision === "VALIDATED" ? "Validée" : "Refusée"} le ${when}, à l’encontre de la proposition des règles maison.`;
+      ? `${decision.decision === "VALIDATED" ? "Validée" : "Refusée"} le ${when}, comme le proposaient les règles de congés.`
+      : `${decision.decision === "VALIDATED" ? "Validée" : "Refusée"} le ${when}, à l’encontre de la proposition des règles de congés.`;
   return (
     <div className="border-b border-surface-border px-5 py-4">
-      <h3 className="text-sm font-semibold text-ink">Règles maison</h3>
+      <h3 className="text-sm font-semibold text-ink">Règles de congés</h3>
       <p className="mt-1.5 text-xs leading-5 text-ink-soft">{text}</p>
       <p className="mt-1 text-xs leading-5 text-ink-faint">Au moment de la décision : {decision.hrExplanation}</p>
     </div>

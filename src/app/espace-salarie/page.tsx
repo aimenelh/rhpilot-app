@@ -2,7 +2,6 @@ import Image from "next/image";
 import Link from "next/link";
 import { MarketingCTA, MarketingPage } from "@/components/landing/MarketingPage";
 import { BandThread } from "@/components/landing/BandThread";
-import { CopilotScene } from "@/components/landing/CopilotScene";
 import s from "@/components/landing/MarketingV2.module.css";
 import p from "@/components/landing/InnerPages.module.css";
 import e from "./espace-salarie.module.css";
@@ -176,7 +175,6 @@ export default function EmployeeSpaceMarketingPage() {
             <Link href="/questions" className={s.textLink}>
               Toutes les questions
             </Link>
-            <CopilotScene figure="espace" tone="light" side="left" className={e.faqScene} />
           </div>
           <div className={s.faq}>
             <details>

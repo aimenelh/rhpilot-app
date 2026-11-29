@@ -5,7 +5,6 @@ import {
   MarketingCTA,
 } from "@/components/landing/MarketingPage";
 import { BandThread } from "@/components/landing/BandThread";
-import { CopilotScene } from "@/components/landing/CopilotScene";
 import p from "@/components/landing/InnerPages.module.css";
 export function ArticleLayout({
   category,
@@ -40,7 +39,6 @@ export function ArticleLayout({
                 <time dateTime="2026-09-29">29 septembre 2026</time>
               </p>
             </div>
-            <CopilotScene figure="ressources" className={p.readingScene} />
           </div>
         </header>
         <div className={p.articleBody}>

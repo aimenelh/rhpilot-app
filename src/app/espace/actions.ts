@@ -128,7 +128,7 @@ export async function requestAbsence(_state: EspaceActionState, formData: FormDa
     await tx.auditLog.create({ data: { id: randomUUID(), organizationId: account.organizationId, actorUserId: user.id, action: "absence.requested_by_employee", entityType: "Absence", entityId: absenceId, metadata: { employeeId: account.employeeId, type, withJustification: Boolean(stored) } } });
   });
 
-  // Règles maison : une demande conforme à des règles en validation automatique est accordée tout de suite.
+  // Règles de congés : une demande conforme à des règles en validation automatique est accordée tout de suite.
   // Un problème ici ne bloque jamais la demande, qui reste alors au RH.
   const houseRules = await applyHouseRulesToNewRequest(account.organizationId, absenceId).catch(() => ({ autoApproved: false, employeeExplanation: null }));
 

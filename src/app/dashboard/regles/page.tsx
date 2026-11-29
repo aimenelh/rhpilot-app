@@ -8,7 +8,7 @@ import { parseLeaveRuleSpec } from "@/lib/hr-rules/spec";
 import { isRuleTranslationEnabled } from "@/lib/hr-rules/translate";
 import RulesWorkspace, { type RuleListItem } from "./RulesWorkspace";
 
-export const metadata = { title: "Règles maison" };
+export const metadata = { title: "Règles de congés" };
 export const dynamic = "force-dynamic";
 
 export default async function HouseRulesPage() {
@@ -60,9 +60,9 @@ export default async function HouseRulesPage() {
       <div className="flex flex-col gap-2 lg:flex-row lg:items-end lg:justify-between">
         <div>
           <p className="text-xs font-semibold uppercase tracking-wider text-brand-primary">Gestion RH</p>
-          <h1 className="mt-1 text-2xl font-semibold text-ink">Règles maison</h1>
+          <h1 className="mt-1 text-2xl font-semibold text-ink">Règles de congés</h1>
           <p className="mt-1 max-w-3xl text-sm text-ink-soft">
-            Écrivez vos règles de congés comme vous les expliqueriez à un salarié. RH Pilot vérifie qu’elles tiennent juridiquement, les teste sur votre passé, puis les applique pareil pour tout le monde.
+            Fixez vos règles de congés : périodes, nombre d’absents en même temps, délai de prévenance, priorités. Chaque règle est contrôlée au regard du Code du travail et testée sur vos décisions de l’année avant de s’appliquer, de la même façon pour tout le monde.
           </p>
         </div>
       </div>

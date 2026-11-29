@@ -27,7 +27,7 @@ const NAV_ITEMS: NavItem[] = [
   { href: "/dashboard/events", label: "Parcours RH", icon: Route },
   { href: "/dashboard/calendar", label: "Calendrier", icon: CalendarDays },
   { href: "/dashboard/absences", label: "Congés & absences", icon: Leaf, adminOnly: true },
-  { href: "/dashboard/regles", label: "Règles maison", icon: ScrollText, adminOnly: true },
+  { href: "/dashboard/regles", label: "Règles de congés", icon: ScrollText, adminOnly: true },
   { href: "/dashboard/documents", label: "Documents", icon: FileText, adminOnly: true },
   // Paie en accès anticipé : visible pour les seules organisations pilotes (lib/payrollAccess).
   { href: "/dashboard/payroll", label: "Paie", icon: WalletCards, adminOnly: true, payrollOnly: true },

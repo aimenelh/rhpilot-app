@@ -1,5 +1,5 @@
 /**
- * Règles maison : la forme structurée d'une règle de congés écrite par le RH.
+ * Règles de congés : la forme structurée d'une règle de congés écrite par le RH.
  *
  * L'IA ne fait que proposer cette structure à partir du texte ; le RH la relit
  * et la valide. Ensuite, seul le code de ce dossier l'applique : aucune
@@ -10,7 +10,7 @@
 
 export const RULE_SPEC_VERSION = 1 as const;
 
-/** Les seules absences qu'une règle maison peut encadrer. */
+/** Les seules absences qu'une règle de congés peut encadrer. */
 export const GOVERNED_ABSENCE_TYPES = ["PAID_LEAVE", "RTT", "UNPAID_LEAVE"] as const;
 export type GovernedAbsenceType = (typeof GOVERNED_ABSENCE_TYPES)[number];
 

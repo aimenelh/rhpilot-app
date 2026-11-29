@@ -131,7 +131,7 @@ export default function RulesWorkspace({ rules, employees, absences, legalContex
     const source = text.trim();
     if (!source) return;
     startTransition(async () => {
-      const result = await translateRule(source).catch(() => ({ ok: false as const, error: "La traduction n'a pas abouti. Réessayez." }));
+      const result = await translateRule(source).catch(() => ({ ok: false as const, error: "Le pré-remplissage n'a pas abouti. Réessayez, ou réglez les champs vous-même." }));
       if (!result.ok) {
         setNotice({ tone: "error", text: result.error });
         return;
@@ -196,38 +196,53 @@ export default function RulesWorkspace({ rules, employees, absences, legalContex
 
       <section className="rounded-xl border border-surface-border bg-white shadow-card">
         <div className="px-5 pb-5 pt-5 sm:px-6">
-          <label htmlFor="rule-text" className="text-sm font-semibold text-ink">{draft?.lineageId ? `Modifier « ${draft.title} »` : "Écrire une règle"}</label>
-          <p className="mt-1 text-sm text-ink-soft">Une règle par texte, en une ou deux phrases. RH Pilot la traduit, vous relisez avant qu’elle s’applique.</p>
-          <textarea
-            id="rule-text"
-            value={text}
-            onChange={(event) => setText(event.target.value)}
-            rows={3}
-            maxLength={1200}
-            placeholder="L'été, pas plus de deux personnes de la même équipe en congé en même temps…"
-            className={`${SERIF} mt-4 block w-full resize-y rounded-lg border border-surface-border bg-surface-subtle/40 px-4 py-3 text-[19px] leading-7 text-ink outline-none placeholder:text-ink-faint/70 focus:border-ink/40 focus:bg-white focus:ring-4 focus:ring-ink/5`}
-          />
-          {!text && !draft && (
-            <div className="mt-3">
-              <p className="text-xs text-ink-faint">Pour commencer, reprenez un exemple :</p>
-              <ul className="mt-1.5 space-y-1">
-                {EXAMPLES.map((example) => (
-                  <li key={example}>
-                    <button type="button" onClick={() => setText(example)} className="text-left text-sm text-ink-soft underline decoration-surface-border underline-offset-4 hover:text-ink hover:decoration-ink/40">{example}</button>
-                  </li>
-                ))}
-              </ul>
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 className="text-sm font-semibold text-ink">{draft ? (draft.lineageId ? `Modifier « ${draft.title} »` : "Nouvelle règle") : "Ajouter une règle"}</h2>
+              <p className="mt-1 max-w-2xl text-sm text-ink-soft">
+                {draft
+                  ? "Réglez les champs ci-dessous. La règle ne s’applique qu’une fois activée."
+                  : "Choisissez à qui elle s’applique, la période, la limite et l’ordre de priorité. Le contrôle juridique et le test sur l’année se font avant l’activation."}
+              </p>
             </div>
-          )}
-          <div className="mt-4 flex flex-wrap items-center gap-2">
-            {translationEnabled && (
-              <Button type="button" onClick={translate} disabled={isPending || text.trim().length < 10}>
-                {isPending && <Loader2 size={15} className="animate-spin" />}Traduire en règle
-              </Button>
-            )}
-            {!draft && <Button type="button" variant={translationEnabled ? "ghost" : "primary"} onClick={buildByHand} disabled={isPending}>Construire la règle moi-même</Button>}
-            {draft && <Button type="button" variant="ghost" onClick={() => setDraft(null)} disabled={isPending}>Abandonner</Button>}
+            <div className="flex flex-wrap items-center gap-2">
+              {!draft && <Button type="button" onClick={buildByHand} disabled={isPending}>Nouvelle règle</Button>}
+              {draft && <Button type="button" variant="ghost" onClick={() => setDraft(null)} disabled={isPending}>Abandonner</Button>}
+            </div>
           </div>
+
+          {translationEnabled && !draft && (
+            <details className="mt-5 rounded-lg border border-surface-border bg-surface-subtle/40 px-4 py-3 [&[open]>summary]:mb-3">
+              <summary className="cursor-pointer text-sm font-medium text-ink">Partir d’une règle déjà écrite</summary>
+              <p className="text-sm text-ink-soft">Votre règlement ou une note de service contient déjà la règle ? Collez-la : les champs sont pré-remplis, vous les vérifiez un par un.</p>
+              <label htmlFor="rule-text" className="sr-only">Texte de la règle</label>
+              <textarea
+                id="rule-text"
+                value={text}
+                onChange={(event) => setText(event.target.value)}
+                rows={3}
+                maxLength={1200}
+                placeholder="L'été, pas plus de deux personnes de la même équipe en congé en même temps."
+                className="mt-3 block w-full resize-y rounded-lg border border-surface-border bg-white px-3.5 py-2.5 text-sm leading-6 text-ink outline-none placeholder:text-ink-faint/70 focus:border-ink/40 focus:ring-4 focus:ring-ink/5"
+              />
+              {!text && (
+                <p className="mt-2 text-xs text-ink-faint">
+                  Par exemple :{" "}
+                  {EXAMPLES.slice(0, 2).map((example, index) => (
+                    <span key={example}>
+                      {index > 0 ? " ou " : ""}
+                      <button type="button" onClick={() => setText(example)} className="text-left underline decoration-surface-border underline-offset-4 hover:text-ink hover:decoration-ink/40">« {example} »</button>
+                    </span>
+                  ))}
+                </p>
+              )}
+              <div className="mt-3">
+                <Button type="button" variant="ghost" onClick={translate} disabled={isPending || text.trim().length < 10}>
+                  {isPending && <Loader2 size={15} className="animate-spin" />}Pré-remplir les champs
+                </Button>
+              </div>
+            </details>
+          )}
         </div>
 
         {draft && (
@@ -334,7 +349,7 @@ function DraftPanel({ draft, onChange, onActivate, isPending, legalContext, hist
         <div className="space-y-2 border-b border-surface-border bg-surface-subtle/50 px-5 py-4 text-sm sm:px-6">
           {draft.hypotheses.length > 0 && (
             <div>
-              <p className="font-medium text-ink">Ce que RH Pilot a dû interpréter</p>
+              <p className="font-medium text-ink">Points à vérifier dans le pré-remplissage</p>
               <ul className="mt-1 space-y-0.5 text-ink-soft">{draft.hypotheses.map((line) => <li key={line}>{line}</li>)}</ul>
             </div>
           )}

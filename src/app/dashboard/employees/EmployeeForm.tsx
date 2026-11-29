@@ -657,7 +657,7 @@ export function EmployeeForm({
             className="max-w-[8rem]"
           />
           <FieldHint>
-            Facultatif. Sert à départager les demandes de congés quand une règle maison tient compte de la situation de famille, comme le prévoit la loi pour l&apos;ordre des départs. Laissez vide si vous ne le savez pas.
+            Facultatif. Sert à départager les demandes de congés quand une règle de congés tient compte de la situation de famille, comme le prévoit la loi pour l&apos;ordre des départs. Laissez vide si vous ne le savez pas.
           </FieldHint>
         </div>
 

@@ -3,7 +3,6 @@ import type { ReactNode } from "react";
 import { MarketingHeader } from "@/components/landing/MarketingHeader";
 import { MarketingFooter } from "@/components/landing/MarketingFooter";
 import { ClosingCta } from "@/components/landing/ClosingCta";
-import { CopilotScene } from "@/components/landing/CopilotScene";
 import { LivePayslip, type PayslipFocus } from "@/components/landing/payroll/LivePayslip";
 import { computePayslipDemo, DEFAULT_DEMO_INPUT } from "@/components/landing/payroll/payslipDemo";
 import { IjssDemo, MinimumDemo, OvertimeDemo, PaidLeaveDemo, PreflightDemo, PrerequisitesDemo } from "@/components/landing/payroll/PayrollDemos";
@@ -141,7 +140,6 @@ function TopicPage({
                 </p>
                 <p className={h.try}>{page.lead}</p>
               </div>
-              <CopilotScene figure="paie" className={h.heroScene} />
             </div>
             <div className={h.demo}>
               <Demo keyName={keyName} />

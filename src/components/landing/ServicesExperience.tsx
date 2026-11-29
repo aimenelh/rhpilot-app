@@ -63,7 +63,7 @@ const QUESTIONS = [
 const REVEAL_GROUPS = [
   { title: "Anticiper", items: "Échéances · Notifications · Suggestions", tone: "text-accent-rose bg-accent-rose/10" },
   { title: "Structurer", items: "Parcours · Collaborateurs · Calendrier", tone: "text-brand-primary bg-brand-primary/10" },
-  { title: "Assister", items: "Assistant IA · Résumé du mois", tone: "text-brand-primary-dark bg-brand-primary-dark/10" },
+  { title: "Assister", items: "Copilote · Résumé du mois", tone: "text-brand-primary-dark bg-brand-primary-dark/10" },
   { title: "Piloter", items: "Tableau de bord · Suivi global", tone: "text-accent-teal bg-accent-teal/10" },
 ];
 

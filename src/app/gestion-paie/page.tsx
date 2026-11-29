@@ -1,7 +1,7 @@
 import { MarketingHeader } from "@/components/landing/MarketingHeader";
 import { MarketingFooter } from "@/components/landing/MarketingFooter";
 import { ClosingCta } from "@/components/landing/ClosingCta";
-import { CopilotScene } from "@/components/landing/CopilotScene";
+import { HeroFact } from "@/components/landing/HeroFact";
 import { LivePayslip } from "@/components/landing/payroll/LivePayslip";
 import { PayrollMonth, PayrollTopics } from "@/components/landing/payroll/PayrollHub";
 import { computePayslipDemo, DEFAULT_DEMO_INPUT } from "@/components/landing/payroll/payslipDemo";
@@ -37,11 +37,11 @@ export default function GestionPaiePage() {
                   La DSN est produite en fichier d’essai, à déposer en mode test sur net-entreprises.
                 </p>
               </div>
-              <CopilotScene
-                figure="paie"
+              <HeroFact
                 className={s.heroScene}
-                ask={{ persona: "marc", text: "Combien coûte un salarié à 2 500 € brut ?" }}
-                answer="3 172,65 € par mois pour l’employeur."
+                label="Salarié non cadre à 2 500 € brut"
+                value="3 172,65 €"
+                note="coût mensuel pour l’employeur, détaillé ligne par ligne dans le simulateur ci-dessous."
               />
             </div>
             <div className={s.demo} id="bulletin">

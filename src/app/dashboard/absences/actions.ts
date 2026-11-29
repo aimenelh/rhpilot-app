@@ -24,7 +24,7 @@ function isAdmin(role: string) {
   return role === "OWNER" || role === "ADMIN";
 }
 
-/** Verdict des règles maison sur une absence, ou null si aucune ne s'applique. Une erreur ne bloque jamais la décision du RH. */
+/** Verdict des règles de congés sur une absence, ou null si aucune ne s'applique. Une erreur ne bloque jamais la décision du RH. */
 async function houseRuleVerdict(organizationId: string, absenceId: string) {
   try {
     const absence = await prisma.absence.findFirst({ where: { id: absenceId, organizationId }, select: { id: true, employeeId: true, type: true, startDate: true, endDate: true, createdAt: true } });
@@ -483,7 +483,7 @@ export async function validateAbsence(absenceId: string): Promise<AbsenceActionS
   const user = await getCurrentUser();
   if (!membership || !user) return { error: "Session expirée, veuillez recharger la page." };
   if (!isAdmin(membership.accessRole)) return { error: "Seuls les administrateurs peuvent valider une absence." };
-  // Ce que proposaient les règles maison au moment de la décision : la trace dit si on les a suivies.
+  // Ce que proposaient les règles de congés au moment de la décision : la trace dit si on les a suivies.
   const ruleContext = await houseRuleVerdict(membership.organizationId, absenceId);
   let invalidatedPeriods = 0;
   try {

@@ -1,5 +1,5 @@
 /**
- * Moteur des règles maison : applique une règle validée par le RH à une
+ * Moteur des règles de congés : applique une règle validée par le RH à une
  * demande de congé. Entièrement déterministe, sans IA, sans base de données :
  * on lui donne les salariés, les absences et les règles, il rend un verdict
  * expliqué. Le même calcul sert à la demande du salarié, au dossier du RH,
@@ -423,7 +423,7 @@ function quoteTitle(evaluation: RuleEvaluation) {
 export function evaluateRequest(input: EvaluationInput, options: { today?: Date; suggest?: boolean } = {}): RequestVerdict {
   const evaluations = evaluateAll(input);
   const outcome = combine(evaluations);
-  if (outcome === "NO_RULE") return { outcome, evaluations, hrExplanation: "Aucune règle maison ne s'applique à cette demande.", hrDetails: "", employeeExplanation: "", suggestion: null };
+  if (outcome === "NO_RULE") return { outcome, evaluations, hrExplanation: "Aucune règle de congés ne s'applique à cette demande.", hrDetails: "", employeeExplanation: "", suggestion: null };
 
   const failing = evaluations.filter((evaluation) => evaluation.outcome !== "APPROVE");
   const dateBound = failing.some((evaluation) => evaluation.checks.some((check) => !check.passed && (check.kind === "MAX_CONCURRENT" || check.kind === "BLACKOUT")));

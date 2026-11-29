@@ -466,7 +466,7 @@ export async function anonymizeEmployee(employeeId: string) {
       where: { id: employeeId },
       data: { firstName: "Salarié", lastName: label, civility: null, position: null, personalEmail: null, managerMembershipId: null, nextMedicalVisitDate: null, dependentChildren: null },
     });
-    // Les explications des règles maison citent les collègues en concurrence : le nom y est remplacé aussi.
+    // Les explications des règles de congés citent les collègues en concurrence : le nom y est remplacé aussi.
     const formerName = `${employee.firstName} ${employee.lastName}`.trim();
     if (formerName && formerName !== `Salarié ${label}`) {
       const newName = `Salarié ${label}`;

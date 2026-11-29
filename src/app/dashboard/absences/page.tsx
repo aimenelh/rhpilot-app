@@ -41,7 +41,7 @@ export default async function AbsencesPage() {
     }),
   ]);
 
-  // Les règles maison ne doivent jamais empêcher la page de s'afficher.
+  // Les règles de congés ne doivent jamais empêcher la page de s'afficher.
   const [verdicts, decisions] = await Promise.all([
     pendingVerdicts(membership.organizationId).catch(() => ({})),
     latestRuleDecisions(membership.organizationId, absences.map((absence) => absence.id)).catch(() => new Map()),

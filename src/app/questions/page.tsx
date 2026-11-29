@@ -4,7 +4,6 @@ import {
   PageIntro,
   MarketingCTA,
 } from "@/components/landing/MarketingPage";
-import { CopilotScene } from "@/components/landing/CopilotScene";
 import s from "@/components/landing/MarketingV2.module.css";
 import p from "@/components/landing/InnerPages.module.css";
 const GROUPS = [
@@ -91,13 +90,7 @@ export default function QuestionsPage() {
       <PageIntro
         title="Questions fréquentes"
         intro="Les réponses aux questions qu’on nous pose le plus souvent sur le logiciel, les offres et vos données."
-        scene={
-          <CopilotScene
-            figure="salut"
-            ask={{ persona: "sophie", text: "Puis-je essayer avant de m’inscrire ?" }}
-            answer="Oui, la démonstration se parcourt sans compte."
-          />
-        }
+        tone="paper"
       />
       <section className={p.section}>
         <div className={`${s.wrap} ${p.faqLayout}`}>

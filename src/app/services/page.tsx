@@ -3,7 +3,7 @@ import { SoftwareOverview } from "@/components/landing/SoftwareOverview";
 export const metadata = {
   title: "Le logiciel RH Pilot : salariés, parcours et échéances",
   description:
-    "Découvrez RH Pilot : dossiers salariés, parcours RH, documents, calendrier, rappels et copilote. Explorez le logiciel dans une démonstration guidée.",
+    "Découvrez RH Pilot : dossiers salariés, parcours RH, documents, calendrier, rappels et copilote. Essayez le logiciel sans compte.",
   alternates: { canonical: "/services" },
 };
 export default function ServicesPage({
@@ -14,6 +14,6 @@ export default function ServicesPage({
   return searchParams.demo === "1" ? (
     <ServicesExperience />
   ) : (
-    <SoftwareOverview />
+    <SoftwareOverview today={new Date().toISOString()} />
   );
 }

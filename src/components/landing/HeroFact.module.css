@@ -1,0 +1,51 @@
+/* Chiffre clé d'un en-tête : composé comme une note en marge, pas comme une carte. */
+.fact {
+  align-self: center;
+  justify-self: end;
+  width: min(100%, 360px);
+  margin: 0;
+  padding: 22px 0 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.45);
+  color: #fff;
+}
+.label {
+  font-size: 15px;
+  line-height: 1.45;
+  color: rgba(255, 255, 255, 0.82);
+}
+.value {
+  margin: 10px 0 0;
+  font-family: var(--font-newsreader), Georgia, serif;
+  font-weight: 500;
+  font-size: clamp(54px, 5.4vw, 84px);
+  line-height: 0.95;
+  letter-spacing: -0.03em;
+  font-variant-numeric: lining-nums tabular-nums;
+  white-space: nowrap;
+}
+.note {
+  margin: 14px 0 0;
+  max-width: 300px;
+  font-size: 14px;
+  line-height: 1.55;
+  color: rgba(255, 255, 255, 0.78);
+}
+.paper {
+  border-top-color: #d9d4cc;
+  color: #17181c;
+}
+.paper .label,
+.paper .note {
+  color: #5d5a55;
+}
+@media (max-width: 900px) {
+  .fact {
+    justify-self: start;
+    width: 100%;
+    max-width: 420px;
+    margin-top: 8px;
+  }
+  .value {
+    font-size: clamp(46px, 13vw, 64px);
+  }
+}

@@ -3,11 +3,9 @@ import s from "./ClosingCta.module.css";
 
 type ClosingCtaProps = { title?: string; accent?: string; text?: string; action?: string; href?: string };
 
-const TEAM = ["paie", "suivi", "espace"] as const;
-
 /**
- * Fin de page : l'aplat corail du haut de page revient, traversé par le fil,
- * avec les trois copilotes (suivi RH, paie, espace salarié) debout sur le bord.
+ * Fin de page : l'aplat corail du haut de page revient, traversé par le fil.
+ * Le texte seul, sans illustration : l'appel tient en une phrase et un bouton.
  */
 export function ClosingCta({
   title = "Essayez RH Pilot avec votre équipe.",
@@ -31,16 +29,6 @@ export function ClosingCta({
           <Link href={href} className={s.primary}>
             {action}
           </Link>
-        </div>
-        <div className={s.team} aria-hidden="true">
-          {TEAM.map((key, i) => (
-            <div key={key} className={s.member} data-key={key} style={{ ["--i" as string]: i }}>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={`/illustrations/copilotes/${key}.svg`} alt="" width={320} height={400} loading="lazy" />
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={`/illustrations/copilotes/${key}-blink.svg`} alt="" width={320} height={400} loading="lazy" className={s.blink} />
-            </div>
-          ))}
         </div>
       </div>
     </section>

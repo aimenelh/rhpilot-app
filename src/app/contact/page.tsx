@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { MarketingPage, PageIntro } from "@/components/landing/MarketingPage";
-import { CopilotScene } from "@/components/landing/CopilotScene";
 
 export const metadata = {
   title: "Contact",
@@ -13,13 +12,7 @@ export default function Page() {
       <PageIntro
         title="Contact"
         intro="Une question sur le logiciel, une démonstration, un accès anticipé au calcul de la paie : écrivez-nous à contact@rhpilot.fr."
-        scene={
-          <CopilotScene
-            figure="contact"
-            ask={{ persona: "nadia", text: "Je voudrais une démonstration." }}
-            answer="Écrivez à contact@rhpilot.fr avec votre effectif et vos sujets."
-          />
-        }
+        tone="paper"
       />
       <section className="mx-auto grid max-w-5xl gap-8 px-6 pb-20 pt-16 md:grid-cols-2">
         <div className="rounded-xl border border-surface-border p-6">

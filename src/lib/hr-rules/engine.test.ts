@@ -54,7 +54,7 @@ const request = (id: string, employeeId: string, start: string, end: string, cre
   createdAt: at(createdAt),
 });
 
-describe("règles maison : évaluation d'une demande", () => {
+describe("règles de congés : évaluation d'une demande", () => {
   it("accorde une demande quand l'équipe reste sous la limite", () => {
     const verdict = evaluateRequest({ request: request("r1", "karim", "2026-08-03", "2026-08-07"), rules: [summerRule], employees: team, absences: [absence("a1", "lea", "2026-08-03", "2026-08-14")] }, { today: at("2026-04-01") });
     expect(verdict.outcome).toBe("APPROVE");
@@ -163,7 +163,7 @@ describe("règles maison : évaluation d'une demande", () => {
   });
 });
 
-describe("règles maison : lecture et description", () => {
+describe("règles de congés : lecture et description", () => {
   it("décrit la règle comme un salarié la lira", () => {
     expect(describeRule(summer)).toEqual([
       "Congés payés, du 1er juin au 31 août, chaque année, pour tous les salariés.",
@@ -185,7 +185,7 @@ describe("règles maison : lecture et description", () => {
   });
 });
 
-describe("règles maison : contrôle juridique", () => {
+describe("règles de congés : contrôle juridique", () => {
   const context: LegalContext = { cseStatus: "NOT_IN_PLACE", employeeCount: 5, familyKnownCount: 5, collectiveAgreementName: null };
 
   it("bloque une ancienneté minimale sur les congés payés", () => {
@@ -212,7 +212,7 @@ describe("règles maison : contrôle juridique", () => {
   });
 });
 
-describe("règles maison : test sur le passé", () => {
+describe("règles de congés : test sur le passé", () => {
   it("retrouve les congés accordés que la règle aurait refusés", () => {
     const absences = [
       absence("a1", "lea", "2026-07-06", "2026-07-10", "VALIDATED", "2026-02-01"),

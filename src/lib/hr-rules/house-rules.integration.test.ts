@@ -23,7 +23,7 @@ const summer: LeaveRuleSpec = {
   onViolation: "REFUSE",
 };
 
-describe.skipIf(!process.env.DATABASE_URL)("règles maison sur PostgreSQL", () => {
+describe.skipIf(!process.env.DATABASE_URL)("règles de congés sur PostgreSQL", () => {
   let organizationId = "";
   let userId = "";
   const employees: Record<string, string> = {};

@@ -1,5 +1,5 @@
 /**
- * Règles maison côté serveur : lecture des règles et des données, verdicts
+ * Règles de congés côté serveur : lecture des règles et des données, verdicts
  * des demandes, traces des décisions. Le calcul lui-même vit dans engine.ts.
  */
 

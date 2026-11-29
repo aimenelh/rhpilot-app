@@ -3,31 +3,41 @@
 import { useId, useMemo, useState, type FormEvent } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Logomark } from "@/components/Brand";
-import { KINDS, dayMonth, dayOf, longDate, parseEvent, shortDate, timeOf, type Kind, type Role } from "./liveMonthData";
+import { KINDS, dayMonth, longDate, shortDate, type Kind, type Role } from "./liveMonthData";
 import s from "./SoftwareSandbox.module.css";
 
-// Le logiciel sans compte : le visiteur écrit un événement, RH Pilot en fait un
-// plan daté, l'ajoute à la fiche du salarié, au calendrier, et le Copilote le
-// résume. Mêmes parcours et même compréhension de phrase que la simulation de
-// l'accueil ; les réponses du Copilote sont calculées ici, sans IA.
+// Le logiciel sans compte : le visiteur choisit un événement, un salarié et une
+// date ; le parcours daté s'ajoute à la liste, à l'équipe et au calendrier, comme
+// dans l'application. Les dates partent du jour de la visite (transmis par le
+// serveur, pour que la page et l'hydratation s'accordent). Les réponses du
+// Copilote sont calculées ici, à partir des données affichées.
 
 type Person = { id: string; kind: Kind; name: string; first: string; time: number; role: string; user?: boolean };
 type Task = { id: string; person: Person; label: string; role: Role; proof?: string; day: number };
 
-const TODAY = 0; // lundi 28 septembre 2026 dans l'entreprise de démonstration
-const TEAM: Person[] = [
-  { id: "lea", kind: "embauche", name: "Léa Martin", first: "Léa", time: Date.UTC(2026, 9, 8), role: "Assistante commerciale" },
-  { id: "karim", kind: "fin_periode_essai", name: "Karim Belhaj", first: "Karim", time: Date.UTC(2026, 9, 22), role: "Technicien" },
-  { id: "tom", kind: "visite_medicale", name: "Tom Girard", first: "Tom", time: Date.UTC(2026, 9, 30), role: "Magasinier" },
-];
-const EXAMPLES = ["Sofia commence le 9 novembre", "L’essai de Paul finit dans 3 semaines", "Visite médicale de Nadia le 12/11"];
+const TODAY = 0;
+const DAY_MS = 86_400_000;
+const KIND_ORDER: Kind[] = ["embauche", "fin_periode_essai", "visite_medicale"];
 const QUESTIONS = ["Que dois-je anticiper cette semaine ?", "Qu’est-ce qui est en retard ?", "Qui arrive bientôt ?"] as const;
 const WEEKDAYS = ["lun.", "mar.", "mer.", "jeu.", "ven.", "sam.", "dim."];
 const MONTHS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
 
-function tasksOf(person: Person): Task[] {
-  return KINDS[person.kind].tasks.map((t, i) => ({ id: `${person.id}-${i}`, person, label: t.label(person.first), role: t.role, proof: t.proof, day: dayOf(person.time) + t.offset }));
+function makeClock(todayIso: string) {
+  const d = new Date(todayIso);
+  const start = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
+  return {
+    start,
+    dayOf: (time: number) => Math.round((time - start) / DAY_MS),
+    timeOf: (day: number) => start + day * DAY_MS,
+  };
 }
+type Clock = ReturnType<typeof makeClock>;
+
+function tasksOf(person: Person, clock: Clock): Task[] {
+  return KINDS[person.kind].tasks.map((t, i) => ({ id: `${person.id}-${i}`, person, label: t.label(person.first), role: t.role, proof: t.proof, day: clock.dayOf(person.time) + t.offset }));
+}
+
+const isoDay = (time: number) => new Date(time).toISOString().slice(0, 10);
 
 // « Déclarer la DPAE » devient « déclarer la DPAE » : on garde les sigles.
 const lowerFirst = (text: string) => (/^[A-ZÀ-Ý]{2}/.test(text) ? text : text.charAt(0).toLowerCase() + text.slice(1));
@@ -40,18 +50,26 @@ const when = (day: number) => {
   return `dans ${delta} j`;
 };
 
-export function SoftwareSandbox() {
-  const [people, setPeople] = useState<Person[]>(TEAM);
+export function SoftwareSandbox({ today }: { today: string }) {
+  const clock = useMemo(() => makeClock(today), [today]);
+  const { dayOf, timeOf } = clock;
+  const [people, setPeople] = useState<Person[]>(() => [
+    { id: "lea", kind: "embauche", name: "Léa Martin", first: "Léa", time: clock.timeOf(10), role: "Assistante commerciale" },
+    { id: "karim", kind: "fin_periode_essai", name: "Karim Benali", first: "Karim", time: clock.timeOf(24), role: "Technicien" },
+    { id: "tom", kind: "visite_medicale", name: "Tom Girard", first: "Tom", time: clock.timeOf(32), role: "Magasinier" },
+  ]);
   const [selected, setSelected] = useState("lea");
   const [done, setDone] = useState<Set<string>>(new Set());
-  const [text, setText] = useState("");
+  const [kind, setKind] = useState<Kind>("embauche");
+  const [fullName, setFullName] = useState("Sofia Lambert");
+  const [date, setDate] = useState(() => isoDay(clock.timeOf(14)));
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
-  const [month, setMonth] = useState(9); // octobre 2026
+  const [monthOffset, setMonthOffset] = useState(0);
   const [openDay, setOpenDay] = useState<number | null>(null);
   const [question, setQuestion] = useState<(typeof QUESTIONS)[number] | null>(null);
   const uid = useId();
 
-  const tasks = useMemo(() => people.flatMap(tasksOf), [people]);
+  const tasks = useMemo(() => people.flatMap((p) => tasksOf(p, clock)), [people, clock]);
   // Les tâches passées de l'équipe de démonstration sont faites ; celles des
   // personnes ajoutées par le visiteur restent à faire, donc en retard si datées avant aujourd'hui.
   const isDone = (task: Task) => done.has(task.id) || (!task.person.user && task.day < TODAY);
@@ -62,26 +80,31 @@ export function SoftwareSandbox() {
   const late = open.filter((t) => t.day < TODAY).sort((a, b) => a.day - b.day);
   const week = open.filter((t) => t.day >= TODAY && t.day < TODAY + 7).sort((a, b) => a.day - b.day);
 
+  const minDate = isoDay(timeOf(-30));
+  const maxDate = isoDay(timeOf(90));
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
-    const result = parseEvent(text.slice(0, 140), timeOf(TODAY));
-    if (!result.ok) {
-      setFeedback({
-        ok: false,
-        text: result.reason === "kind" ? "Cette démonstration reconnaît une embauche, une fin de période d’essai ou une visite médicale. Exemple : « Sofia commence le 9 novembre »." : "Date manquante. Ajoutez une date, par exemple « le 9 novembre » ou « dans 3 semaines ».",
-      });
+    const name = fullName.trim().replace(/\s+/g, " ").slice(0, 60);
+    const time = Date.parse(`${date}T00:00:00Z`);
+    if (!name) {
+      setFeedback({ ok: false, text: "Indiquez le prénom et le nom du salarié." });
       return;
     }
-    const { kind, name, first, time } = result.value;
+    if (Number.isNaN(time) || date < minDate || date > maxDate) {
+      setFeedback({ ok: false, text: "Choisissez une date dans les trois prochains mois." });
+      return;
+    }
+    const first = name.split(" ")[0];
     const added: Person = { id: `u${Date.now()}`, kind, name, first, time, role: "Nouveau dossier", user: true };
-    const plan = tasksOf(added);
+    const plan = tasksOf(added, clock);
     const lateCount = plan.filter((t) => t.day < TODAY).length;
     setPeople((list) => [...list.filter((p) => !p.user).concat(list.filter((p) => p.user).slice(-2)), added]);
     setSelected(added.id);
-    setMonth(new Date(time).getUTCMonth());
+    const target = new Date(time);
+    const base = new Date(clock.start);
+    setMonthOffset((target.getUTCFullYear() - base.getUTCFullYear()) * 12 + target.getUTCMonth() - base.getUTCMonth());
     setOpenDay(null);
-    setFeedback({ ok: true, text: `${KINDS[kind].label} de ${first} le ${dayMonth(time)} : ${plan.length} actions datées${lateCount ? `, dont ${lateCount} déjà en retard` : ""}.` });
-    setText("");
+    setFeedback({ ok: true, text: `${KINDS[kind].label} de ${first} le ${dayMonth(time)} : ${plan.length} étapes datées${lateCount ? `, dont ${lateCount} déjà en retard` : ""}.` });
   };
 
   const toggle = (task: Task) =>
@@ -93,9 +116,12 @@ export function SoftwareSandbox() {
     });
 
   // Calendrier du mois affiché, semaines commençant le lundi.
-  const first = Date.UTC(2026, month, 1);
+  const origin = new Date(clock.start);
+  const first = Date.UTC(origin.getUTCFullYear(), origin.getUTCMonth() + monthOffset, 1);
+  const month = new Date(first).getUTCMonth();
+  const year = new Date(first).getUTCFullYear();
   const lead = (new Date(first).getUTCDay() + 6) % 7;
-  const daysInMonth = new Date(Date.UTC(2026, month + 1, 0)).getUTCDate();
+  const daysInMonth = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
   const cells = Array.from({ length: Math.ceil((lead + daysInMonth) / 7) * 7 }, (_, i) => (i < lead || i >= lead + daysInMonth ? null : dayOf(first) + i - lead));
   const byDay = new Map<number, Task[]>();
   for (const t of tasks) byDay.set(t.day, [...(byDay.get(t.day) ?? []), t]);
@@ -108,13 +134,13 @@ export function SoftwareSandbox() {
       return `${week.length ? `Cette semaine : ${parts.join(" ; ")}${more}.` : "Rien de prévu cette semaine."}${late.length ? ` Et ${late.length} action${late.length > 1 ? "s" : ""} en retard à rattraper d’abord.` : ""}`;
     }
     if (question === "Qu’est-ce qui est en retard ?") {
-      if (!late.length) return "Aucune action en retard. Pour tester, ajoutez une embauche proche, par exemple « Sofia arrive lundi ».";
+      if (!late.length) return "Aucune action en retard. Pour le voir, ajoutez une embauche dans les prochains jours : ses premières étapes seront déjà dépassées.";
       return `${late.length} action${late.length > 1 ? "s" : ""} en retard : ${late.map((t) => `${lowerFirst(t.label)} pour ${t.person.first} (prévue le ${dayMonth(timeOf(t.day))})`).join(" ; ")}.`;
     }
     if (question === "Qui arrive bientôt ?") {
       const arrivals = people.filter((p) => p.kind === "embauche" && dayOf(p.time) >= TODAY).sort((a, b) => a.time - b.time);
       if (!arrivals.length) return "Aucune arrivée prévue.";
-      return arrivals.map((p) => `${p.first} arrive le ${dayMonth(p.time)} ; prochaine étape : ${lowerFirst(tasksOf(p).find((t) => !isDone(t))?.label ?? "tout est prêt")}`).join(". ") + ".";
+      return arrivals.map((p) => `${p.first} arrive le ${dayMonth(p.time)} ; prochaine étape : ${lowerFirst(tasksOf(p, clock).find((t) => !isDone(t))?.label ?? "tout est prêt")}`).join(". ") + ".";
     }
     return null;
   })();
@@ -123,27 +149,36 @@ export function SoftwareSandbox() {
     <div className={s.app}>
       <div className={s.bar}>
         <span className={s.brand}>
-          <Logomark size={18} /> RH Pilot <small>Entreprise de démonstration (fictive)</small>
+          <Logomark size={18} /> RH Pilot <small>Entreprise fictive</small>
         </span>
         <span className={s.today}>{longDate(timeOf(TODAY))}</span>
       </div>
 
       <form className={s.ask} onSubmit={onSubmit}>
-        <label htmlFor={`${uid}-ask`}>Écrivez ce qui arrive dans votre équipe</label>
-        <div className={s.field}>
-          <input id={`${uid}-ask`} value={text} maxLength={140} onChange={(e) => setText(e.target.value)} placeholder="Ex. : Sofia arrive lundi" autoComplete="off" />
-          <button type="submit" disabled={!text.trim()}>
-            Créer le plan
-          </button>
-        </div>
-        <p className={s.examples}>
-          Essayez :{" "}
-          {EXAMPLES.map((example) => (
-            <button key={example} type="button" onClick={() => setText(example)}>
-              « {example} »
-            </button>
-          ))}
+        <p className={s.askTitle} id={`${uid}-form`}>
+          Ajoutez un événement à suivre
         </p>
+        <div className={s.fields} role="group" aria-labelledby={`${uid}-form`}>
+          <label>
+            <span>Événement</span>
+            <select value={kind} onChange={(e) => setKind(e.target.value as Kind)}>
+              {KIND_ORDER.map((k) => (
+                <option key={k} value={k}>
+                  {KINDS[k].label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            <span>Salarié</span>
+            <input value={fullName} maxLength={60} onChange={(e) => setFullName(e.target.value)} placeholder="Prénom et nom" autoComplete="off" />
+          </label>
+          <label>
+            <span>{kind === "embauche" ? "Date d’arrivée" : kind === "fin_periode_essai" ? "Fin de la période d’essai" : "Date de la visite"}</span>
+            <input type="date" value={date} min={minDate} max={maxDate} onChange={(e) => setDate(e.target.value)} />
+          </label>
+          <button type="submit">Ajouter au suivi</button>
+        </div>
         <p className={s.feedback} data-ok={feedback?.ok} aria-live="polite">
           {feedback?.text ?? ""}
         </p>
@@ -194,8 +229,8 @@ export function SoftwareSandbox() {
             </header>
             <ul className={s.team}>
               {people.map((p) => {
-                const next = tasksOf(p).find((t) => !isDone(t));
-                const lateHere = tasksOf(p).some((t) => !isDone(t) && t.day < TODAY);
+                const next = tasksOf(p, clock).find((t) => !isDone(t));
+                const lateHere = tasksOf(p, clock).some((t) => !isDone(t) && t.day < TODAY);
                 return (
                   <li key={p.id}>
                     <button type="button" aria-pressed={p.id === person.id} onClick={() => setSelected(p.id)}>
@@ -220,18 +255,18 @@ export function SoftwareSandbox() {
           <section id="echeances" className={s.panel} aria-labelledby={`${uid}-cal`}>
             <header>
               <h3 id={`${uid}-cal`}>
-                {MONTHS[month][0].toUpperCase() + MONTHS[month].slice(1)} 2026
+                {MONTHS[month][0].toUpperCase() + MONTHS[month].slice(1)} {year}
               </h3>
               <span className={s.nav}>
-                <button type="button" aria-label="Mois précédent" disabled={month <= 8} onClick={() => { setMonth((m) => m - 1); setOpenDay(null); }}>
+                <button type="button" aria-label="Mois précédent" disabled={monthOffset <= -1} onClick={() => { setMonthOffset((m) => m - 1); setOpenDay(null); }}>
                   <ChevronLeft size={15} aria-hidden="true" />
                 </button>
-                <button type="button" aria-label="Mois suivant" disabled={month >= 11} onClick={() => { setMonth((m) => m + 1); setOpenDay(null); }}>
+                <button type="button" aria-label="Mois suivant" disabled={monthOffset >= 3} onClick={() => { setMonthOffset((m) => m + 1); setOpenDay(null); }}>
                   <ChevronRight size={15} aria-hidden="true" />
                 </button>
               </span>
             </header>
-            <div className={s.cal} aria-label={`Échéances de ${MONTHS[month]} 2026`}>
+            <div className={s.cal} aria-label={`Échéances de ${MONTHS[month]} ${year}`}>
               {WEEKDAYS.map((d) => (
                 <span key={d} className={s.wd} aria-hidden="true">
                   {d}

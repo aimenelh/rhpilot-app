@@ -14,21 +14,29 @@ export function MarketingPage({ children }: { children: React.ReactNode }) {
     </div>
   );
 }
+/**
+ * En-tête de page. Deux familles : "coral" pour les pages produit (avec un
+ * chiffre clé à droite, voir HeroFact), "paper" pour les pages de contenu
+ * (ressources, questions, sécurité, contact, pages légales), sans aplat.
+ */
 export function PageIntro({
   title,
   intro,
   scene,
+  tone = "coral",
   children,
 }: {
   title: string;
   intro?: string;
-  /** Illustration à droite du titre (un copilote, voir CopilotScene). */
+  /** Élément à droite du titre, en général un HeroFact. */
   scene?: React.ReactNode;
+  tone?: "coral" | "paper";
   children?: React.ReactNode;
 }) {
+  const paper = tone === "paper";
   return (
-    <section className={`${p.intro} ${s.band}`} data-scene={scene ? "true" : undefined}>
-      <BandThread />
+    <section className={paper ? `${p.intro} ${p.introPaper}` : `${p.intro} ${s.band}`} data-scene={scene ? "true" : undefined}>
+      {paper ? null : <BandThread />}
       <div className={`${s.wrap} ${scene ? p.introGrid : ""}`}>
         <div className={p.introCopy}>
           <h1 className={p.h1}>{title}</h1>

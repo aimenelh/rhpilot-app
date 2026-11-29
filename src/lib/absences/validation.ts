@@ -4,7 +4,7 @@ import { assertAbsenceStartsAfterClosedPayroll, invalidateOpenPayrollFrom, lockP
 
 /**
  * Validation d'une absence, partagée par le RH (tableau de bord) et par une
- * règle maison en validation automatique. Les garde-fous de paie sont les
+ * règle de congés en validation automatique. Les garde-fous de paie sont les
  * mêmes dans les deux cas : une période clôturée n'est jamais touchée.
  */
 export async function validateAbsenceInTransaction(

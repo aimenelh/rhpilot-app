@@ -6,7 +6,6 @@ import { ChevronDown, Menu, X } from "lucide-react";
 import { Signature } from "@/components/Brand";
 import { AnnouncementBar } from "./AnnouncementBar";
 import { OctoberRoseAnnouncement, OctoberRoseProvider, OctoberRoseRibbonButton } from "./OctoberRoseCampaign";
-import { PublicCopilotePreview } from "./PublicCopilotePreview";
 import { PAYROLL_TOPIC_GROUPS } from "./payroll/payrollTopics";
 
 const GROUPS = [
@@ -396,7 +395,6 @@ export function MarketingHeader() {
         )}
       </header>
       </div>
-      <PublicCopilotePreview />
     </OctoberRoseProvider>
   );
 }

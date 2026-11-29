@@ -19,7 +19,7 @@ async function adminContext() {
   const membership = await getCurrentMembership();
   const user = await getCurrentUser();
   if (!membership || !user) return { error: "Session expirée, veuillez recharger la page." } as const;
-  if (!isOrganizationAdmin(membership)) return { error: "Seuls les administrateurs peuvent gérer les règles maison." } as const;
+  if (!isOrganizationAdmin(membership)) return { error: "Seuls les administrateurs peuvent gérer les règles de congés." } as const;
   return { membership, user } as const;
 }
 

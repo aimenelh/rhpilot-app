@@ -4,7 +4,6 @@ import {
   PageIntro,
   MarketingCTA,
 } from "@/components/landing/MarketingPage";
-import { CopilotScene } from "@/components/landing/CopilotScene";
 import s from "@/components/landing/MarketingV2.module.css";
 import p from "@/components/landing/InnerPages.module.css";
 const ARTICLES = [
@@ -64,13 +63,7 @@ export default function ResourcesPage() {
       <PageIntro
         title="Ressources RH"
         intro="Des articles sur les obligations RH des TPE et PME, avec les textes et les sources officielles."
-        scene={
-          <CopilotScene
-            figure="ressources"
-            ask={{ persona: "nadia", text: "Quel délai pour la visite d’embauche ?" }}
-            answer="Trois mois au plus après la prise de poste."
-          />
-        }
+        tone="paper"
       />
       <section className={p.section}>
         <div className={`${s.wrap} ${p.articleList}`}>

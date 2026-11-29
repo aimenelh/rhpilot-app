@@ -3,28 +3,9 @@
 import Link from "next/link";
 import { useRef, useState } from "react";
 import s from "./FounderChapter.module.css";
-import { ScrollStage } from "./ScrollStage";
 
-// Chapitre fondateur : la vidéo « Gardez le fil » (l'histoire d'Aimen) en grand,
-// puis les premiers retours accrochés au fil, comme à la fin de la vidéo.
-// La vidéo ne se charge qu'au clic (preload="none").
-const REVIEWS = [
-  {
-    quote: "Un outil pensé à partir des besoins concrets du terrain, avec une vraie volonté de simplifier le quotidien des professionnels RH.",
-    name: "Maxime Dekens",
-    role: "Assistant RH",
-  },
-  {
-    quote: "Bravo Aïmen, pour cet outil pensé par RH pour les RH.",
-    name: "Alice Stella N.",
-    role: "Étudiante RH",
-  },
-  {
-    quote: "Tu peux être fier de toi. Je savais que tu irais loin !",
-    name: "Patricia J.",
-    role: "Ancienne tutrice d’alternance",
-  },
-];
+// Chapitre fondateur : le parcours d'Aimen, en quelques lignes signées.
+// Pas de témoignages tant qu'il n'y a pas de clients pour en donner.
 
 /**
  * Lecteur de la vidéo « Gardez le fil ». Le fichier ne se charge qu'au clic.
@@ -53,7 +34,6 @@ export function FounderVideo({ className }: { className?: string }) {
         ref={video}
         preload="none"
         playsInline
-        poster="/marketing/rhpilot-histoire-poster.webp"
         className={s.video}
         aria-label="L’histoire de RH Pilot, racontée par son fondateur"
         onError={() => setState("error")}
@@ -61,6 +41,14 @@ export function FounderVideo({ className }: { className?: string }) {
         <source src="/marketing/rhpilot-histoire.mp4" type="video/mp4" onError={() => setState("error")} />
         Votre navigateur ne permet pas la lecture de cette vidéo.
       </video>
+      {state === "idle" && (
+        <div className={s.cover} aria-hidden="true">
+          <p className={s.coverQuote}>« Pourquoi on court autant, pour avancer si peu ? »</p>
+          <svg className={s.coverThread} viewBox="0 0 1200 120" preserveAspectRatio="none">
+            <path d="M-20 88 C 220 70 420 104 640 92 C 820 82 930 60 1000 66 C 1062 72 1074 100 1044 104 C 1012 108 1004 80 1044 72 C 1110 60 1170 74 1220 60" />
+          </svg>
+        </div>
+      )}
       {state === "idle" && (
         <button type="button" className={s.play} onClick={play} aria-label="Lire la vidéo : l’histoire de RH Pilot, 1 min 25">
           <span className={s.playIcon} aria-hidden="true">
@@ -85,8 +73,7 @@ export function FounderVideo({ className }: { className?: string }) {
 
 export function FounderChapter() {
   return (
-    <section className={s.chapter} aria-labelledby="fondateur-title" id="histoire" data-no-reveal>
-      <ScrollStage scopeId="histoire" watch="[data-reviews]" threshold={0.35} />
+    <section className={s.chapter} aria-labelledby="fondateur-title" id="histoire">
       <div className={s.inner}>
         <div className={s.head}>
           <div>
@@ -99,38 +86,18 @@ export function FounderChapter() {
           <div className={s.story}>
             <p>
               Bachelor puis Master RH en alternance : d’une start-up de bornes de recharge à un groupe de
-              treize cabinets d’ophtalmologie. Partout, des échéances dispersées et l’impression de faire du
-              sur-place. J’ai construit RH Pilot pour garder le fil.
+              treize cabinets d’ophtalmologie. Partout, des échéances dispersées entre des fichiers, des e-mails
+              et des agendas, et la même question chaque semaine : qu’est-ce qu’il reste à faire, et qui s’en
+              occupe ? J’ai construit RH Pilot pour garder le fil.
             </p>
             <p className={s.signature}>
               <strong>Aimen El Housseini</strong>
               Fondateur de RH Pilot · Montpellier
             </p>
+            <Link href="/a-propos" className={s.link}>
+              Lire l’histoire du projet
+            </Link>
           </div>
-        </div>
-
-        <FounderVideo />
-
-        <div className={s.reviews} data-reviews>
-          <svg className={s.thread} viewBox="0 0 1200 70" preserveAspectRatio="none" aria-hidden="true">
-            <path d="M0 18 C 180 26 320 40 400 40 S 640 30 800 38 S 1060 46 1200 22" pathLength={1} />
-          </svg>
-          <ul>
-            {REVIEWS.map((review, i) => (
-              <li key={review.name} style={{ ["--i" as string]: i }}>
-                <span className={s.clip} aria-hidden="true" />
-                <figure>
-                  <blockquote>{review.quote}</blockquote>
-                  <figcaption>
-                    <strong>{review.name}</strong> {review.role}
-                  </figcaption>
-                </figure>
-              </li>
-            ))}
-          </ul>
-          <Link href="/a-propos" className={s.link}>
-            Lire l’histoire du projet
-          </Link>
         </div>
       </div>
     </section>

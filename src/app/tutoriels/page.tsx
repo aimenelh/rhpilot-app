@@ -3,7 +3,6 @@ import { MarketingHeader } from "@/components/landing/MarketingHeader";
 import { MarketingFooter } from "@/components/landing/MarketingFooter";
 import { TutorialGuide } from "@/components/landing/TutorialGuide";
 import { BandThread } from "@/components/landing/BandThread";
-import { CopilotScene } from "@/components/landing/CopilotScene";
 import styles from "@/components/landing/TutorialGuide.module.css";
 
 export const metadata: Metadata = {
@@ -31,12 +30,6 @@ export default function TutorielsPage() {
                 </div>
               </div>
             </div>
-            <CopilotScene
-              figure="tutoriels"
-              className={styles.headScene}
-              ask={{ persona: "sophie", text: "Comment ajouter un salarié ?" }}
-              answer="Vidéo 3, « Ajouter un salarié », 2 min 30."
-            />
           </header>
         </section>
         <div className={styles.page}>

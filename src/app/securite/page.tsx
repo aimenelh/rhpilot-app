@@ -1,7 +1,6 @@
 import Link from "next/link";
 import Image from "next/image";
 import { MarketingCTA, MarketingPage, PageIntro } from "@/components/landing/MarketingPage";
-import { CopilotScene } from "@/components/landing/CopilotScene";
 import s from "@/components/landing/MarketingV2.module.css";
 import p from "@/components/landing/InnerPages.module.css";
 import sec from "./Securite.module.css";
@@ -72,13 +71,7 @@ export default function SecurityPage() {
       <PageIntro
         title="Sécurité et protection des données"
         intro="Comment RH Pilot héberge, cloisonne et protège les données RH de votre entreprise, et avec quels sous-traitants."
-        scene={
-          <CopilotScene
-            figure="securite"
-            ask={{ persona: "sophie", text: "Où sont hébergées nos données ?" }}
-            answer="Dans l’Union européenne : base de données Neon, application à Francfort."
-          />
-        }
+        tone="paper"
       />
 
       <section className={p.section}>

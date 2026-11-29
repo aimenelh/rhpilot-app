@@ -19,16 +19,6 @@ const ANNOUNCEMENTS = [
     cta: "En savoir plus",
   },
   {
-    text: "Le Copilote RH Pilot répond à vos questions à partir des données de votre organisation.",
-    href: "/services#copilote",
-    cta: "Voir comment",
-  },
-  {
-    text: "IA et recrutement : les contrôles de la CNIL en 2026.",
-    href: "/ressources/ia-recrutement-cnil-2026",
-    cta: "Lire l’article",
-  },
-  {
     text: "RH Pilot est gratuit jusqu’à 3 salariés.",
     href: "/tarifs",
     cta: "Voir les tarifs",
