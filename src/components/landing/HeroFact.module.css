@@ -111,6 +111,47 @@
   line-height: 1.05;
   white-space: normal;
 }
+/* ------------------------------------------------ avec la personne qui pose la question */
+.withPeep {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 4px;
+  width: min(100%, 580px);
+  padding: 0;
+  margin-bottom: calc(var(--peep-drop, 0px) * -1);
+  align-self: end;
+}
+.bubbles {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: calc(var(--peep-drop, 0px) + 56px);
+}
+.withPeep .ask {
+  align-self: flex-end;
+  margin-right: -10px;
+  border-radius: 18px 18px 5px 18px;
+}
+.withPeep .reply {
+  margin: 14px 0 0;
+  border-radius: 18px 18px 18px 5px;
+}
+.peep {
+  display: block;
+  width: auto;
+  height: clamp(250px, 26vw, 340px);
+  animation: peepIn 0.8s 0.1s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+}
+@keyframes peepIn {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
 @keyframes bubbleIn {
   from {
     opacity: 0;
@@ -122,6 +163,16 @@
   }
 }
 @media (max-width: 900px) {
+  .withPeep {
+    width: 100%;
+    max-width: none;
+  }
+  .withPeep .peep {
+    height: 210px;
+  }
+  .bubbles {
+    padding-bottom: calc(var(--peep-drop, 0px) + 24px);
+  }
   .talk {
     justify-self: start;
     width: 100%;
@@ -130,8 +181,18 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  .peep,
   .ask,
   .reply {
     animation: none;
   }
+}
+
+.alone {
+  justify-self: end;
+  align-self: end;
+  margin-bottom: calc(var(--peep-drop, 0px) * -1);
+}
+.alone .peep {
+  height: clamp(200px, 20vw, 260px);
 }

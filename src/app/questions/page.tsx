@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { HeroFact } from "@/components/landing/HeroFact";
+import { PERSONNAGES } from "@/components/landing/personnages";
 import {
   MarketingPage,
   PageIntro,
@@ -92,7 +93,7 @@ export default function QuestionsPage() {
         title="Questions fréquentes"
         intro="Les réponses aux questions qu’on nous pose le plus souvent sur le logiciel, les offres et vos données."
         tone="paper"
-        scene={<HeroFact tone="paper" ask="Puis-je essayer avant de m’inscrire ?" value="Oui, la démonstration est ouverte sans compte." />}
+        scene={<HeroFact peep={PERSONNAGES.chignonPointe} tone="paper" ask="Puis-je essayer avant de m’inscrire ?" value="Oui, la démonstration est ouverte sans compte." />}
       />
       <section className={p.section}>
         <div className={`${s.wrap} ${p.faqLayout}`}>

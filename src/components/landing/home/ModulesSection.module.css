@@ -48,6 +48,12 @@
 .col:last-child {
   padding-right: 0;
 }
+.peep {
+  display: block;
+  width: auto;
+  height: 150px;
+  margin: 0 0 22px;
+}
 .col h3 {
   margin: 0;
   font-family: var(--font-newsreader), Georgia, serif;

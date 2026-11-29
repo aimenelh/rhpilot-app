@@ -22,6 +22,14 @@
   align-self: center;
   padding-top: 24px;
 }
+/* Un personnage posé sur le bord bas de l'en-tête */
+.introGrid > [data-peep] {
+  --peep-drop: var(--pb);
+}
+.introPaper .introGrid > [data-peep] {
+  --peep-drop: 56px;
+}
+
 /* Pages de contenu : fond papier, titre à l'encre, un trait de fil corail. */
 .introPaper {
   padding: 72px 0 56px;

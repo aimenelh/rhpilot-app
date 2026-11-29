@@ -1,9 +1,9 @@
 import Link from "next/link";
+import { PERSONNAGES, type Personnage } from "../personnages";
 import s from "./ModulesSection.module.css";
 
-// Les trois modules, en colonnes de texte : ce que chacun fait, trois étapes
-// concrètes datées à partir du jour de la visite, et un lien. Pas de
-// personnages ni de citations : les étapes parlent d'elles-mêmes.
+// Les trois modules, en colonnes : la personne concernée, ce que le module
+// fait, trois étapes datées à partir du jour de la visite, et un lien.
 
 const DAY = 86_400_000;
 
@@ -23,6 +23,7 @@ export function ModulesSection({ today }: { today: string }) {
   const modules = [
     {
       key: "suivi",
+      peep: PERSONNAGES.arriveMarche,
       title: "Le suivi RH",
       text: "Une embauche, une fin de période d’essai, une visite médicale : chaque événement devient une liste d’étapes datées, chacune avec son responsable et ses rappels.",
       steps: [
@@ -35,6 +36,7 @@ export function ModulesSection({ today }: { today: string }) {
     },
     {
       key: "paie",
+      peep: PERSONNAGES.chemisePois,
       title: "La paie",
       text: "Les absences et les congés saisis dans le suivi sont repris. Chaque ligne du bulletin montre sa base, son taux et sa source ; vous validez avant la publication.",
       steps: [
@@ -48,6 +50,7 @@ export function ModulesSection({ today }: { today: string }) {
     },
     {
       key: "espace",
+      peep: PERSONNAGES.marcheTelephone,
       title: "L’espace salarié",
       text: "Chaque salarié retrouve ses bulletins, ses congés et ses documents sur son téléphone ou son ordinateur. Les comptes salariés ne sont pas facturés.",
       steps: [
@@ -73,6 +76,7 @@ export function ModulesSection({ today }: { today: string }) {
         <div className={s.cols}>
           {modules.map((module) => (
             <article key={module.key} className={s.col}>
+              <Peep peep={module.peep} />
               <h3>{module.title}</h3>
               <p className={s.text}>{module.text}</p>
               <ol className={s.steps}>
@@ -92,5 +96,12 @@ export function ModulesSection({ today }: { today: string }) {
         </div>
       </div>
     </section>
+  );
+}
+
+function Peep({ peep }: { peep: Personnage }) {
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img className={s.peep} src={peep.src} width={peep.width} height={peep.height} alt="" aria-hidden="true" loading="lazy" />
   );
 }

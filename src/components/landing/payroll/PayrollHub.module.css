@@ -28,13 +28,17 @@
 /* titre à gauche, chiffre clé à droite (HeroFact) */
 .heroHead {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 380px);
-  gap: 48px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 560px);
+  gap: 40px;
   align-items: center;
   padding-bottom: 40px;
 }
 .heroHead .heroScene {
   align-self: center;
+}
+.heroHead .heroScene[data-peep] {
+  --peep-drop: 40px;
+  align-self: end;
 }
 .hero .demo::before {
   content: "";

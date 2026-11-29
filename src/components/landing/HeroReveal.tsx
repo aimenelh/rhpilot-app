@@ -5,6 +5,7 @@ import { useEffect, useRef } from "react";
 import { Bell } from "lucide-react";
 import { Logomark } from "@/components/Brand";
 import { ProductWindow } from "./home/ProductWindow";
+import { PERSONNAGES } from "./personnages";
 import s from "./HeroReveal.module.css";
 
 // Haut de page : l'aplat corail, « Gardez le fil. » souligné par le fil blanc,
@@ -113,6 +114,15 @@ export function HeroReveal({ today }: { today: string }) {
 
       <div className={s.stage}>
         <div className={s.scene}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            className={s.sitter}
+            src={PERSONNAGES.assisJambeTendue.src}
+            width={PERSONNAGES.assisJambeTendue.width}
+            height={PERSONNAGES.assisJambeTendue.height}
+            alt=""
+            aria-hidden="true"
+          />
           <ProductWindow today={today} />
 
           <div className={`${s.float} ${s.toast}`} aria-hidden="true">

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { HeroFact } from "@/components/landing/HeroFact";
+import { PERSONNAGES } from "@/components/landing/personnages";
 import { MarketingPage, PageIntro } from "@/components/landing/MarketingPage";
 
 export const metadata = {
@@ -14,7 +15,7 @@ export default function Page() {
         title="Contact"
         intro="Une question sur le logiciel, une démonstration, un accès anticipé au calcul de la paie : écrivez-nous à contact@rhpilot.fr."
         tone="paper"
-        scene={<HeroFact tone="paper" ask="Je voudrais une démonstration." value="contact@rhpilot.fr" note="Indiquez votre effectif et les sujets à couvrir." />}
+        scene={<HeroFact peep={PERSONNAGES.lunettesExplique} tone="paper" ask="Je voudrais une démonstration." value="contact@rhpilot.fr" note="Indiquez votre effectif et les sujets à couvrir." />}
       />
       <section className="mx-auto grid max-w-5xl gap-8 px-6 pb-20 pt-16 md:grid-cols-2">
         <div className="rounded-xl border border-surface-border p-6">

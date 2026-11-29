@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { MarketingPage, PageIntro, MarketingCTA } from "@/components/landing/MarketingPage";
 import { HeroFact } from "@/components/landing/HeroFact";
+import { PERSONNAGES } from "@/components/landing/personnages";
 import s from "@/components/landing/MarketingV2.module.css";
 import p from "@/components/landing/InnerPages.module.css";
 import { PricingCalculator } from "@/components/landing/PricingCalculator";
@@ -17,7 +18,7 @@ export default function TarifsPage() {
       <PageIntro
         title="Tarifs"
         intro="Gratuit jusqu’à 3 salariés. Au-delà, l’offre Pro coûte 15 € HT par mois, plus 3 € HT par salarié suivi."
-        scene={<HeroFact ask="Combien pour 12 salariés ?" value="51 € HT" note="par mois avec l’offre Pro : 15 € d’abonnement et 3 € par salarié suivi." />}
+        scene={<HeroFact peep={PERSONNAGES.chapeauExplique} ask="Combien pour 12 salariés ?" value="51 € HT" note="par mois avec l’offre Pro : 15 € d’abonnement et 3 € par salarié suivi." />}
       />
       <section className={p.section}>
         <div className={s.wrap}>

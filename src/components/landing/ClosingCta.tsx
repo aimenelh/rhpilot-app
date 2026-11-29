@@ -1,11 +1,14 @@
 import Link from "next/link";
+import { PERSONNAGES } from "./personnages";
 import s from "./ClosingCta.module.css";
+
+const TEAM = [PERSONNAGES.voileDebout, PERSONNAGES.blazerDebout, PERSONNAGES.casquetteDebout];
 
 type ClosingCtaProps = { title?: string; accent?: string; text?: string; action?: string; href?: string };
 
 /**
- * Fin de page : l'aplat corail du haut de page revient, traversé par le fil.
- * Le texte seul, sans illustration : l'appel tient en une phrase et un bouton.
+ * Fin de page : l'aplat corail du haut de page revient, traversé par le fil,
+ * avec trois personnes debout sur le bord.
  */
 export function ClosingCta({
   title = "Essayez RH Pilot avec votre équipe.",
@@ -29,6 +32,12 @@ export function ClosingCta({
           <Link href={href} className={s.primary}>
             {action}
           </Link>
+        </div>
+        <div className={s.team} aria-hidden="true">
+          {TEAM.map((peep, i) => (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img key={peep.src} src={peep.src} width={peep.width} height={peep.height} alt="" loading="lazy" style={{ ["--i" as string]: i }} />
+          ))}
         </div>
       </div>
     </section>

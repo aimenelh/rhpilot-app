@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { HeroFact } from "@/components/landing/HeroFact";
+import { PERSONNAGES } from "@/components/landing/personnages";
 import {
   MarketingPage,
   PageIntro,
@@ -65,7 +66,7 @@ export default function ResourcesPage() {
         title="Ressources RH"
         intro="Des articles sur les obligations RH des TPE et PME, avec les textes et les sources officielles."
         tone="paper"
-        scene={<HeroFact tone="paper" ask="Quel délai pour la visite d’embauche ?" value="Trois mois au plus après la prise de poste." note="Visite d’information et de prévention, article R4624-10 du Code du travail." />}
+        scene={<HeroFact peep={PERSONNAGES.assiseReflechit} tone="paper" ask="Quel délai pour la visite d’embauche ?" value="Trois mois au plus après la prise de poste." note="Visite d’information et de prévention, article R4624-10 du Code du travail." />}
       />
       <section className={p.section}>
         <div className={`${s.wrap} ${p.articleList}`}>

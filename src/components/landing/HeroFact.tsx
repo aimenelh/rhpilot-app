@@ -1,3 +1,4 @@
+import type { Personnage } from "./personnages";
 import s from "./HeroFact.module.css";
 
 /**
@@ -8,6 +9,7 @@ import s from "./HeroFact.module.css";
  */
 export function HeroFact({
   ask,
+  peep,
   label,
   value,
   note,
@@ -16,6 +18,8 @@ export function HeroFact({
 }: {
   /** La question, dans une bulle : « Combien pour 12 salariés ? ». */
   ask?: string;
+  /** La personne qui pose la question, debout sur le bord de l'en-tête. */
+  peep?: Personnage;
   /** La situation, en une ligne, quand il n'y a pas de question. */
   label?: string;
   /** La réponse, affichée en grand : « 51 € HT ». */
@@ -30,15 +34,25 @@ export function HeroFact({
   // Espaces insécables du français : pas de « ? » seul en début de ligne.
   const fr = (text: string) => text.replace(/ ([?!:;»])/g, "\u00a0$1").replace(/« /g, "«\u00a0");
   if (ask) {
-    return (
-      <figure className={`${s.talk} ${paper} ${className ?? ""}`}>
+    const bubbles = (
+      <>
         <p className={s.ask}>{fr(`« ${ask} »`)}</p>
         <figcaption className={s.reply}>
           <span className={s.replyValue}>{fr(value)}</span>
           {note ? <span className={s.replyNote}>{fr(note)}</span> : null}
         </figcaption>
-      </figure>
+      </>
     );
+    if (peep) {
+      return (
+        <figure className={`${s.talk} ${s.withPeep} ${paper} ${className ?? ""}`} data-peep="true">
+          <div className={s.bubbles}>{bubbles}</div>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img className={s.peep} src={peep.src} width={peep.width} height={peep.height} alt="" />
+        </figure>
+      );
+    }
+    return <figure className={`${s.talk} ${paper} ${className ?? ""}`}>{bubbles}</figure>;
   }
   return (
     <figure className={`${s.fact} ${paper} ${className ?? ""}`}>
@@ -46,5 +60,15 @@ export function HeroFact({
       <p className={s.value}>{value}</p>
       {note ? <p className={s.note}>{note}</p> : null}
     </figure>
+  );
+}
+
+/** Un personnage seul, posé sur le bord bas de l'en-tête (page introuvable). */
+export function PeepAlone({ peep, className }: { peep: Personnage; className?: string }) {
+  return (
+    <div className={`${s.alone} ${className ?? ""}`} data-peep="true" aria-hidden="true">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img className={s.peep} src={peep.src} width={peep.width} height={peep.height} alt="" />
+    </div>
   );
 }

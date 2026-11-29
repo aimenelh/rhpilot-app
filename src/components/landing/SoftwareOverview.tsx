@@ -3,6 +3,7 @@ import { MarketingFooter } from "./MarketingFooter";
 import { ClosingCta } from "./ClosingCta";
 import { SoftwareSandbox } from "./SoftwareSandbox";
 import { HeroFact } from "./HeroFact";
+import { PERSONNAGES } from "./personnages";
 import h from "./payroll/PayrollHub.module.css";
 
 // Page « Le logiciel » : on l'essaie avant de le lire. Les ancres #parcours,
@@ -32,7 +33,7 @@ export function SoftwareOverview({ today }: { today: string }) {
                   visite médicale : le parcours daté apparaît dans la liste, dans l’équipe et dans le calendrier.
                 </p>
               </div>
-              <HeroFact
+              <HeroFact peep={PERSONNAGES.carreExplique}
                 className={h.heroScene}
                 ask="Léa arrive dans dix jours. On prépare quoi ?"
                 value="8 étapes"
