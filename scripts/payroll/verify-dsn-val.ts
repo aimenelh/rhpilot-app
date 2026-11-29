@@ -11,7 +11,7 @@ import { buildDsnP26WorkEvent } from "../../src/lib/payroll/dsn-work-event";
 import { workEventFixture } from "./dsn-work-event-fixture";
 
 const validatorDirectory = process.env.DSN_VAL_DIR;
-if (!validatorDirectory) throw new Error("Définissez DSN_VAL_DIR vers Dsn-Val Linux 64 bits 2026.1.0.17.");
+if (!validatorDirectory) throw new Error("Définissez DSN_VAL_DIR vers Dsn-Val Linux 64 bits 2026.1.0.19.");
 const validator = resolve(validatorDirectory, "Autocontrol-ValidateurModeBatchLinux64.sh");
 const output = mkdtempSync(join(tmpdir(), "rhpilot-dsn-val-"));
 let acceptedCount = 0;
@@ -21,7 +21,7 @@ function validate(name: string, content: string): string {
   // Un espace Eclipse distinct évite les conflits de projet autoctrlprj entre validations.
   execFileSync("bash", [validator, "-data", join(output, `workspace-${name}`), "-nc", "-l", "200", "-o", output, path], { stdio: "pipe", timeout: 120_000 });
   const xml = readFileSync(`${path}.xml`, "utf8");
-  if (!xml.includes("Version : 2026.1.0.17")) throw new Error("La version de Dsn-Val diffère de celle validée dans le projet.");
+  if (!xml.includes("Version : 2026.1.0.19")) throw new Error("La version de Dsn-Val diffère de celle validée dans le projet.");
   return xml;
 }
 /** Les journaux CI ne sont pas toujours consultables : les anomalies remontent aussi en annotations GitHub. */
@@ -179,5 +179,5 @@ const rejected = validate("temoin-invalide", content.replace(/^S21\.G00\.71\.002
 let rejectedAsExpected = false;
 try { assertDsnValReportAccepted(rejected); } catch { rejectedAsExpected = true; }
 if (!rejectedAsExpected) throw new Error("Dsn-Val n'a pas rejeté le témoin invalide.");
-console.log(`Dsn-Val 2026.1.0.17 : ${acceptedCount} fixtures P26V01 acceptées sans anomalie ; témoin invalide refusé.`);
+console.log(`Dsn-Val 2026.1.0.19 : ${acceptedCount} fixtures P26V01 acceptées sans anomalie ; témoin invalide refusé.`);
 console.log(`Rapports : ${output}`);

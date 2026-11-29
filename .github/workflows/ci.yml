@@ -41,19 +41,11 @@ jobs:
           distribution: temurin
           java-version: 17
       - run: npm ci
-      # Temporaire : relève les empreintes des versions publiées le 26 novembre 2026 pour les figer ensuite.
-      - name: Empreintes des versions Dsn-Val publiées
-        continue-on-error: true
-        shell: bash
-        run: |
-          for url in https://dsn-val.net-entreprises.fr/2026.1/autocontrole-dsn-val_linux_2026.1.0.19_64.zip https://dsn-val.net-entreprises.fr/2027.1/autocontrole-dsn-val_linux_2027.1.0.6_64.zip; do
-            curl --fail --location --retry 3 --max-time 180 "$url" --output "$RUNNER_TEMP/candidate.zip" && echo "EMPREINTE $(sha256sum "$RUNNER_TEMP/candidate.zip" | cut -d' ' -f1) $url"
-          done
       - name: Install pinned official Dsn-Val
         shell: bash
         run: |
-          curl --fail --location --retry 3 --max-time 180 https://dsn-val.net-entreprises.fr/2026.1/autocontrole-dsn-val_linux_2026.1.0.17_64.zip --output "$RUNNER_TEMP/dsn-val.zip"
-          echo "6b00a8c8fc9bb18891ee53026f971a42ca626675c7f63b2d2b0d64626b4f699e  $RUNNER_TEMP/dsn-val.zip" | sha256sum --check
+          curl --fail --location --retry 3 --max-time 180 https://dsn-val.net-entreprises.fr/2026.1/autocontrole-dsn-val_linux_2026.1.0.19_64.zip --output "$RUNNER_TEMP/dsn-val.zip"
+          echo "bf2bfc9011bc2d0f5da3c2842b3b26840cea1a9da266f3b013bdbe78b36bdd74  $RUNNER_TEMP/dsn-val.zip" | sha256sum --check
           unzip -q "$RUNNER_TEMP/dsn-val.zip" -d "$RUNNER_TEMP/dsn-val"
       - name: Demo payroll end to end (reset, two closed months, DSN)
         run: |

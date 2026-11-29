@@ -29,7 +29,7 @@ Paies mensuelles 2026 du régime général en France métropolitaine : CDI, CDD 
 
 Références : [cahier technique DSN 2026](https://www.net-entreprises.fr/media/documentation/dsn-cahier-technique-2026.1.pdf), [nomenclatures P26V01](https://www.net-entreprises.fr/nomenclatures-dsn-p26v01/), [Dsn-Val](https://www.net-entreprises.fr/declaration/outils-de-controle-dsn-val/), [maintien légal](https://www.legifrance.gouv.fr/codes/id/LEGISCTA000018537772/).
 
-Dsn-Val Linux 64 bits **2026.1.0.17**, téléchargement officiel et empreinte SHA-256 figés dans la CI. La table RAT JSON conserve l'empreinte du CSV officiel embarqué dans cette version. Lors d'un changement de norme ou de nomenclature, mettre à jour ces références ensemble et refaire les contrôles.
+Dsn-Val Linux 64 bits **2026.1.0.19** (publiée le 26 novembre 2026, la 2026.1.0.17 ayant été retirée), téléchargement officiel et empreinte SHA-256 figés dans la CI. La table RAT JSON conserve l'empreinte du CSV officiel embarqué dans cette version. Lors d'un changement de norme ou de nomenclature, mettre à jour ces références ensemble et refaire les contrôles.
 
 ```sh
 DSN_VAL_DIR=/chemin/vers/dsn-val npm run test:dsn-val
