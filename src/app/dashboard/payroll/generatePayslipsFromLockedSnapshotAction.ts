@@ -574,6 +574,11 @@ export async function generatePayslipsFromLockedSnapshotAction(
         });
         continue;
       }
+      // Ancien moteur : son bulletin suit le modèle adapté, admis seulement jusqu'au 31 décembre 2026
+      // (arrêté du 31 janvier 2023 modifié par l'arrêté du 11 août 2025).
+      if (paymentDate >= "2027-01-01") {
+        return { error: `Le calcul de ${employee.firstName} ${employee.lastName} provient de l'ancien moteur de paie, dont le bulletin ne suit pas le modèle obligatoire depuis le 1er janvier 2027. Relancez le calcul de la période pour éditer le bulletin.` };
+      }
       const locked = reconcileLockedSnapshot({ snapshot, calculation });
       modelVersions.add(locked.modelVersion);
 

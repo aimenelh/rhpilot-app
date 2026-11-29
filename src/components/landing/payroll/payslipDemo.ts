@@ -1,6 +1,6 @@
 // Bulletin de démonstration de la vitrine : il appelle exactement le moteur du
 // logiciel (calculateSocialPayroll) sur un salarié fictif, puis range les lignes
-// comme sur un bulletin clarifié. Utilisé côté serveur (premier rendu) et dans
+// comme sur le bulletin au modèle rénové. Utilisé côté serveur (premier rendu) et dans
 // le worker du navigateur (recalculs), jamais avec une donnée réelle.
 import socialRules from "modele-social";
 import { calculateSocialPayroll, SOCIAL_MODEL_VERSION, type SocialContributionDetail } from "@/lib/payroll/social-engine";
@@ -9,27 +9,29 @@ import { clampDemoInput, type DemoInput, type DemoReference, type DemoResult, ty
 export { DEFAULT_DEMO_INPUT, DEMO_LIMITS, clampDemoInput } from "./payslipDemoShared";
 export type { DemoInput, DemoResult, DemoRow, DemoGroup, DemoReference, DemoSide } from "./payslipDemoShared";
 
-// Ordre et regroupement du bulletin clarifié (arrêté du 25 février 2016).
+// Ordre et libellés du bulletin rénové (arrêté du 31 janvier 2023), obligatoire depuis le
+// 1er janvier 2027 : la prévoyance passe dans les cotisations facultatives, après les allègements.
 const GROUPS: { title: string; keys: string[] }[] = [
-  { title: "Santé", keys: ["maladie", "sante", "invalidite_deces"] },
-  { title: "Accidents du travail et maladies professionnelles", keys: ["atmp"] },
+  { title: "Santé", keys: ["maladie", "sante"] },
+  { title: "Accidents du travail & maladies professionnelles", keys: ["atmp"] },
   { title: "Retraite", keys: ["vieillesse_plafonnee", "vieillesse_deplafonnee", "retraite_complementaire"] },
   { title: "Famille", keys: ["allocations_familiales"] },
-  { title: "Assurance chômage", keys: ["assurance_chomage", "apec"] },
-  { title: "Autres contributions dues par l’employeur", keys: ["autres_charges"] },
+  { title: "Assurance chômage et Apec", keys: ["assurance_chomage", "apec"] },
+  { title: "Autres charges dues par l’employeur", keys: ["autres_charges"] },
   { title: "CSG et CRDS", keys: ["csg_deductible", "csg_non_deductible", "csg_non_imposable"] },
-  { title: "Allègement de cotisations", keys: ["rgdu"] },
+  { title: "Exonérations et allègements de cotisations", keys: ["rgdu"] },
+  { title: "Cotisations et contributions sociales facultatives", keys: ["invalidite_deces"] },
 ];
 
 const ROW_LABELS: Record<string, string> = {
-  maladie: "Sécurité sociale, maladie, maternité, invalidité, décès",
-  sante: "Complémentaire santé",
-  invalidite_deces: "Prévoyance incapacité, invalidité, décès",
-  vieillesse_plafonnee: "Vieillesse plafonnée",
-  vieillesse_deplafonnee: "Vieillesse déplafonnée",
-  retraite_complementaire: "Retraite complémentaire",
-  apec: "APEC",
-  autres_charges: "Autres contributions dues par l’employeur",
+  maladie: "Sécurité Sociale Maladie Maternité Invalidité Décès",
+  sante: "Complémentaire garanties frais de santé obligatoire",
+  invalidite_deces: "Prévoyance, Incapacité, Invalidité, Décès, Autres",
+  vieillesse_plafonnee: "Sécurité Sociale Vieillesse plafonnée",
+  vieillesse_deplafonnee: "Sécurité Sociale Vieillesse déplafonnée",
+  retraite_complementaire: "Retraite complémentaire, CEG et CET",
+  apec: "Apec",
+  autres_charges: "Autres charges dues par l’employeur",
 };
 
 const rowKey = (code: string) => code.replace(/_(salarie|employeur)$/, "");

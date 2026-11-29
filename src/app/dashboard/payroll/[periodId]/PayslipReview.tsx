@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { ChevronDown, ChevronUp, Download, X } from "lucide-react";
+import { MANDATORY_RUBRICS, NET_CATEGORIES, aggregateRubric, classifyContributions, netCategory, netItemLabel, optionalRubrics, type LayoutLine, type RubricKey, type RubricPart, type RubricValue } from "@/lib/payroll/bulletin/layout";
 
 export type ReviewLine = {
   code: string;
@@ -14,6 +15,7 @@ export type ReviewLine = {
   employerRate?: number;
   amount?: number;
   employerAmount?: number;
+  detail?: Record<string, string | number | boolean | null>;
 };
 
 export type PayslipReviewRow = {
@@ -36,25 +38,25 @@ export type PayslipReviewRow = {
   lines: ReviewLine[];
 };
 
-const SECTION_TITLES: Record<string, string> = {
-  SANTE: "Santé",
-  ACCIDENTS_TRAVAIL: "Accidents du travail",
-  RETRAITE: "Retraite",
-  FAMILLE: "Famille",
-  CHOMAGE: "Assurance chômage",
-  AUTRES_EMPLOYEUR: "Autres contributions employeur",
-  CSG_CRDS: "CSG et CRDS",
-  EXONERATIONS: "Exonérations et réductions",
-};
-
 const euros = (value: number) => new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" }).format(value);
 const amount = (value: number | undefined) => (value === undefined || value === 0 ? "" : new Intl.NumberFormat("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value));
 const percent = (value: number | undefined) => (value === undefined || value === 0 ? "" : `${new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 4 }).format(value * 100)} %`);
 
-function Preview({ row, periodLabel, onClose, onPrevious, onNext, position, total }: { row: PayslipReviewRow; periodLabel: string; onClose: () => void; onPrevious: () => void; onNext: () => void; position: number; total: number }) {
+export function PayslipPreview({ row, periodLabel, onClose, onPrevious, onNext, position, total }: { row: PayslipReviewRow; periodLabel: string; onClose: () => void; onPrevious: () => void; onNext: () => void; position: number; total: number }) {
   const gross = row.lines.filter((line) => line.section === "GROSS");
   const netItems = row.lines.filter((line) => line.section === "NET_ITEMS");
-  const sections = Object.keys(SECTION_TITLES).map((section) => ({ section, lines: row.lines.filter((line) => line.section === section) })).filter((group) => group.lines.length > 0);
+  // Mêmes rubriques, même ordre et mêmes libellés que le bulletin PDF (modèle rénové).
+  let rubrics: Map<RubricKey, RubricPart[]> | null = null;
+  let layoutError: string | null = null;
+  try {
+    rubrics = classifyContributions({ lines: row.lines as LayoutLine[], totals: { employeeContributions: row.employeeContributions, employerContributions: row.employerContributions } });
+  } catch (error) {
+    layoutError = error instanceof Error ? error.message : "Les cotisations ne peuvent pas être rangées dans le modèle de bulletin.";
+  }
+  const mandatory = rubrics ? MANDATORY_RUBRICS.flatMap((rubric) => (rubrics!.get(rubric.key)?.length ? [{ ...rubric, value: aggregateRubric(rubrics!.get(rubric.key)!) }] : [])) : [];
+  const mandatoryTotal = aggregateRubric(mandatory.map((rubric) => ({ label: rubric.label, amount: rubric.value.amount, employerAmount: rubric.value.employerAmount })));
+  const exemptions = rubrics?.get("EXONERATIONS")?.length ? aggregateRubric(rubrics.get("EXONERATIONS")!) : null;
+  const optional = rubrics ? optionalRubrics(rubrics) : [];
 
   return (
     <aside role="dialog" aria-label={`Bulletin de ${row.name}`} className="fixed inset-y-0 right-0 z-40 flex w-full max-w-[640px] flex-col border-l border-surface-border bg-white shadow-2xl">
@@ -80,7 +82,7 @@ function Preview({ row, periodLabel, onClose, onPrevious, onNext, position, tota
         ) : null}
 
         <table className="w-full text-xs">
-          <thead><tr className="text-left text-[11px] font-semibold text-ink-faint"><th className="py-1.5">Rubrique</th><th className="py-1.5 text-right">Base</th><th className="py-1.5 text-right">Taux</th><th className="py-1.5 text-right">Salarié</th><th className="py-1.5 text-right">Employeur</th></tr></thead>
+          <thead><tr className="text-left text-[11px] font-semibold text-ink-faint"><th className="py-1.5">Rubrique</th><th className="py-1.5 text-right">Base</th><th className="py-1.5 text-right">Taux</th><th className="py-1.5 pl-3 text-right">Salarié</th><th className="py-1.5 pl-3 text-right">Employeur</th></tr></thead>
           <tbody>
             {gross.map((line, index) => (
               <tr key={`g-${index}`} className="border-t border-surface-border/60">
@@ -91,43 +93,57 @@ function Preview({ row, periodLabel, onClose, onPrevious, onNext, position, tota
                 <td />
               </tr>
             ))}
-            <tr className="border-t-2 border-ink/80 font-semibold"><td className="py-2 text-ink">Salaire brut</td><td /><td /><td className="py-2 text-right tabular-nums text-ink">{amount(row.grossTotal)}</td><td /></tr>
-            {sections.map((group) => (
-              <FragmentRows key={group.section} title={SECTION_TITLES[group.section]} lines={group.lines} />
-            ))}
-            <tr className="border-t-2 border-ink/80 font-semibold"><td className="py-2 text-ink">Total des cotisations</td><td /><td /><td className="py-2 text-right tabular-nums text-ink">{amount(-row.employeeContributions)}</td><td className="py-2 text-right tabular-nums text-ink">{amount(row.employerContributions)}</td></tr>
-            {netItems.map((line, index) => (
-              <tr key={`n-${index}`} className="border-t border-surface-border/60"><td className="py-1.5 pr-2 text-ink">{line.label}</td><td /><td /><td className="py-1.5 text-right tabular-nums text-ink">{amount(line.amount)}</td><td /></tr>
-            ))}
+            <tr className="border-t-2 border-ink/80 font-semibold"><td className="py-2 text-ink">Montant brut</td><td /><td /><td className="py-2 text-right tabular-nums text-ink">{amount(row.grossTotal)}</td><td /></tr>
+            {layoutError ? (
+              <tr><td colSpan={5} role="alert" className="py-3 text-xs leading-5 text-red-700">{layoutError}</td></tr>
+            ) : (
+              <>
+                <SectionTitle title="Cotisations et contributions sociales obligatoires" />
+                {mandatory.map((rubric, index) => (
+                  <RubricRows key={rubric.key} label={rubric.label} value={rubric.value} group={rubric.group !== mandatory[index - 1]?.group ? rubric.group : undefined} indent={Boolean(rubric.group)} employerOnly={rubric.employerOnly} />
+                ))}
+                <tr className="border-t-2 border-ink/80 font-semibold"><td className="py-2 text-ink">Total des cotisations et contributions obligatoires</td><td /><td /><td className="py-2 text-right tabular-nums text-ink">{amount(-mandatoryTotal.amount)}</td><td className="py-2 text-right tabular-nums text-ink">{amount(mandatoryTotal.employerAmount)}</td></tr>
+                {exemptions ? <tr className="font-semibold"><td className="py-1.5 text-ink">Exonérations et allègements de cotisations</td><td /><td /><td className="py-1.5 text-right tabular-nums text-ink">{exemptions.amount ? amount(-exemptions.amount) : ""}</td><td className="py-1.5 text-right tabular-nums text-ink">{amount(exemptions.employerAmount)}</td></tr> : null}
+                {optional.length > 0 ? <SectionTitle title="Cotisations et contributions sociales facultatives" /> : null}
+                {optional.map((rubric) => <RubricRows key={rubric.key} label={rubric.label} value={aggregateRubric(rubric.parts)} />)}
+              </>
+            )}
+            <tr className="border-t-2 border-ink/80 font-semibold"><td className="py-2 text-ink">Montant net social</td><td /><td /><td className="py-2 text-right tabular-nums text-ink">{amount(row.netSocial)}</td><td /></tr>
+            {netItems.length > 0 ? <SectionTitle title="Remboursements et déductions diverses" /> : null}
+            {NET_CATEGORIES.flatMap((category) => netItems.filter((line) => netCategory(line) === category.key).map((line, index) => (
+              <tr key={`n-${category.key}-${index}`} className="border-t border-surface-border/60"><td className="py-1.5 pr-2 text-ink">{category.key === "AUTRES" ? netItemLabel(line, category.key) : `${category.label} : ${netItemLabel(line, category.key).toLowerCase()}`}</td><td /><td /><td className="py-1.5 text-right tabular-nums text-ink">{amount(line.amount)}</td><td /></tr>
+            )))}
+            <tr className="border-t-2 border-ink/80 font-semibold"><td className="py-2 text-ink">Montant net à payer avant impôt sur le revenu</td><td /><td /><td className="py-2 text-right tabular-nums text-ink">{amount(row.netBeforeTax)}</td><td /></tr>
           </tbody>
         </table>
 
         <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-2 rounded-lg bg-surface-subtle/50 p-4 text-sm">
-          <dt className="text-ink-soft">Net avant impôt</dt><dd className="text-right font-medium tabular-nums text-ink">{euros(row.netBeforeTax)}</dd>
-          <dt className="text-ink-soft">Net imposable</dt><dd className="text-right tabular-nums text-ink">{euros(row.netTaxable)}</dd>
-          <dt className="text-ink-soft">Impôt ({row.withholdingMode === "PERSONALIZED" ? "taux" : "grille"} {percent(row.withholdingRate) || "0 %"})</dt><dd className="text-right tabular-nums text-ink">{euros(-row.withholdingTax)}</dd>
-          <dt className="font-semibold text-ink">Net payé</dt><dd className="text-right text-base font-semibold tabular-nums text-ink">{euros(row.netPaid)}</dd>
-          <dt className="text-ink-soft">Montant net social</dt><dd className="text-right tabular-nums text-ink">{euros(row.netSocial)}</dd>
-          <dt className="text-ink-soft">Coût employeur</dt><dd className="text-right tabular-nums text-ink">{euros(row.employerCost)}</dd>
+          <dt className="text-ink-soft">Montant net imposable</dt><dd className="text-right tabular-nums text-ink">{euros(row.netTaxable)}</dd>
+          <dt className="text-ink-soft">Impôt prélevé à la source ({row.withholdingMode === "PERSONALIZED" ? "taux" : "grille"} {percent(row.withholdingRate) || "0 %"})</dt><dd className="text-right tabular-nums text-ink">{euros(-row.withholdingTax)}</dd>
+          <dt className="font-semibold text-ink">Montant net à payer</dt><dd className="text-right text-base font-semibold tabular-nums text-ink">{euros(row.netPaid)}</dd>
+          <dt className="text-ink-soft">Total versé par l&apos;employeur</dt><dd className="text-right tabular-nums text-ink">{euros(row.employerCost)}</dd>
         </dl>
       </div>
     </aside>
   );
 }
 
-function FragmentRows({ title, lines }: { title: string; lines: ReviewLine[] }) {
+function SectionTitle({ title }: { title: string }) {
+  return <tr><td colSpan={5} className="pb-1 pt-4 text-[11px] font-semibold uppercase tracking-wider text-ink-faint">{title}</td></tr>;
+}
+
+function RubricRows({ label, value, group, indent = false, employerOnly = false }: { label: string; value: RubricValue; group?: string; indent?: boolean; employerOnly?: boolean }) {
+  const rates = employerOnly ? "" : [value.amount ? percent(value.rate) : "", value.employerAmount ? percent(value.employerRate) : ""].filter(Boolean).join(" · ");
   return (
     <>
-      <tr><td colSpan={5} className="pb-1 pt-3 text-[11px] font-semibold uppercase tracking-wider text-ink-faint">{title}</td></tr>
-      {lines.map((line, index) => (
-        <tr key={`${line.code}-${index}`} className="border-t border-surface-border/60">
-          <td className="py-1.5 pr-2 text-ink">{line.label}</td>
-          <td className="py-1.5 text-right tabular-nums text-ink-soft">{amount(line.base)}</td>
-          <td className="py-1.5 text-right tabular-nums text-ink-soft">{line.code === "DEDUCTION_HS_PATRONALE" ? `${amount(line.employerRate)} €/h` : [percent(line.rate), percent(line.employerRate)].filter(Boolean).join(" · ")}</td>
-          <td className="py-1.5 text-right tabular-nums text-ink">{line.amount ? amount(-line.amount) : ""}</td>
-          <td className="py-1.5 text-right tabular-nums text-ink">{amount(line.employerAmount)}</td>
-        </tr>
-      ))}
+      {group ? <tr><td colSpan={5} className="pb-0.5 pt-2 text-xs font-semibold text-ink">{group}</td></tr> : null}
+      <tr className="border-t border-surface-border/60">
+        <td className={`py-1.5 pr-2 text-ink ${indent ? "pl-3" : ""}`}>{label}</td>
+        <td className="py-1.5 text-right tabular-nums text-ink-soft">{employerOnly ? "" : amount(value.base)}</td>
+        <td className="py-1.5 text-right tabular-nums text-ink-soft">{rates}</td>
+        <td className="py-1.5 text-right tabular-nums text-ink">{value.amount ? amount(-value.amount) : ""}</td>
+        <td className="py-1.5 text-right tabular-nums text-ink">{amount(value.employerAmount)}</td>
+      </tr>
     </>
   );
 }
@@ -172,7 +188,7 @@ export default function PayslipReview({ rows, periodLabel }: { rows: PayslipRevi
       {openIndex !== null && rows[openIndex] ? (
         <>
           <div className="fixed inset-0 z-30 bg-ink/20" onClick={close} aria-hidden />
-          <Preview row={rows[openIndex]} periodLabel={periodLabel} onClose={close} onPrevious={() => step(-1)} onNext={() => step(1)} position={openIndex + 1} total={rows.length} />
+          <PayslipPreview row={rows[openIndex]} periodLabel={periodLabel} onClose={close} onPrevious={() => step(-1)} onNext={() => step(1)} position={openIndex + 1} total={rows.length} />
         </>
       ) : null}
     </div>

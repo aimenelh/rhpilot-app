@@ -204,6 +204,11 @@ export type YearToDate = {
   rgduRemuneration: number;
   rgduAmount: number;
   overtimeTaxExemptGross: number;
+  /**
+   * Montant net des HC/HS/RTT exonérées cumulé (bulletin, rubrique fiscale). Absent des cumuls
+   * antérieurs à son ajout : il est alors reconstitué depuis le brut exonéré cumulé.
+   */
+  overtimeTaxExemptNet?: number;
   netTaxable: number;
   withholdingTax: number;
   netPaid: number;
@@ -319,6 +324,13 @@ export type PayslipTotals = {
   netSocial: number;
   netBeforeTax: number;
   netTaxable: number;
+  /**
+   * Heures complémentaires et supplémentaires exonérées d'impôt du mois : brut, puis net
+   * (brut diminué de la CSG déductible afférente, comme en DSN S21.G00.58 type 01).
+   * Absents des bulletins calculés avant leur ajout.
+   */
+  overtimeTaxExemptGross?: number;
+  overtimeTaxExemptNet?: number;
   withholdingBase: number;
   withholdingRate: number;
   withholdingTax: number;

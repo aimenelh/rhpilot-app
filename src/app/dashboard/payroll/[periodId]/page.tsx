@@ -209,7 +209,7 @@ export default async function PayrollPeriodPage({ params, searchParams }: { para
       employerCost: bulletin.totals.employerCost,
       warnings: bulletin.warnings,
       payslipId: payslip && (payslip.documentStatus === "GENERATED" || payslip.documentStatus === "PUBLISHED") ? payslip.id : null,
-      lines: bulletin.lines.map((line) => ({ code: line.code, label: line.label, section: line.section, base: line.base, quantity: line.quantity, unit: line.unit, rate: line.rate, employerRate: line.employerRate, amount: line.amount, employerAmount: line.employerAmount })),
+      lines: bulletin.lines.map((line) => ({ code: line.code, label: line.label, section: line.section, base: line.base, quantity: line.quantity, unit: line.unit, rate: line.rate, employerRate: line.employerRate, amount: line.amount, employerAmount: line.employerAmount, detail: line.detail })),
     }];
   });
   const warningItems = reviewRowsData.flatMap((row) => row.warnings.map((warning) => ({ employeeId: row.employeeId, name: row.name, warning })));

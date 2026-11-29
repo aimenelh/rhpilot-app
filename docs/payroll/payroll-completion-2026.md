@@ -6,7 +6,14 @@
 
 Paies mensuelles 2026 du régime général en France métropolitaine : CDI, CDD et alternance, cycle de calcul et contrôle, bulletin PDF, congés et cumuls, préparation déclarative. Les règles conventionnelles doivent être identifiées et paramétrées, sans déduction automatique depuis un libellé. Les cas non couverts sont décrits dans `payroll-coverage-matrix.md`.
 
-## Corrections de cette livraison
+## Livraison du 29 novembre 2026 : bulletin au modèle rénové
+
+- Le PDF suit le modèle de l'article 1 de l'arrêté du 25 février 2016 (rédaction de l'arrêté du 31 janvier 2023), obligatoire pour les rémunérations versées à compter du 1er janvier 2027 (arrêté du 11 août 2025). Libellés, ordre et regroupements : `src/lib/payroll/bulletin/layout.ts`, partagé avec l'aperçu de la page de paie.
+- Règles du BOSS appliquées : aucun détail dans les cotisations obligatoires (ventilation en annexe, page suivante) ; prévoyance et retraite supplémentaire en cotisations facultatives ; CSG/CRDS des heures exonérées seules en « revenus non imposables » ; lignes fiscales et cumuls affichés même à zéro.
+- Nouveau cumul `overtimeTaxExemptNet` (net des HC/HS/RTT exonérées), calculé comme le montant DSN S21.G00.58 type 01. Aucun montant du bulletin n'est modifié.
+- Une cotisation sans rubrique, ou des rubriques qui ne redonnent pas les totaux, bloquent l'édition. Les calculs de l'ancien moteur ne peuvent plus éditer de bulletin payé à partir du 1er janvier 2027.
+
+## Corrections de la livraison du 2 octobre 2026
 
 - Maintien maladie et AT/MP : saisie des taux, carence, ancienneté et durées par palier dans Configuration > Organisation, stockage PostgreSQL, lecture au calcul, présence dans les entrées du snapshot du bulletin. Source obligatoire. Les taux, durées, carence et ancienneté ne peuvent être moins favorables que le minimum national. Ce paramétrage couvre les règles de maintien brut à deux taux communes à toute l'entreprise ; les garanties en net et règles distinctes par population restent à traiter.
 - Les libellés du bulletin affichent les taux de maintien effectivement appliqués, y compris 100 %, et le message « maintien légal appliqué » n'est plus affiché lorsqu'une règle conventionnelle est utilisée.

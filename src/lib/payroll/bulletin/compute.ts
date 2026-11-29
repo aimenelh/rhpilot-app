@@ -54,6 +54,7 @@ export function emptyYearToDate(year: number): YearToDate {
     rgduRemuneration: 0,
     rgduAmount: 0,
     overtimeTaxExemptGross: 0,
+    overtimeTaxExemptNet: 0,
     netTaxable: 0,
     withholdingTax: 0,
     netPaid: 0,
@@ -580,6 +581,10 @@ export function computePayslip(input: PayslipInput): PayslipResult {
   contribution({ code: "CSG_DEDUCTIBLE", label: "CSG déductible de l'impôt sur le revenu", section: "CSG_CRDS", base: csgMainBase, rate: r.csgDeductible, amount: csgMainBase * r.csgDeductible, source: "CSS art. L136-1-1 et L136-8 (assiette 98,25 % jusqu'à 4 plafonds)" });
   contribution({ code: "CSG_CRDS_NON_DEDUCTIBLE", label: "CSG/CRDS non déductible de l'impôt sur le revenu", section: "CSG_CRDS", base: csgMainBase, rate: r.csgNonDeductible + r.crds, amount: csgMainBase * r.csgNonDeductible + (csgMainBase + csgOvertimeBase) * r.crds, source: "CSS art. L136-8 ; ordonnance n° 96-50 (CRDS)", detail: { crdsBase: round2(csgMainBase + csgOvertimeBase) } });
   if (csgOvertimeBase > 0) contribution({ code: "CSG_NON_IMPOSABLE", label: "CSG sur les heures supplémentaires défiscalisées", section: "CSG_CRDS", base: csgOvertimeBase, rate: r.csgDeductible + r.csgNonDeductible, amount: csgOvertimeBase * (r.csgDeductible + r.csgNonDeductible), source: "CSS art. L136-8 ; BOSS, heures supplémentaires" });
+  // Rubrique fiscale du bulletin : net des HC/HS/RTT exonérées = brut exonéré diminué de la CSG
+  // déductible afférente, comme le montant déclaré en DSN (S21.G00.58 type 01).
+  const overtimeTaxExemptNet = overtimeTaxExempt > 0 ? round2(overtimeTaxExempt - round2(csgOvertimeBase * r.csgDeductible)) : 0;
+  const priorOvertimeTaxExemptNet = ytd.overtimeTaxExemptNet ?? round2(ytd.overtimeTaxExemptGross * (1 - (1 - r.csgBaseAbatement) * r.csgDeductible));
   if (severanceTreatment.csgTaxableBase > 0) {
     const base = severanceTreatment.csgTaxableBase;
     contribution({ code: "CSG_RUPTURE_DEDUCTIBLE", label: "CSG déductible sur l'indemnité de rupture (fraction imposable)", section: "CSG_CRDS", base, rate: r.csgDeductible, amount: base * r.csgDeductible, source: "CSS art. L136-1-1 III 5° : assiette à 100 %, sans abattement" });
@@ -724,6 +729,7 @@ export function computePayslip(input: PayslipInput): PayslipResult {
     rgduRemuneration: round2(cumRemuneration),
     rgduAmount: rgduCumulative,
     overtimeTaxExemptGross: round2(ytd.overtimeTaxExemptGross + overtimeTaxExempt),
+    overtimeTaxExemptNet: round2(priorOvertimeTaxExemptNet + overtimeTaxExemptNet),
     netTaxable: round2(ytd.netTaxable + netTaxable),
     apprenticeFiscalIncome: round2((ytd.apprenticeFiscalIncome ?? 0) + (isApprentice ? fiscalNetBeforeExemption : 0)),
     withholdingTax: round2(ytd.withholdingTax + withholdingTax),
@@ -752,6 +758,8 @@ export function computePayslip(input: PayslipInput): PayslipResult {
       netSocial,
       netBeforeTax,
       netTaxable,
+      overtimeTaxExemptGross: overtimeTaxExempt,
+      overtimeTaxExemptNet,
       withholdingBase,
       withholdingRate,
       withholdingTax,

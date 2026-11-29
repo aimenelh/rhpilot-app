@@ -1,12 +1,18 @@
 /**
- * Bulletin de paie clarifié (C. trav. art. R3243-1 et suivants ; arrêté du
- * 25 février 2016 modifié) produit à partir d'un bulletin calculé.
+ * Bulletin de paie au modèle rénové (C. trav. art. R3243-1 et R3243-2 ; arrêté du
+ * 25 février 2016 dans sa rédaction issue de l'arrêté du 31 janvier 2023, article 1),
+ * obligatoire pour les rémunérations versées à compter du 1er janvier 2027.
  *
- * Le rendu ne recalcule rien : il présente les lignes et totaux du moteur,
- * regroupés par risque comme le prévoit le modèle clarifié.
+ * Le rendu ne recalcule rien : les lignes du moteur sont rangées dans les rubriques du
+ * modèle par ./layout (partagé avec l'aperçu à l'écran), dans son ordre et avec ses
+ * libellés. Les trois lignes fiscales s'affichent même à zéro, avec leur cumul annuel
+ * (BOSS) ; le détail des lignes regroupées figure en annexe, comme un verso.
  */
 import PDFDocument from "pdfkit";
+import { BulletinLayoutError, MANDATORY_RUBRICS, NET_CATEGORIES, aggregateRubric, annexGroups, classifyContributions, netCategory, netItemLabel, optionalRubrics, type RubricKey, type RubricPart, type RubricValue } from "./layout";
 import type { PayslipLine, PayslipResult } from "./types";
+
+export { BulletinLayoutError, classifyContributions };
 
 export type BulletinPdfInput = {
   result: PayslipResult;
@@ -24,7 +30,7 @@ export class BulletinPdfPrerequisiteError extends Error {
   }
 }
 
-const NBSP = " ";
+const NBSP = " ";
 const MARGIN = 28;
 const WIDTH = 539;
 const INK = "#17181C";
@@ -34,27 +40,32 @@ const BORDER = "#DCD8D2";
 const PANEL = "#F6F4F1";
 const ACCENT = "#F28A2E";
 
-function money(value: number, options: { signed?: boolean } = {}): string {
-  const negative = value < 0;
-  const [integer, decimals] = Math.abs(value).toFixed(2).split(".");
+const round2 = (value: number) => Math.round((value + Number.EPSILON) * 100) / 100;
+
+function money(value: number): string {
+  const rounded = round2(value);
+  const negative = rounded < 0;
+  const [integer, decimals] = Math.abs(rounded).toFixed(2).split(".");
   const grouped = integer.replace(/\B(?=(\d{3})+(?!\d))/g, NBSP);
-  const sign = negative ? "-" : options.signed && value > 0 ? "+" : "";
-  return `${sign}${grouped},${decimals}`;
+  return `${negative ? "-" : ""}${grouped},${decimals}`;
 }
 
-function rate(value: number | undefined, unit: "PERCENT" | "HOURLY" | "PER_HOUR" = "PERCENT"): string {
+function rate(value: number | undefined, unit: "PERCENT" | "HOURLY" = "PERCENT"): string {
   if (value === undefined || value === null || !Number.isFinite(value)) return "";
   if (unit === "HOURLY") return value.toFixed(4).replace(".", ",");
-  if (unit === "PER_HOUR") return `${value.toFixed(2).replace(".", ",")} €/h`;
   let text = (value * 100).toFixed(4);
   while (text.endsWith("0") && text.split(".")[1].length > 2) text = text.slice(0, -1);
   return `${text.replace(".", ",")}${NBSP}%`;
 }
 
-function quantity(line: PayslipLine): string {
+function quantity(line: Pick<PayslipLine, "quantity" | "unit" | "base">): string {
   if (line.quantity === undefined) return line.base !== undefined ? money(line.base) : "";
   const value = Number.isInteger(line.quantity) ? String(line.quantity) : line.quantity.toFixed(2).replace(".", ",");
   return line.unit === "HOURS" ? `${value}${NBSP}h` : line.unit === "DAYS" ? `${value}${NBSP}j` : value;
+}
+
+function hours(value: number): string {
+  return `${value.toFixed(2).replace(".", ",")}${NBSP}h`;
 }
 
 function frDate(day: string): string {
@@ -63,7 +74,7 @@ function frDate(day: string): string {
 
 const MONTHS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
 
-// Colonnes : libellé | base | taux salarial | montant salarié | taux patronal | montant patronal
+// Colonnes : libellé | base | taux salarial | part salarié | taux employeur | part employeur
 const COL = {
   label: { x: MARGIN + 6, w: 214 },
   base: { x: MARGIN + 222, w: 66 },
@@ -73,22 +84,23 @@ const COL = {
   employerAmount: { x: MARGIN + 466, w: 67 },
 };
 
+type Cells = { base?: string; rate?: string; amount?: string; employerRate?: string; employerAmount?: string };
+type RowStyle = "group" | "normal" | "total" | "highlight" | "muted";
+type Row = Cells & { label: string; style?: RowStyle; indent?: boolean };
+
 class Page {
   y = MARGIN;
+  /** En-tête de la rubrique en cours, redessiné en haut de page après un saut. */
+  header: (() => void) | null = null;
   constructor(readonly doc: PDFKit.PDFDocument) {}
   bottom() { return this.doc.page.height - MARGIN - 30; }
-  ensure(height: number, onBreak?: () => void) {
+  ensure(height: number) {
     if (this.y + height <= this.bottom()) return;
     this.doc.addPage();
     this.y = MARGIN;
-    onBreak?.();
-  }
-  rule(color = BORDER, weight = 0.5) {
-    this.doc.moveTo(MARGIN, this.y).lineTo(MARGIN + WIDTH, this.y).lineWidth(weight).strokeColor(color).stroke();
+    this.header?.();
   }
 }
-
-type Row = { label: string; base?: string; rate?: string; amount?: string; employerRate?: string; employerAmount?: string; style?: "heading" | "total" | "strong" | "muted" | "normal"; indent?: boolean };
 
 /**
  * Tronque un texte pour qu'il tienne sur une ligne dans la police courante.
@@ -113,82 +125,67 @@ function clampLines(doc: PDFKit.PDFDocument, text: string, width: number, maxLin
   return `${words.join(" ")}…${end}`;
 }
 
-function drawTableHeader(page: Page) {
+/** Titre de rubrique du modèle, avec les intitulés de colonnes qu'il prévoit. */
+function drawSection(page: Page, title: string, labels: Cells, continued = false) {
   const { doc } = page;
-  doc.rect(MARGIN, page.y, WIDTH, 17).fill(INK);
-  doc.font("Helvetica-Bold").fontSize(6).fillColor("white");
-  const cells: Array<[string, { x: number; w: number }, "left" | "right"]> = [
-    ["Rubrique", COL.label, "left"], ["Base", COL.base, "right"], ["Taux salarial", COL.rate, "right"],
-    ["Montant salarié", COL.amount, "right"], ["Taux patronal", COL.employerRate, "right"], ["Part employeur", COL.employerAmount, "right"],
-  ];
-  for (const [text, col, align] of cells) doc.text(text, col.x, page.y + 5.5, { width: col.w, align, lineBreak: false });
-  page.y += 19;
+  const height = 16;
+  doc.font("Helvetica-Bold").fontSize(6.6).fillColor(INK);
+  doc.text(fit(doc, continued ? `${title} (suite)` : title, COL.base.x - COL.label.x - 6), COL.label.x, page.y + 5, { lineBreak: false });
+  doc.font("Helvetica-Bold").fontSize(5.6).fillColor(FAINT);
+  const cell = (text: string | undefined, col: { x: number; w: number }) => { if (text) doc.text(text, col.x, page.y + 6, { width: col.w, align: "right", lineBreak: false }); };
+  cell(labels.base, COL.base);
+  cell(labels.rate, COL.rate);
+  cell(labels.amount, COL.amount);
+  cell(labels.employerRate, COL.employerRate);
+  cell(labels.employerAmount, COL.employerAmount);
+  doc.moveTo(MARGIN, page.y + height).lineTo(MARGIN + WIDTH, page.y + height).lineWidth(0.9).strokeColor(INK).stroke();
+  page.y += height + 3;
 }
 
-function drawRow(page: Page, row: Row, zebra: boolean) {
+function openSection(page: Page, title: string, labels: Cells, minimumBelow = 24) {
+  page.header = null;
+  page.ensure(19 + minimumBelow);
+  page.y += 4;
+  drawSection(page, title, labels);
+  page.header = () => drawSection(page, title, labels, true);
+}
+
+function drawRow(page: Page, row: Row, zebra = false) {
   const { doc } = page;
   const style = row.style ?? "normal";
-  const height = style === "heading" ? 12 : style === "total" ? 15 : 10.8;
-  page.ensure(height + 4, () => drawTableHeader(page));
-  if (style === "total") doc.rect(MARGIN, page.y - 1, WIDTH, height).fill(PANEL);
+  const height = style === "group" ? 12 : style === "highlight" ? 18 : style === "total" ? 15 : 10.8;
+  page.ensure(height + 4);
+  if (style === "highlight") {
+    doc.rect(MARGIN, page.y - 1, WIDTH, height).fill(PANEL);
+    doc.rect(MARGIN, page.y - 1, 3, height).fill(ACCENT);
+  } else if (style === "total") doc.rect(MARGIN, page.y - 1, WIDTH, height).fill(PANEL);
   else if (zebra && style === "normal") doc.rect(MARGIN, page.y - 1, WIDTH, height).fill("#FBFAF8");
-  const bold = style === "heading" || style === "total" || style === "strong";
-  const size = style === "total" ? 7.2 : 6.4;
-  const textY = page.y + (style === "total" ? 3.5 : 1.5);
+  const bold = style !== "normal" && style !== "muted";
+  const size = style === "highlight" ? 8 : style === "total" ? 7 : 6.4;
+  const textY = page.y + (style === "highlight" ? 4.5 : style === "total" ? 3.5 : 1.5);
   doc.font(bold ? "Helvetica-Bold" : "Helvetica").fontSize(size).fillColor(style === "muted" ? SOFT : INK);
-  const labelWidth = COL.label.w - (row.indent ? 8 : 0);
-  doc.text(fit(doc, row.label, labelWidth), COL.label.x + (row.indent ? 8 : 0), textY, { width: labelWidth, lineBreak: false });
+  const indent = row.indent ? 8 : 0;
+  const labelX = COL.label.x + indent + (style === "highlight" ? 3 : 0);
+  const labelWidth = (row.base || row.rate ? COL.label.w : COL.amount.x - COL.label.x - 8) - indent;
+  doc.text(fit(doc, row.label, labelWidth), labelX, textY, { width: labelWidth, lineBreak: false });
   const cell = (text: string | undefined, col: { x: number; w: number }, color = INK) => { if (text) doc.fillColor(color).text(text, col.x, textY, { width: col.w, align: "right", lineBreak: false }); };
   cell(row.base, COL.base, SOFT);
   cell(row.rate, COL.rate, SOFT);
   cell(row.amount, COL.amount);
   cell(row.employerRate, COL.employerRate, SOFT);
   cell(row.employerAmount, COL.employerAmount);
-  page.y += height;
+  // Deux totaux qui se suivent restent deux lignes distinctes.
+  page.y += height + (style === "total" || style === "highlight" ? 2 : 0);
 }
 
-const SECTION_TITLES: Partial<Record<PayslipLine["section"], string>> = {
-  SANTE: "Santé",
-  RETRAITE: "Retraite",
-  CSG_CRDS: "CSG et CRDS",
-};
-
-const CLARIFIED_LABELS: Record<string, string> = {
-  MALADIE: "Sécurité sociale - Maladie Maternité Invalidité Décès",
-  PREVOYANCE: "Complémentaire Incapacité Invalidité Décès",
-  PREVOYANCE_T2: "Complémentaire Incapacité Invalidité Décès tranche 2",
-  SANTE: "Complémentaire Santé",
-  ATMP: "Accidents du travail & maladies professionnelles",
-  VIEILLESSE_PLAF: "Sécurité sociale plafonnée",
-  VIEILLESSE_DEPLAF: "Sécurité sociale déplafonnée",
-  RETRAITE_T1: "Complémentaire Tranche 1",
-  RETRAITE_T2: "Complémentaire Tranche 2",
-  CET: "Contribution d'équilibre technique",
-  FAMILLE: "Famille",
-  APEC: "Apec",
-  CSG_DEDUCTIBLE: "CSG déductible de l'impôt sur le revenu",
-  CSG_CRDS_NON_DEDUCTIBLE: "CSG/CRDS non déductible de l'impôt sur le revenu",
-  CSG_NON_IMPOSABLE: "CSG/CRDS sur les heures supplémentaires exonérées",
-  RGDU: "Exonérations de cotisations employeur (RGDU)",
-  DEDUCTION_HS_PATRONALE: "Déduction patronale heures supplémentaires",
-  REDUCTION_HS_SALARIALE: "Exonération de cotisations salariales heures supplémentaires",
-  CSG_RUPTURE_DEDUCTIBLE: "CSG déductible sur indemnité de rupture",
-  CSG_CRDS_RUPTURE_NON_DEDUCTIBLE: "CSG/CRDS non déductible sur indemnité de rupture",
-  CSG_CRDS_RUPTURE_EXONEREE_IR: "CSG/CRDS sur indemnité de rupture non imposable",
-  CONTRIBUTION_RUPTURE: "Contribution patronale sur indemnité de rupture",
-  MALADIE_ALSACE_MOSELLE: "Maladie régime local Alsace-Moselle",
-};
-
-function contributionRow(line: PayslipLine, indent: boolean): Row {
-  const perHour = line.code === "DEDUCTION_HS_PATRONALE";
+function contributionCells(value: RubricValue, options: { employerOnly?: boolean } = {}): Cells {
+  if (options.employerOnly) return { employerAmount: money(value.employerAmount) };
   return {
-    label: line.code === "RGDU" && (line.employerAmount ?? 0) > 0 ? "Régularisation de la RGDU (reprise sur les cumuls)" : CLARIFIED_LABELS[line.code] ?? line.label,
-    base: perHour ? quantity(line) : line.base !== undefined ? money(line.base) : "",
-    rate: line.amount ? rate(line.rate) : "",
-    amount: line.amount ? money(-(line.amount ?? 0)) : "",
-    employerRate: line.employerAmount ? (perHour ? rate(line.employerRate, "PER_HOUR") : rate(line.employerRate)) : "",
-    employerAmount: line.employerAmount ? money(line.employerAmount) : "",
-    indent,
+    base: value.base !== undefined ? money(value.base) : "",
+    rate: value.amount ? rate(value.rate) : "",
+    amount: value.amount ? money(-value.amount) : "",
+    employerRate: value.employerAmount ? rate(value.employerRate) : "",
+    employerAmount: value.employerAmount ? money(value.employerAmount) : "",
   };
 }
 
@@ -205,16 +202,27 @@ function missingFields(input: BulletinPdfInput): string[] {
   return missing;
 }
 
+/** Net des heures exonérées pour un bulletin calculé avant l'ajout du champ : reconstitué depuis la CSG des heures. */
+function legacyOvertimeNet(result: PayslipResult): { month: number; year: number } {
+  const deductibleRate = result.lines.find((line) => line.code === "CSG_DEDUCTIBLE")?.rate ?? 0.068;
+  const factor = 1 - 0.9825 * deductibleRate;
+  const overtimeCsg = result.lines.find((line) => line.code === "CSG_NON_IMPOSABLE");
+  const monthGross = overtimeCsg?.base ? round2(overtimeCsg.base / 0.9825) : 0;
+  const month = monthGross > 0 ? round2(monthGross - round2((overtimeCsg?.base ?? 0) * deductibleRate)) : 0;
+  return { month, year: round2(result.yearToDate.overtimeTaxExemptGross * factor) };
+}
+
 function drawBulletin(doc: PDFKit.PDFDocument, input: BulletinPdfInput) {
   const { result } = input;
   const page = new Page(doc);
   const totals = result.totals;
+  const rubrics = classifyContributions(result);
 
   // En-tête
   doc.rect(MARGIN, page.y, WIDTH, 50).fill(INK);
   doc.rect(MARGIN, page.y, 4, 50).fill(ACCENT);
   doc.font("Helvetica-Bold").fontSize(15).fillColor("white").text("BULLETIN DE PAIE", MARGIN + 14, page.y + 10);
-  doc.font("Helvetica").fontSize(7.2).fillColor("#D9D7D3").text(`${MONTHS[result.period.month - 1]} ${result.period.year} : du ${frDate(result.period.first)} au ${frDate(result.period.last)}  ·  payé le ${frDate(input.paymentDate)}`, MARGIN + 14, page.y + 32);
+  doc.font("Helvetica").fontSize(7.2).fillColor("#D9D7D3").text(`${MONTHS[result.period.month - 1]} ${result.period.year} : du ${frDate(result.period.first)} au ${frDate(result.period.last)}  ·  ${hours(totals.hoursPaid)} rémunérées  ·  payé le ${frDate(input.paymentDate)}`, MARGIN + 14, page.y + 32);
   doc.font("Helvetica-Bold").fontSize(9.5).fillColor("white");
   doc.text(fit(doc, input.employer.name, 280), MARGIN, page.y + 11, { width: WIDTH - 14, align: "right", lineBreak: false });
   doc.font("Helvetica").fontSize(6.4).fillColor("#D9D7D3").text(`SIRET ${input.employer.siret}  ·  APE ${input.employer.nafCode}`, MARGIN, page.y + 27, { width: WIDTH - 14, align: "right" });
@@ -256,112 +264,109 @@ function drawBulletin(doc: PDFKit.PDFDocument, input: BulletinPdfInput) {
 
   const partiesHeight = Math.max(68, Math.ceil(Math.max(leftBottom, rightBottom) - top + 8));
   doc.roundedRect(MARGIN, top, WIDTH, partiesHeight, 3).lineWidth(0.6).strokeColor(BORDER).stroke();
-  page.y = top + partiesHeight + 8;
+  page.y = top + partiesHeight + 4;
 
-  drawTableHeader(page);
-
-  // Rémunération brute
+  // Éléments de rémunération, puis MONTANT BRUT
+  openSection(page, "ÉLÉMENTS DE RÉMUNÉRATION", { base: "Nombre ou base", rate: "Taux", amount: "Montant" });
   let zebra = false;
-  const grossLines = result.lines.filter((line) => line.section === "GROSS");
-  for (const line of grossLines) {
+  for (const line of result.lines.filter((candidate) => candidate.section === "GROSS")) {
     const hourly = line.code === "BASE" || line.code.startsWith("HS_") || line.code.startsWith("HC_") || line.code === "ENTRY_EXIT" || line.code.startsWith("ABS_");
     drawRow(page, { label: line.label, base: quantity(line), rate: line.rate !== undefined ? rate(line.rate, hourly ? "HOURLY" : "PERCENT") : "", amount: money(line.amount ?? 0) }, zebra);
     zebra = !zebra;
   }
-  drawRow(page, { label: "SALAIRE BRUT", amount: money(totals.grossTotal), style: "total" }, false);
-  if (Math.abs(totals.grossTotal - totals.grossSubject) > 0.005) drawRow(page, { label: "dont brut soumis à cotisations", amount: money(totals.grossSubject), style: "muted" }, false);
+  page.header = null;
+  drawRow(page, { label: "MONTANT BRUT", amount: money(totals.grossTotal), style: "highlight" });
+  if (Math.abs(totals.grossTotal - totals.grossSubject) > 0.005) drawRow(page, { label: "dont montant brut soumis à cotisations", amount: money(totals.grossSubject), style: "muted" });
 
-  // Cotisations regroupées par risque
-  const contributions = result.lines.filter((line) => line.section !== "GROSS" && line.section !== "NET_ITEMS");
-  const bySection = new Map<PayslipLine["section"], PayslipLine[]>();
-  for (const line of contributions) bySection.set(line.section, [...(bySection.get(line.section) ?? []), line]);
+  // Cotisations et contributions sociales obligatoires
+  const columns: Cells = { base: "Base", rate: "Taux", amount: "Salarié", employerRate: "Taux", employerAmount: "Employeur" };
+  openSection(page, "COTISATIONS ET CONTRIBUTIONS SOCIALES OBLIGATOIRES", columns);
   zebra = false;
-  const emit = (row: Row) => { drawRow(page, row, zebra); zebra = !zebra; };
-  for (const section of ["SANTE", "ACCIDENTS_TRAVAIL", "RETRAITE", "FAMILLE", "CHOMAGE", "AUTRES_EMPLOYEUR", "CSG_CRDS", "EXONERATIONS"] as const) {
-    const lines = bySection.get(section) ?? [];
-    if (lines.length === 0) continue;
-    if (section === "CHOMAGE") {
-      const unemployment = lines.filter((line) => line.code === "CHOMAGE" || line.code === "AGS");
-      if (unemployment.length > 0) {
-        const employer = unemployment.reduce((total, line) => total + (line.employerAmount ?? 0), 0);
-        const employerRate = unemployment.reduce((total, line) => total + (line.employerRate ?? 0), 0);
-        emit({ label: "Assurance chômage", base: unemployment[0].base !== undefined ? money(unemployment[0].base) : "", employerRate: rate(employerRate), employerAmount: money(employer) });
-      }
-      const apec = lines.find((line) => line.code === "APEC");
-      if (apec) {
-        drawRow(page, { label: "Cotisations statutaires ou prévues par la convention collective", style: "heading" }, false);
-        emit(contributionRow(apec, true));
-      }
-      continue;
-    }
-    if (section === "AUTRES_EMPLOYEUR") {
-      const regular = lines.filter((line) => line.code !== "CONTRIBUTION_RUPTURE");
-      const employer = regular.reduce((total, line) => total + (line.employerAmount ?? 0), 0);
-      if (Math.abs(employer) >= 0.005) emit({ label: "Autres contributions dues par l'employeur", employerAmount: money(employer) });
-      for (const line of lines.filter((candidate) => candidate.code === "CONTRIBUTION_RUPTURE")) emit(contributionRow(line, false));
-      continue;
-    }
-    const title = SECTION_TITLES[section];
-    if (title && lines.length > 1) {
-      drawRow(page, { label: title, style: "heading" }, false);
-      for (const line of lines) emit(contributionRow(line, true));
-    } else {
-      for (const line of lines) emit(contributionRow(line, false));
-    }
+  let currentGroup: string | undefined;
+  for (const rubric of MANDATORY_RUBRICS) {
+    const parts = rubrics.get(rubric.key);
+    if (!parts?.length) continue;
+    if (rubric.group && rubric.group !== currentGroup) drawRow(page, { label: rubric.group, style: "group" });
+    currentGroup = rubric.group;
+    drawRow(page, { label: rubric.label, ...contributionCells(aggregateRubric(parts), { employerOnly: rubric.employerOnly }), indent: Boolean(rubric.group) }, zebra);
+    zebra = !zebra;
   }
-  drawRow(page, { label: "TOTAL DES COTISATIONS ET CONTRIBUTIONS", amount: money(-totals.employeeContributions), employerAmount: money(totals.employerContributions), style: "total" }, false);
+  page.header = null;
+  const mandatoryParts = MANDATORY_RUBRICS.flatMap((rubric) => rubrics.get(rubric.key) ?? []);
+  const mandatoryTotal = aggregateRubric(mandatoryParts);
+  drawRow(page, { label: "TOTAL DES COTISATIONS ET CONTRIBUTIONS OBLIGATOIRES", amount: money(-mandatoryTotal.amount), employerAmount: money(mandatoryTotal.employerAmount), style: "total" });
+  const exemptions = rubrics.get("EXONERATIONS") ?? [];
+  if (exemptions.length > 0) {
+    const value = aggregateRubric(exemptions);
+    drawRow(page, { label: "EXONÉRATIONS ET ALLÈGEMENTS DE COTISATIONS", amount: value.amount ? money(-value.amount) : "", employerAmount: value.employerAmount ? money(value.employerAmount) : "", style: "total" });
+  }
 
-  // Éléments hors brut
-  const netItems = result.lines.filter((line) => line.section === "NET_ITEMS");
-  if (netItems.length > 0) {
+  // Cotisations et contributions sociales facultatives : prévoyance et retraite supplémentaire, détail par tranche admis
+  const optional = optionalRubrics(rubrics);
+  if (optional.length > 0) {
+    openSection(page, "COTISATIONS ET CONTRIBUTIONS SOCIALES FACULTATIVES", columns);
     zebra = false;
-    for (const line of netItems) emit({ label: line.label, base: line.quantity !== undefined ? quantity(line) : "", amount: money(line.amount ?? 0) });
+    for (const rubric of optional) {
+      drawRow(page, { label: rubric.label, ...contributionCells(aggregateRubric(rubric.parts)) }, zebra);
+      zebra = !zebra;
+    }
+    page.header = null;
   }
-  drawRow(page, { label: "NET À PAYER AVANT IMPÔT SUR LE REVENU", amount: money(totals.netBeforeTax), style: "total" }, false);
 
-  // Impôt sur le revenu
-  page.ensure(64);
-  page.y += 4;
+  drawRow(page, { label: "MONTANT NET SOCIAL", amount: money(totals.netSocial), style: "total" });
+
+  // Remboursements et déductions diverses
+  const netItems = result.lines.filter((line) => line.section === "NET_ITEMS");
+  const netItemsTotal = round2(netItems.reduce((total, line) => total + (line.amount ?? 0), 0));
+  if (Math.abs(round2(totals.grossTotal - totals.employeeContributions + netItemsTotal) - totals.netBeforeTax) > 0.011) {
+    throw new BulletinLayoutError("Le net à payer avant impôt ne se retrouve pas à partir des rubriques du bulletin : édition bloquée.");
+  }
+  if (netItems.length > 0) {
+    openSection(page, "REMBOURSEMENTS ET DÉDUCTIONS DIVERSES", { base: "Base", amount: "Salarié" });
+    zebra = false;
+    for (const category of NET_CATEGORIES) {
+      const items = netItems.filter((line) => netCategory(line) === category.key);
+      if (items.length === 0) continue;
+      if (items.length === 1 && category.key !== "AUTRES") {
+        drawRow(page, { label: category.label, base: items[0].quantity !== undefined ? quantity(items[0]) : "", amount: money(items[0].amount ?? 0) }, zebra);
+        zebra = !zebra;
+        continue;
+      }
+      drawRow(page, { label: category.label, style: "group" });
+      for (const item of items) {
+        drawRow(page, { label: netItemLabel(item, category.key), base: item.quantity !== undefined ? quantity(item) : "", amount: money(item.amount ?? 0), indent: true }, zebra);
+        zebra = !zebra;
+      }
+    }
+    page.header = null;
+  }
+
+  drawRow(page, { label: "MONTANT NET À PAYER AVANT IMPÔT SUR LE REVENU", amount: money(totals.netBeforeTax), style: "total" });
+
+  // Impôt sur le revenu : les trois lignes et leurs cumuls figurent même à zéro (BOSS).
   const w = result.withholding;
-  const pasTop = page.y;
-  doc.roundedRect(MARGIN, pasTop, WIDTH, 44, 3).lineWidth(0.6).strokeColor(BORDER).stroke();
-  doc.font("Helvetica-Bold").fontSize(6.4).fillColor(INK).text("Impôt sur le revenu prélevé à la source", MARGIN + 8, pasTop + 7);
-  doc.font("Helvetica").fontSize(6.4).fillColor(SOFT);
-  doc.text(`Montant net imposable : ${money(totals.netTaxable)} €`, MARGIN + 8, pasTop + 19);
-  const rateLabel = w.mode === "PERSONALIZED" ? `Taux personnalisé${w.rateIdentifier ? ` (réf. ${w.rateIdentifier})` : ""}` : "Taux non personnalisé (grille par défaut)";
-  doc.text(`${rateLabel} : ${rate(w.rate)}`, MARGIN + 8, pasTop + 30);
-  const baseText = w.shortContractAllowance > 0 ? `Base ${money(w.base)} € après abattement contrat court de ${money(w.shortContractAllowance)} €` : `Base ${money(w.base)} €`;
-  doc.text(baseText, MARGIN + 250, pasTop + 19, { width: 180 });
-  doc.font("Helvetica-Bold").fontSize(7.2).fillColor(INK).text(`${money(-totals.withholdingTax)} €`, MARGIN, pasTop + 24, { width: WIDTH - 10, align: "right" });
-  page.y = pasTop + 52;
+  const ytd = result.yearToDate;
+  const legacy = totals.overtimeTaxExemptNet === undefined || ytd.overtimeTaxExemptNet === undefined ? legacyOvertimeNet(result) : null;
+  openSection(page, "IMPÔT SUR LE REVENU", { base: "Base", rate: "Taux", amount: "Montant", employerAmount: "Cumul annuel" }, 40);
+  drawRow(page, { label: "Montant net imposable", amount: money(totals.netTaxable), employerAmount: money(ytd.netTaxable) });
+  drawRow(page, { label: "Montant net des HC/HS/RTT exonérées", amount: money(totals.overtimeTaxExemptNet ?? legacy!.month), employerAmount: money(ytd.overtimeTaxExemptNet ?? legacy!.year) }, true);
+  drawRow(page, { label: "IMPÔT SUR LE REVENU PRÉLEVÉ À LA SOURCE", base: money(w.base), rate: rate(w.rate), amount: money(-totals.withholdingTax), employerAmount: money(-ytd.withholdingTax), style: "group" });
+  const rateLabel = w.mode === "PERSONALIZED" ? `Taux personnalisé transmis par l'administration fiscale${w.rateIdentifier ? ` (réf. ${w.rateIdentifier})` : ""}` : "Taux non personnalisé (grille par défaut)";
+  drawRow(page, { label: w.shortContractAllowance > 0 ? `${rateLabel}, après abattement contrat court de ${money(w.shortContractAllowance)} €` : rateLabel, style: "muted", indent: true });
+  page.header = null;
 
-  // Net payé
-  page.ensure(40);
+  // Montant net à payer, mis en évidence
+  page.ensure(44);
+  page.y += 5;
   doc.rect(MARGIN, page.y, WIDTH, 30).fill(INK);
   doc.rect(MARGIN, page.y, 4, 30).fill(ACCENT);
-  doc.font("Helvetica-Bold").fontSize(10.5).fillColor("white").text("NET PAYÉ", MARGIN + 14, page.y + 9.5);
-  doc.font("Helvetica").fontSize(6.6).fillColor("#D9D7D3").text(`versé le ${frDate(input.paymentDate)}`, MARGIN + 80, page.y + 12);
-  doc.font("Helvetica-Bold").fontSize(12.5).fillColor("white").text(`${money(totals.netPaid)} €`, MARGIN, page.y + 8.5, { width: WIDTH - 12, align: "right" });
-  page.y += 38;
+  doc.font("Helvetica-Bold").fontSize(10.5).fillColor("white").text("MONTANT NET À PAYER", MARGIN + 14, page.y + 9.5, { lineBreak: false });
+  doc.font("Helvetica").fontSize(6.6).fillColor("#D9D7D3").text(`en euros, versé le ${frDate(input.paymentDate)}`, MARGIN + 146, page.y + 12, { lineBreak: false });
+  doc.font("Helvetica-Bold").fontSize(12.5).fillColor("white").text(`${money(totals.netPaid)} €`, MARGIN, page.y + 8.5, { width: WIDTH - 12, align: "right", lineBreak: false });
+  page.y += 35;
 
-  // Informations complémentaires
-  page.ensure(40);
-  const infoTop = page.y;
-  const reductions = -totals.employerReductions;
-  const infos: Array<[string, string]> = [
-    ["Montant net social", `${money(totals.netSocial)} €`],
-    ["Allègements de cotisations employeur", `${money(reductions)} €`],
-    ["Coût total employeur", `${money(totals.employerCost)} €`],
-    ["Heures rémunérées", `${totals.hoursPaid.toFixed(2).replace(".", ",")} h`],
-  ];
-  const cell = WIDTH / infos.length;
-  infos.forEach(([label, value], index) => {
-    const x = MARGIN + index * cell;
-    doc.rect(x + (index ? 2 : 0), infoTop, cell - 2, 30).fill(PANEL);
-    doc.font("Helvetica").fontSize(5.8).fillColor(FAINT).text(label, x + 8, infoTop + 6, { width: cell - 14, lineBreak: false });
-    doc.font("Helvetica-Bold").fontSize(7.6).fillColor(INK).text(value, x + 8, infoTop + 16, { width: cell - 14, lineBreak: false });
-  });
-  page.y = infoTop + 38;
+  drawRow(page, { label: "TOTAL VERSÉ PAR L'EMPLOYEUR", employerAmount: money(totals.employerCost), style: "total" });
+  page.y += 8;
 
   // Congés payés et cumuls, côte à côte
   page.ensure(62);
@@ -400,12 +405,11 @@ function drawBulletin(doc: PDFKit.PDFDocument, input: BulletinPdfInput) {
     doc.font("Helvetica").fontSize(6).fillColor(SOFT).text("Compteurs non suivis pour ce salarié.", MARGIN + 8, boxTop + 20);
   }
 
-  const ytd = result.yearToDate;
   doc.roundedRect(rightX, boxTop, rightWidth, boxHeight, 3).lineWidth(0.6).strokeColor(BORDER).stroke();
   doc.font("Helvetica-Bold").fontSize(6.4).fillColor(INK).text(`Cumuls ${result.period.year}`, rightX + 8, boxTop + 7);
   const cumuls: Array<[string, string]> = [
-    ["Brut", money(ytd.grossTotal)], ["Net imposable", money(ytd.netTaxable)], ["Impôt prélevé", money(ytd.withholdingTax)],
-    ["Plafond SS", money(ytd.ceiling)], ["Heures payées", ytd.hoursPaid.toFixed(2).replace(".", ",")], ["Coût employeur", money(ytd.employerCost)],
+    ["Montant brut", money(ytd.grossTotal)], ["Montant net social", money(ytd.netSocial)], ["Net payé", money(ytd.netPaid)],
+    ["Plafond SS", money(ytd.ceiling)], ["Heures rémunérées", ytd.hoursPaid.toFixed(2).replace(".", ",")], ["Total versé employeur", money(ytd.employerCost)],
   ];
   const cumulCell = (rightWidth - 16) / 3;
   cumuls.forEach(([label, value], i) => {
@@ -415,6 +419,53 @@ function drawBulletin(doc: PDFKit.PDFDocument, input: BulletinPdfInput) {
     doc.font("Helvetica-Bold").fontSize(6.6).fillColor(INK).text(value, x, y + 7.5, { width: cumulCell - 4, lineBreak: false });
   });
   page.y = boxTop + boxHeight + 8;
+
+  drawAnnex(page, rubrics, `${MONTHS[result.period.month - 1]} ${result.period.year}`, input.employee.name, input.employer.name);
+}
+
+/**
+ * Annexe : ventilation des lignes regroupées (BOSS : le détail des rubriques
+ * agrégées peut figurer au verso ou sur un document annexe), sur la page qui
+ * suit le bulletin, comme un verso.
+ */
+function drawAnnex(page: Page, rubrics: Map<RubricKey, RubricPart[]>, period: string, employeeName: string, employerName: string) {
+  const groups = annexGroups(rubrics);
+  if (groups.length === 0) return;
+
+  const { doc } = page;
+  page.header = null;
+  // Le bulletin tient sur la première page : l'annexe prend la suivante. S'il a déjà débordé,
+  // elle suit sur la même page plutôt que d'en ouvrir une de plus.
+  const overflowed = doc.bufferedPageRange().count > 1;
+  if (overflowed && page.y + 120 <= page.bottom()) {
+    page.y += 14;
+  } else {
+    doc.addPage();
+    page.y = MARGIN;
+  }
+  doc.font("Helvetica-Bold").fontSize(9).fillColor(INK).text("Annexe au bulletin de paie", MARGIN, page.y, { lineBreak: false });
+  doc.font("Helvetica").fontSize(6.8).fillColor(SOFT).text(fit(doc, `${period}  ·  ${employeeName}  ·  ${employerName}`, WIDTH / 2), MARGIN, page.y + 1.5, { width: WIDTH, align: "right", lineBreak: false });
+  page.y += 16;
+  openSection(page, "DÉTAIL DES LIGNES REGROUPÉES", { base: "Base", rate: "Taux", amount: "Salarié", employerRate: "Taux", employerAmount: "Employeur" }, 30);
+  drawRow(page, { label: "Ventilation des rubriques du bulletin, sans incidence sur ses montants.", style: "muted" });
+  for (const group of groups) {
+    drawRow(page, { label: group.label, style: "group" });
+    let zebra = false;
+    for (const part of group.parts) {
+      const perHour = part.perHour ? `${quantity({ quantity: part.perHour.quantity, unit: part.perHour.unit })} × ${money(part.perHour.amount)} €` : undefined;
+      drawRow(page, {
+        label: part.label,
+        base: perHour ?? (part.base !== undefined ? money(part.base) : ""),
+        rate: part.amount ? rate(part.rate) : "",
+        amount: part.amount ? money(-part.amount) : "",
+        employerRate: part.employerAmount && !part.perHour ? rate(part.employerRate) : "",
+        employerAmount: part.employerAmount ? money(part.employerAmount) : "",
+        indent: true,
+      }, zebra);
+      zebra = !zebra;
+    }
+  }
+  page.header = null;
 }
 
 function drawFooter(doc: PDFKit.PDFDocument, pageNumber: number, count: number, engineVersion: string) {
@@ -441,6 +492,8 @@ function documentDate(paymentDate: string): Date {
 export function renderBulletinPdf(input: BulletinPdfInput): Promise<Buffer> {
   const missing = missingFields(input);
   if (missing.length > 0) throw new BulletinPdfPrerequisiteError(missing);
+  // Classement vérifié avant d'ouvrir le document : une rubrique inconnue est une erreur franche, pas un PDF partiel.
+  classifyContributions(input.result);
   return new Promise((resolve, reject) => {
     const doc = new PDFDocument({ size: "A4", margin: MARGIN, bufferPages: true, info: { Title: `Bulletin de paie ${String(input.result.period.month).padStart(2, "0")}/${input.result.period.year}`, Author: input.employer.name, Creator: "RH Pilot", CreationDate: documentDate(input.paymentDate) } });
     const chunks: Buffer[] = [];
