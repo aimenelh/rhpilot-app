@@ -1,12 +1,12 @@
 "use client";
 
-import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 import {
   CalendarDays, Camera, Check, ChevronLeft, Clock, Cloud, Flashlight, Globe, Image as ImageIcon, Landmark, Lock, Mail, Map as MapIcon,
   MessageCircle, Music, Paperclip, Phone, PhoneMissed, Search, Settings, SquarePen, StickyNote, Voicemail,
 } from "lucide-react";
 import { Logomark } from "@/components/Brand";
+import { CANONICAL_SITE_URL } from "@/lib/appUrl";
 import { buildStory, type Bubble, type Story } from "./story";
 import s from "./ClairePhone.module.css";
 
@@ -313,8 +313,9 @@ function PilotApp({ story }: { story: Story }) {
         <div className={s.reveal}>
           <p className={s.revealTitle}>Claire n'existe pas.<br />Son lundi matin, si.</p>
           <p className={s.revealText}>RH Pilot suit les congés, les périodes d'essai, les arrivées, les visites médicales et la paie des TPE et PME. Les dates et les rappels suivent tout seuls.</p>
-          <Link href="/services#demo" className={s.revealPrimary}>Essayer sans compte</Link>
-          <Link href="/sign-up" className={s.revealSecondary}>Créer mon espace gratuit</Link>
+          {/* Adresses complètes : la page est aussi servie sur le domaine de la campagne. */}
+          <a href={`${CANONICAL_SITE_URL}/services#demo`} className={s.revealPrimary}>Essayer sans compte</a>
+          <a href={`${CANONICAL_SITE_URL}/sign-up`} className={s.revealSecondary}>Créer mon espace gratuit</a>
         </div>
       </div>
     </div>
@@ -460,7 +461,7 @@ export function ClairePhone({ today }: { today: string }) {
           </div>
         </div>
       </div>
-      <p className={s.credit}>Une histoire inventée par <Link href="/">RH Pilot</Link>. Claire et Atelier & Co n'existent pas.</p>
+      <p className={s.credit}>Une histoire inventée par <a href={CANONICAL_SITE_URL}>RH Pilot</a>. Claire et Atelier & Co n'existent pas.</p>
     </main>
   );
 }

@@ -7,6 +7,7 @@ import {
   isRhAuthEntryPath,
   type AuthContext,
 } from "@/lib/authContext";
+import { CANONICAL_SITE_URL } from "@/lib/appUrl";
 
 // Logique inversée : tout est public, sauf l'espace connecté et les API privées.
 // Le site vitrine, robots.txt, le sitemap, les images de partage et la page 404
@@ -27,8 +28,20 @@ const isPublicApi = createRouteMatcher([
   "/api/cron/(.*)",
 ]);
 
+// Domaines de la campagne « Le téléphone de Claire » : leur page d'accueil est le
+// téléphone ; toute autre adresse renvoie vers le site RH Pilot. Les fichiers
+// statiques (_next, images) ne passent pas par ce middleware et restent servis.
+const CAMPAIGN_HOSTS = new Set(["letelephonedeclaire.fr", "www.letelephonedeclaire.fr", "letelephonedeclaire.com", "www.letelephonedeclaire.com"]);
+
 export default clerkMiddleware((auth, request) => {
   const pathname = request.nextUrl.pathname;
+  const host = (request.headers.get("host") ?? "").toLowerCase().split(":")[0];
+  if (CAMPAIGN_HOSTS.has(host)) {
+    if (pathname === "/") return NextResponse.rewrite(new URL("/telephone", request.url));
+    if (pathname === "/telephone") return NextResponse.redirect(new URL("/", request.url), 308);
+    if (pathname.startsWith("/telephone/")) return NextResponse.next();
+    return NextResponse.redirect(new URL(`${pathname}${request.nextUrl.search}`, CANONICAL_SITE_URL), 308);
+  }
   const requestedContext: AuthContext | null = isEmployeePortalPath(pathname)
     ? "employee"
     : isRhAuthEntryPath(pathname)
