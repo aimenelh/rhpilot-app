@@ -327,7 +327,7 @@ export function buildStory(todayIso: string) {
       lines: ["Allô Claire ? C'est Sophie, du cabinet.", "Je n'ai toujours rien pour les variables…", "Allô ? Vous m'entendez ? Bon, ça coupe. Je vous laisse un message."],
       voicemail: `« Claire, c'est Sophie. Je viens d'essayer de vous appeler. Il me faut les heures sup et les absences avant ${weekdayDay(thursday)} midi, sinon je lance les bulletins avec les chiffres du mois dernier et on régularisera le mois prochain. Et dites-moi la date d'arrivée de la nouvelle salariée, je ne l'ai pas. Merci ! »`,
     },
-    { at: 42, kind: "battery" },
+    { at: 54, kind: "battery" },
     {
       at: 58,
       kind: "mail",
