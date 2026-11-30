@@ -1,11 +1,11 @@
 import { Logomark } from "@/components/Brand";
 import type { ReactNode } from "react";
 
-export type Glyph = "calendar" | "photos" | "clock" | "notes" | "files" | "reminders" | "settings" | "rhpilot" | "phone" | "messages" | "mail" | "browser";
+export type Glyph = "calendar" | "photos" | "clock" | "notes" | "files" | "reminders" | "settings" | "rhpilot" | "phone" | "messages" | "mail" | "browser" | "contacts";
 
 const backgrounds: Record<Glyph, string> = {
   calendar: "#fff", photos: "#fff", clock: "#131314", notes: "#fff", files: "#fff", reminders: "#fff",
-  settings: "#a9abb1", rhpilot: "transparent", phone: "linear-gradient(#65f980,#09bd30)",
+  contacts: "#d5d2cd", settings: "#a9abb1", rhpilot: "transparent", phone: "linear-gradient(#65f980,#09bd30)",
   messages: "linear-gradient(#65f980,#09bd30)", mail: "linear-gradient(#1676ef,#68cafa)", browser: "#fff",
 };
 
@@ -37,6 +37,9 @@ export function PhoneGlyph({ glyph, weekday, day, time }: { glyph: Glyph; weekda
       break;
     case "reminders":
       art = <>{["#fa5254","#299bfa","#ffac16"].map((color, i) => <g key={color} transform={`translate(0 ${i * 15})`}><circle cx="14" cy="17" r="5.6" fill="none" stroke={color}/><circle cx="14" cy="17" r="3.7" fill={color}/><path d="M25 17h29" stroke="#c3c4c7" strokeWidth="1.6"/></g>)}</>;
+      break;
+    case "contacts":
+      art = <><path d="M56 0h8v20h-8z" fill="#efb74f"/><path d="M56 20h8v23h-8z" fill="#72b898"/><path d="M56 43h8v21h-8z" fill="#509ada"/><circle cx="28" cy="24" r="11" fill="#8d8a85"/><path d="M8 53c1-10 8-16 20-16s19 6 20 16z" fill="#8d8a85"/><path d="M54 0v64" stroke="#bab6b0"/></>;
       break;
     case "settings":
       art = <><circle cx="32" cy="32" r="27" fill="#575960" stroke="#e2e3e7" strokeWidth="2"/>{Array.from({length: 32}, (_, i) => <path key={i} d="M32 7v7" stroke="#c5c6cb" strokeWidth="2" transform={`rotate(${i * 11.25} 32 32)`}/>)}<circle cx="32" cy="32" r="17" fill="#676970" stroke="#d0d1d5" strokeWidth="2"/>{[0,120,240].map(a=><path key={a} d="M30 30l-5-13 4-1 6 14z" transform={`rotate(${a} 32 32)`} fill="#d2d3d5"/>)}<circle cx="32" cy="32" r="6" fill="#44464c" stroke="#bfc1c6" strokeWidth="2"/></>;

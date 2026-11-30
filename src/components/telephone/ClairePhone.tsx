@@ -8,6 +8,7 @@ import {
 import { Logomark } from "@/components/Brand";
 import { CANONICAL_SITE_URL } from "@/lib/appUrl";
 import { buildStory, type Bubble, type CaseId, type LiveEvent, type Mail as MailItem, type Story } from "./story";
+import { ContactsApp } from "./ContactsApp";
 import { PhoneGlyph, tileBackground, type Glyph } from "./PhoneGlyph";
 import s from "./ClairePhone.module.css";
 
@@ -17,10 +18,10 @@ import s from "./ClairePhone.module.css";
 // faible). L'application RH Pilot montre les mêmes situations réglées ; la fin dit que
 // Claire n'existe pas. Le fond d'écran et les documents appartiennent à son histoire.
 
-type AppId = "messages" | "mail" | "notes" | "calendar" | "phone" | "photos" | "rhpilot" | "clock" | "files" | "reminders" | "browser" | "settings";
+type AppId = "messages" | "mail" | "notes" | "calendar" | "phone" | "photos" | "rhpilot" | "clock" | "files" | "reminders" | "browser" | "settings" | "contacts";
 type Screen = "lock" | "home" | "app";
 type Target = { app: AppId; id?: string | null };
-type Banner = { key: number; app: "messages" | "mail" | "phone"; title: string; text: string; target: Target };
+type Banner = { key: number; app: "messages" | "mail" | "phone" | "rhpilot"; title: string; text: string; target: Target };
 type Call = { caller: string; lines: string[]; voicemail: string; phase: "ringing" | "active"; shown: number; seconds: number };
 type Badges = { messages: number; mail: number; phone: number };
 type VoicemailItem = { from: string; duration: string; text: string; fresh: boolean; when: string };
@@ -31,7 +32,7 @@ const GRID: Shortcut[] = [
   { app: "calendar", glyph: "calendar", label: "Calendrier" }, { app: "photos", glyph: "photos", label: "Photos" },
   { app: "clock", glyph: "clock", label: "Horloge" }, { app: "reminders", glyph: "reminders", label: "Rappels" },
   { app: "notes", glyph: "notes", label: "Notes" }, { app: "files", glyph: "files", label: "Fichiers" },
-  { app: "settings", glyph: "settings", label: "Réglages" }, { app: "rhpilot", glyph: "rhpilot", label: "RH Pilot" },
+  { app: "settings", glyph: "settings", label: "Réglages" }, { app: "contacts", glyph: "contacts", label: "Contacts" }, { app: "rhpilot", glyph: "rhpilot", label: "RH Pilot" },
 ];
 const ATELIER: Shortcut[] = [
   { app: "notes", id: "planning", glyph: "notes", label: "Planning" },
@@ -62,18 +63,20 @@ function StatusBar({ time, dark, battery }: { time: string; dark: boolean; batte
   );
 }
 
-function AppIcon({ shortcut, onOpen, badges, date, dock }: {
-  shortcut: Shortcut; onOpen: (event: MouseEvent<HTMLElement>, target: Target) => void; badges: Badges; date: IconDate; dock?: boolean;
+function AppIcon({ shortcut, onOpen, badges, date, dock, installProgress }: {
+  shortcut: Shortcut; onOpen: (event: MouseEvent<HTMLElement>, target: Target) => void; badges: Badges; date: IconDate; dock?: boolean; installProgress?: number;
 }) {
+  const installing = installProgress !== undefined && installProgress < 1;
   const count = shortcut.badge ? badges[shortcut.badge] : 0;
   return (
-    <button type="button" className={s.appIcon} onClick={(event) => onOpen(event, shortcut)}
-      aria-label={count ? `${shortcut.label}, ${count} non lus` : shortcut.label}>
+    <button type="button" className={s.appIcon} disabled={installing} onClick={(event) => onOpen(event, shortcut)}
+      aria-label={installing ? "Installation de RH Pilot en cours" : count ? `${shortcut.label}, ${count} non lus` : shortcut.label}>
       <span className={s.iconTile}>
         <span className={s.tileArt} style={{ background: tileBackground(shortcut.glyph) }}><PhoneGlyph glyph={shortcut.glyph} {...date} /></span>
+        {installing && <span className={s.installMask} aria-hidden="true"><i style={{ background: `conic-gradient(white ${installProgress! * 360}deg, transparent 0deg)` }} /></span>}
         {count ? <span className={s.badge} key={count}>{count}</span> : null}
       </span>
-      {!dock && <span className={s.iconLabel}>{shortcut.label}</span>}
+      {!dock && <span className={s.iconLabel}>{installing ? "Installation…" : shortcut.label}</span>}
     </button>
   );
 }
@@ -99,16 +102,36 @@ const CASE_TITLES: Record<CaseId, string> = {
   hugo: "La visite médicale d’Hugo",
   paie: "Les variables de paie",
 };
-const MESSAGE_CASES: Partial<Record<string, CaseId>> = { julie: "julie", karim: "karim", thomas: "lea", hugo: "hugo", sophie: "paie" };
-const MAIL_CASES: Partial<Record<string, CaseId>> = { morel: "paie", spst: "hugo", "spst-2": "hugo", lea: "lea" };
-
-function CaseShortcut({ id, onOpen }: { id?: CaseId; onOpen: (id: CaseId) => void }) {
-  if (!id) return null;
+function LiveBanner({ banner, date, onDismiss, onOpen }: {
+  banner: Banner; date: IconDate; onDismiss: () => void; onOpen: () => void;
+}) {
+  const start = useRef<{ id: number; x: number; y: number } | null>(null);
   return (
-    <button type="button" className={s.caseShortcut} onClick={() => onOpen(id)}>
-      <Logomark size={34} />
-      <span><small>Ouvrir dans RH Pilot</small><strong>{CASE_TITLES[id]}</strong></span>
-      <ChevronRight size={18} aria-hidden="true" />
+    <button type="button" className={s.banner} onClick={onOpen}
+      onKeyDown={e => { if (e.key === "Escape") { e.stopPropagation(); onDismiss(); } }}
+      onPointerDown={e => {
+        if (!e.isPrimary || e.button !== 0) return;
+        start.current = { id: e.pointerId, x: e.clientX, y: e.clientY };
+        e.currentTarget.setPointerCapture(e.pointerId);
+      }}
+      onPointerMove={e => {
+        if (start.current?.id !== e.pointerId) return;
+        e.currentTarget.style.translate = `0 ${Math.min(0, e.clientY - start.current.y)}px`;
+      }}
+      onPointerCancel={e => { start.current = null; e.currentTarget.style.translate = ""; }}
+      onPointerUp={e => {
+        const origin = start.current;
+        if (origin?.id !== e.pointerId) return;
+        start.current = null;
+        e.currentTarget.style.translate = "";
+        const lift = origin.y - e.clientY;
+        if (lift > 24 && lift > Math.abs(e.clientX - origin.x)) { e.preventDefault(); onDismiss(); }
+      }}>
+      <span className={s.notifIcon} style={{ background: tileBackground(banner.app) }}><PhoneGlyph glyph={banner.app} {...date} /></span>
+      <span className={s.notifBody}>
+        <span className={s.notifTop}><strong>{banner.title}</strong><span>maintenant</span></span>
+        <span className={s.notifText}>{banner.text}</span>
+      </span>
     </button>
   );
 }
@@ -119,13 +142,13 @@ function campaignUrl(destination: "demo" | "signup", source: string) {
 }
 
 // ---------------------------------------------------------------- Messages
-function MessagesApp({ story, extras, order, openId, setOpenId, onHome, onCase }: { story: Story; extras: Record<string, Bubble[]>; order: string[]; openId: string | null; setOpenId: (id: string | null) => void; onHome: () => void; onCase: (id: CaseId) => void }) {
+function MessagesApp({ story, extras, order, openId, setOpenId, onHome, unread }: { story: Story; extras: Record<string, Bubble[]>; order: string[]; openId: string | null; setOpenId: (id: string | null) => void; onHome: () => void; unread: Record<string, number> }) {
   const conversations = useMemo(() => {
     const rank = (id: string) => order.indexOf(id);
     return [...story.conversations]
       .map((item) => {
         const added = extras[item.id];
-        return added?.length ? { ...item, preview: added[added.length - 1].text, time: "maintenant", unread: true } : item;
+        return added?.length ? { ...item, preview: added[added.length - 1].text, time: "maintenant" } : item;
       })
       .sort((a, b) => rank(b.id) - rank(a.id));
   }, [story, extras, order]);
@@ -138,7 +161,7 @@ function MessagesApp({ story, extras, order, openId, setOpenId, onHome, onCase }
     return (
       <div className={s.app}>
         <div className={s.threadHead}>
-          <button type="button" className={s.back} onClick={() => setOpenId(null)}><ChevronLeft size={26} strokeWidth={2.4} /><span className={s.backCount}>{14 + Object.values(extras).reduce((total, list) => total + list.length, 0)}</span></button>
+          <button type="button" className={s.back} aria-label="Retour aux messages" onClick={() => setOpenId(null)}><ChevronLeft size={26} strokeWidth={2.4} /><span className={s.backCount}>{Object.values(unread).reduce((total, count) => total + count, 0)}</span></button>
           <span className={s.threadWho}><span className={`${s.avatar} ${s.avatarSmall}`}>{conversation.initials}</span>{conversation.name}</span>
           <span />
         </div>
@@ -157,7 +180,6 @@ function MessagesApp({ story, extras, order, openId, setOpenId, onHome, onCase }
           })}
           {conversation.typing && !added.length ? <div className={s.bubbleRow}><p className={`${s.bubble} ${s.typing}`}><i /><i /><i /></p></div> : null}
         </div>
-        <CaseShortcut id={MESSAGE_CASES[conversation.id]} onOpen={onCase} />
         <div className={s.composer}><span className={s.plus}>+</span><span className={s.field}>Message</span><Mic size={20} className={s.mic} /></div>
       </div>
     );
@@ -171,7 +193,7 @@ function MessagesApp({ story, extras, order, openId, setOpenId, onHome, onCase }
         {conversations.map((item) => (
           <li key={item.id}>
             <button type="button" className={s.convRow} onClick={() => setOpenId(item.id)}>
-              <span className={s.unreadDot} data-on={item.unread || undefined} />
+              <span className={s.unreadDot} data-on={unread[item.id] || undefined} />
               <span className={s.avatar}>{item.initials}</span>
               <span className={s.convText}>
                 <span className={s.convTop}><strong>{item.name}</strong><span className={s.convTime}>{item.time} ›</span></span>
@@ -186,7 +208,7 @@ function MessagesApp({ story, extras, order, openId, setOpenId, onHome, onCase }
 }
 
 // ---------------------------------------------------------------- Mail
-function MailApp({ mails, openId, setOpenId, onHome, unread, onCase }: { mails: MailItem[]; openId: string | null; setOpenId: (id: string | null) => void; onHome: () => void; unread: number; onCase: (id: CaseId) => void }) {
+function MailApp({ mails, openId, setOpenId, onHome, unread }: { mails: MailItem[]; openId: string | null; setOpenId: (id: string | null) => void; onHome: () => void; unread: number }) {
   const mail = mails.find((item) => item.id === openId);
   if (mail) {
     return (
@@ -197,7 +219,6 @@ function MailApp({ mails, openId, setOpenId, onHome, unread, onCase }: { mails: 
           <h3 className={s.mailSubject}>{mail.subject}</h3>
           {mail.body.map((paragraph, index) => <p key={index} className={s.mailBody}>{paragraph}</p>)}
           {mail.attachments ? <ul className={s.attachments}>{mail.attachments.map((file) => <li key={file}><Paperclip size={14} />{file}</li>)}</ul> : null}
-          <CaseShortcut id={MAIL_CASES[mail.id]} onOpen={onCase} />
         </div>
       </div>
     );
@@ -289,7 +310,7 @@ function CalendarApp({ story, onHome }: { story: Story; onHome: () => void }) {
 }
 
 // ---------------------------------------------------------------- Téléphone
-function PhoneApp({ recents, voicemails, onHome, onCase }: { recents: Recent[]; voicemails: VoicemailItem[]; onHome: () => void; onCase: (id: CaseId) => void }) {
+function PhoneApp({ recents, voicemails, onHome }: { recents: Recent[]; voicemails: VoicemailItem[]; onHome: () => void }) {
   return (
     <div className={s.app}>
       <NavBar back="Favoris" onBack={onHome} />
@@ -299,7 +320,6 @@ function PhoneApp({ recents, voicemails, onHome, onCase }: { recents: Recent[]; 
           <p className={s.voicemailHead}>{voicemail.fresh ? <span className={s.freshDot} /> : <Voicemail size={18} />}<strong>{voicemail.from}</strong><span>{voicemail.when} · {voicemail.duration}</span></p>
           <p className={s.voicemailText}>{voicemail.text}</p>
           <p className={s.voicemailNote}>Transcription</p>
-          <CaseShortcut id={voicemail.from === "Cabinet Morel" ? "paie" : "hugo"} onOpen={onCase} />
         </div>
       ))}
       <h3 className={s.sectionTitle}>Récents</h3>
@@ -350,8 +370,8 @@ function PhotosApp({ story, openId, setOpenId, onHome }: { story: Story; openId:
 }
 
 // ---------------------------------------------------------------- RH Pilot
-function PilotApp({ story, selected, done, onComplete, onOverview }: {
-  story: Story; selected: string | null; done: Record<string, boolean>; onComplete: (id: string) => void; onOverview: () => void;
+function PilotApp({ story, selected, done, onComplete, onOverview, onSelect }: {
+  story: Story; selected: string | null; done: Record<string, boolean>; onComplete: (id: string) => void; onOverview: () => void; onSelect: (id: CaseId) => void;
 }) {
   const dossier = story.pilot.find(item => item.id === selected);
   const items = dossier ? [dossier] : story.pilot;
@@ -368,7 +388,7 @@ function PilotApp({ story, selected, done, onComplete, onOverview }: {
         <ul className={s.pilotList}>
           {items.map((item) => (
             <li key={item.id} className={s.pilotCard}>
-              <p className={s.pilotKind}>{item.kind}</p>
+              {dossier ? <p className={s.pilotKind}>{item.kind}</p> : <button className={s.dossierLink} onClick={() => onSelect(item.id)}>{item.kind}<ChevronRight size={16}/></button>}
               <p className={s.pilotWho}><strong>{item.who}</strong><span>{item.when}</span></p>
               <p className={s.pilotDetail}>{item.detail}</p>
               {item.action ? (
@@ -446,7 +466,12 @@ export function ClairePhone({ today }: { today: string }) {
   const [call, setCall] = useState<Call | null>(null);
   const [batteryAlert, setBatteryAlert] = useState(false);
   const [battery, setBattery] = useState({ level: 4, saver: false });
-  const [badges, setBadges] = useState<Badges>({ messages: 14, mail: 27, phone: 3 });
+  const [phoneBadge, setPhoneBadge] = useState(3);
+  const [unread, setUnread] = useState<Record<string, number>>(() =>
+    Object.fromEntries(story.conversations.map(item => [item.id, Number(item.unread)])));
+  const [installSeconds, setInstallSeconds] = useState(0);
+  const installNotified = useRef(false);
+  const installed = installSeconds >= 45;
   const [extras, setExtras] = useState<Record<string, Bubble[]>>({});
   const [order, setOrder] = useState<string[]>([]);
   const [mails, setMails] = useState<MailItem[]>(story.mails);
@@ -460,6 +485,11 @@ export function ClairePhone({ today }: { today: string }) {
   const [voicemails, setVoicemails] = useState<VoicemailItem[]>([
     { from: "Médecine du travail", duration: "0:24", when: "Hier", fresh: false, text: "« Bonjour Madame, c'est le service de santé au travail. Nous attendons toujours vos disponibilités pour la visite de M. Petit. Merci de nous rappeler. »" },
   ]);
+
+  const badges: Badges = {
+    phone: phoneBadge, messages: Object.values(unread).reduce((a, b) => a + b, 0),
+    mail: mails.filter(item => item.unread).length,
+  };
 
   const screenRef = useRef<HTMLDivElement>(null);
   const swipeStart = useRef<{ id: number; y: number } | null>(null);
@@ -501,18 +531,13 @@ export function ClairePhone({ today }: { today: string }) {
   }, [later]);
 
   const openTarget = useCallback((target: Target) => {
-    if (navigating.current) return;
+    if (navigating.current || (target.app === "rhpilot" && !installed)) return;
     const go = () => { lastTrigger.current = null; setApp(target.app); setOpenId(target.id ?? null); setOrigin("50% 12%"); setScreen("app"); };
     if (screen === "lock") unlock(go); else go();
-  }, [screen, unlock]);
-
-  const openCase = (id: CaseId) => {
-    setBanner(null);
-    openTarget({ app: "rhpilot", id });
-  };
+  }, [screen, unlock, installed]);
 
   const open = useCallback((event: MouseEvent<HTMLElement>, target: Target) => {
-    if (navigating.current) return;
+    if (navigating.current || (target.app === "rhpilot" && !installed)) return;
     lastTrigger.current = event.currentTarget;
     const rect = (event.currentTarget.firstElementChild?.classList.contains(s.iconTile) ? event.currentTarget.firstElementChild : event.currentTarget).getBoundingClientRect();
     const box = screenRef.current?.getBoundingClientRect();
@@ -520,7 +545,7 @@ export function ClairePhone({ today }: { today: string }) {
     setApp(target.app);
     setOpenId(target.id ?? null);
     setScreen("app");
-  }, []);
+  }, [installed]);
 
   const home = useCallback(() => {
     if (navigating.current || call || batteryAlert) return;
@@ -553,12 +578,37 @@ export function ClairePhone({ today }: { today: string }) {
     later(5200, () => setBanner((current) => (current?.key === key ? null : current)));
   }, [later]);
 
+  // L'installation avance pendant la visite, même si le scénario attend la fin d'un appel.
+  useEffect(() => {
+    if (installed) return;
+    const timer = window.setInterval(() => {
+      if (!document.hidden) setInstallSeconds(seconds => Math.min(45, seconds + 1));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [installed]);
+
+  useEffect(() => {
+    if (!installed || installNotified.current || call || batteryAlert || controls || banner) return;
+    installNotified.current = true;
+    if (app !== "rhpilot") showBanner({ app: "rhpilot", title: "RH Pilot", text: "L’installation de RH Pilot est terminée.", target: { app: "rhpilot" } });
+  }, [installed, call, batteryAlert, controls, banner, app, showBanner]);
+
+  const reading = screen === "app" && !call && !controls && !batteryAlert;
+  const unreadHere = openId ? unread[openId] : 0;
+  useEffect(() => {
+    if (!reading || !openId) return;
+    if (app === "messages" && unreadHere) setUnread(current => ({ ...current, [openId]: 0 }));
+    if (app === "mail" && mails.some(item => item.id === openId && item.unread)) {
+      setMails(current => current.map(item => item.id === openId ? { ...item, unread: false } : item));
+    }
+  }, [reading, app, openId, unreadHere, mails]);
+
   // Fin d'appel, refusé ou décroché : appel manqué si refusé, puis le message vocal arrive.
   const endCall = useCallback((current: Call, answered: boolean) => {
     setCall(null);
     buzz(0);
     if (!answered) {
-      setBadges((value) => ({ ...value, phone: value.phone + 1 }));
+      setPhoneBadge(count => count + 1);
       setRecents((list) => [{ who: current.caller, detail: "Appel manqué", time: "maintenant", missed: true }, ...list]);
       later(700, () => showBanner({ app: "phone", title: "Appel manqué", text: current.caller, target: { app: "phone" } }));
     } else {
@@ -566,20 +616,20 @@ export function ClairePhone({ today }: { today: string }) {
     }
     later(answered ? 2500 : 7000, () => {
       setVoicemails((list) => [{ from: current.caller, duration: "0:38", when: "À l'instant", fresh: true, text: current.voicemail }, ...list.map((item) => ({ ...item, fresh: false }))]);
-      setBadges((value) => ({ ...value, phone: value.phone + 1 }));
+      setPhoneBadge(count => count + 1);
       showBanner({ app: "phone", title: "Messagerie", text: `${current.caller} a laissé un message (0:38)`, target: { app: "phone" } });
     });
   }, [later, showBanner]);
 
-  const fire = useCallback((event: LiveEvent) => {
+  const fire = useCallback((event: LiveEvent, visibleThread: string | null) => {
     if (event.kind === "message") {
       setExtras((current) => ({ ...current, [event.conversation]: [...(current[event.conversation] ?? []), { from: "them", text: event.text }] }));
       setOrder((current) => [...current.filter((id) => id !== event.conversation), event.conversation]);
-      setBadges((value) => ({ ...value, messages: value.messages + 1 }));
+      if (visibleThread === event.conversation) return;
+      setUnread(current => ({ ...current, [event.conversation]: (current[event.conversation] ?? 0) + 1 }));
       showBanner({ app: "messages", title: event.title, text: event.text, target: { app: "messages", id: event.conversation } });
     } else if (event.kind === "mail") {
       setMails((current) => [event.mail, ...current]);
-      setBadges((value) => ({ ...value, mail: value.mail + 1 }));
       showBanner({ app: "mail", title: event.mail.from, text: event.mail.subject, target: { app: "mail", id: event.mail.id } });
     } else if (event.kind === "call") {
       setBanner(null);
@@ -594,8 +644,8 @@ export function ClairePhone({ today }: { today: string }) {
 
   // Horloge de la visite : elle avance quand rien n'occupe l'écran, et s'arrête dans
   // l'application RH Pilot, où tout est calme.
-  const state = useRef({ app, screen, call, batteryAlert, controls, done });
-  useEffect(() => { state.current = { app, screen, call, batteryAlert, controls, done }; }, [app, screen, call, batteryAlert, controls, done]);
+  const state = useRef({ app, openId, screen, call, batteryAlert, controls, done });
+  useEffect(() => { state.current = { app, openId, screen, call, batteryAlert, controls, done }; }, [app, openId, screen, call, batteryAlert, controls, done]);
   useEffect(() => {
     let elapsed = 0;
     let next = 0;
@@ -607,7 +657,7 @@ export function ClairePhone({ today }: { today: string }) {
         const event = story.events[next++];
         if (event.kind === "message" && event.conversation === "julie" && current.done.julie) return;
         if (event.kind === "mail" && event.mail.id === "spst-2" && current.done.hugo) return;
-        fire(event);
+        fire(event, current.screen === "app" && current.app === "messages" ? current.openId : null);
       }
     }, 1000);
     return () => window.clearInterval(timer);
@@ -721,7 +771,7 @@ export function ClairePhone({ today }: { today: string }) {
               <section className={s.home} aria-label="Écran d'accueil" aria-hidden={screen !== "home" || controls} ref={(el) => { if (el) el.inert = screen !== "home" || controls || !!call || batteryAlert; }}>
                 <div ref={pager} className={s.pager} onScroll={(e) => setPage(Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth))}>
                 <div className={s.homePage}>
-                <div className={s.grid}>{GRID.map((shortcut) => <AppIcon key={shortcut.label} shortcut={shortcut} onOpen={open} badges={badges} date={date} />)}</div>
+                <div className={s.grid}>{GRID.map((shortcut) => <AppIcon key={shortcut.label} shortcut={shortcut} onOpen={open} badges={badges} date={date} installProgress={shortcut.app === "rhpilot" ? installSeconds / 45 : undefined} />)}</div>
                 </div>
                 <div className={s.homePage}>
                 <button type="button" className={s.widget} onClick={(event) => open(event, {app: "calendar"})} aria-label="Widget Calendrier">
@@ -748,27 +798,23 @@ export function ClairePhone({ today }: { today: string }) {
                   ["Tableau des congés", "capture-tableur"], ["Contrat de travail", "photo-contrat"], ["Planning de l’atelier", "photo-planning"],
                 ].map(([label, file]) => <button key={file} className={s.utilityRow} onClick={() => openTarget({app: "photos", id: `/telephone/galerie/${file}.jpg`})}><FileText size={23}/>{label}</button>)}</div>}
                 {app === "reminders" && <div className={s.app}><NavBar back="Accueil" onBack={home}/><h2 className={s.largeTitle}>Rappels</h2>{story.notes.find(n => n.id === "rh")?.lines.filter(line => !line.heading && !line.done).map(line => <p key={line.text} className={s.reminderRow}>{line.text}</p>)}</div>}
-                {app === "browser" && <div className={`${s.app} ${s.browserApp}`}><NavBar back="Accueil" onBack={home}/><h2 className={s.largeTitle}>Favoris</h2><a className={s.bookmark} href={CANONICAL_SITE_URL}><Logomark size={44}/>RH Pilot</a><p className={s.sectionTitle}>Liste de lecture</p><a className={s.utilityRow} href={`${CANONICAL_SITE_URL}/ressources`}>Les ressources RH de Claire <span>↗</span></a><div className={s.addressBar}><Lock size={13}/> Safari</div></div>}
+                {app === "contacts" && <ContactsApp selected={openId} onSelect={setOpenId} onOpen={openTarget} onHome={home} />}
+                {app === "browser" && <div className={`${s.app} ${s.browserApp}`}><NavBar back="Accueil" onBack={home}/><h2 className={s.largeTitle}>Liste de lecture</h2><button className={s.utilityRow} onClick={() => openTarget({ app: "photos", id: "/telephone/galerie/capture-article.jpg" })}>Article enregistré par Claire <ChevronRight size={16}/></button><div className={s.addressBar}><Lock size={13}/> Safari</div></div>}
                 {app === "settings" && <div className={s.app}><NavBar back="Accueil" onBack={home}/><h2 className={s.largeTitle}>Réglages</h2><button className={s.utilityRow} onClick={() => setControls(true)}><SlidersHorizontal size={22}/>Centre de contrôle</button><button className={s.utilityRow} aria-pressed={battery.saver} onClick={() => setBattery(v => ({...v, saver: !v.saver}))}><BatteryCharging size={22}/>Économie d’énergie <span>{battery.saver ? "Activée" : "Désactivée"}</span></button></div>}
-                {app === "messages" ? <MessagesApp onCase={openCase} story={story} extras={extras} order={order} openId={openId} setOpenId={setOpenId} onHome={home} /> : null}
-                {app === "mail" ? <MailApp onCase={openCase} mails={mails} openId={openId} setOpenId={setOpenId} onHome={home} unread={badges.mail} /> : null}
+                {app === "messages" ? <MessagesApp unread={unread} story={story} extras={extras} order={order} openId={openId} setOpenId={setOpenId} onHome={home} /> : null}
+                {app === "mail" ? <MailApp mails={mails} openId={openId} setOpenId={setOpenId} onHome={home} unread={badges.mail} /> : null}
                 {app === "notes" ? <NotesApp story={story} openId={openId} setOpenId={setOpenId} onHome={home} /> : null}
                 {app === "calendar" ? <CalendarApp story={story} onHome={home} /> : null}
-                {app === "phone" ? <PhoneApp onCase={openCase} recents={recents} voicemails={voicemails} onHome={home} /> : null}
+                {app === "phone" ? <PhoneApp recents={recents} voicemails={voicemails} onHome={home} /> : null}
                 {app === "photos" ? <PhotosApp story={story} openId={openId} setOpenId={setOpenId} onHome={home} /> : null}
-                {app === "rhpilot" ? <PilotApp story={story} selected={openId} done={done} onOverview={() => setOpenId(null)}
+                {app === "rhpilot" ? <PilotApp story={story} selected={openId} onSelect={setOpenId} done={done} onOverview={() => setOpenId(null)}
                   onComplete={(id) => setDone(current => ({ ...current, [id]: true }))} /> : null}
               </section>
             ) : null}
 
             {banner && !call && !controls && !batteryAlert ? (
-              <button key={banner.key} type="button" className={s.banner} onClick={() => { setBanner(null); openTarget(banner.target); }}>
-                {systemTile(banner.app)}
-                <span className={s.notifBody}>
-                  <span className={s.notifTop}><strong>{banner.title}</strong><span>maintenant</span></span>
-                  <span className={s.notifText}>{banner.text}</span>
-                </span>
-              </button>
+              <LiveBanner key={banner.key} banner={banner} date={date} onDismiss={() => setBanner(null)}
+                onOpen={() => { setBanner(null); openTarget(banner.target); }} />
             ) : null}
 
             {controls && <section role="dialog" aria-modal="true" aria-label="Centre de contrôle" className={s.controls}>
