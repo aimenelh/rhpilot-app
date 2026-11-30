@@ -980,6 +980,7 @@
   .screen .lock { padding-top: 43px; }
   .lockTime { min-height: 68px; font-size: 68px; }
   .notifs { gap: 4px; }
+  .lock:not([data-expanded]) .notif:nth-of-type(3) { display: none !important; }
   .notif { padding: 7px 10px !important; }
   .lockActions { margin-bottom: 5px; }
   .screen .lockButton { width: 36px; height: 36px; }
