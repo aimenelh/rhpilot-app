@@ -50,6 +50,13 @@ export type Mail = { id: string; from: string; subject: string; preview: string;
 export type Note = { id: string; title: string; time: string; preview: string; lines: Array<{ text: string; done?: boolean; heading?: boolean }> };
 export type LockNotification = { app: "messages" | "mail" | "calendar" | "phone"; title: string; text: string; time: string; target: { app: "messages" | "mail" | "notes"; id?: string } };
 export type PilotItem = { id: string; kind: string; who: string; when: string; detail: string; action?: { label: string; done: string } };
+export type Photo = { src: string; label: string; when: string };
+/** Ce qui arrive pendant la visite, en secondes depuis l'ouverture de la page. */
+export type LiveEvent =
+  | { at: number; kind: "message"; conversation: string; title: string; text: string }
+  | { at: number; kind: "mail"; mail: Mail }
+  | { at: number; kind: "call"; caller: string; lines: string[]; voicemail: string }
+  | { at: number; kind: "battery" };
 
 export function buildStory(todayIso: string) {
   const today = shift(todayIso, 0);
@@ -301,7 +308,45 @@ export function buildStory(todayIso: string) {
     { id: "paie", kind: `Paie de ${payMonth}`, who: "12 bulletins", when: "Calculés", detail: "Heures supplémentaires et absences du mois déjà reprises.", action: { label: "Vérifier", done: "Vérifiés. Prêts à être publiés." } },
   ];
 
+  const photos: Photo[] = [
+    { src: "/telephone/galerie/capture-tableur.jpg", label: "Capture d'écran", when: "Aujourd'hui 08:12" },
+    { src: "/telephone/galerie/photo-postits.jpg", label: "Photo", when: "Aujourd'hui 07:55" },
+    { src: "/telephone/galerie/photo-contrat.jpg", label: "Photo", when: `${yesterday} 18:41` },
+    { src: "/telephone/galerie/capture-article.jpg", label: "Capture d'écran", when: `${yesterday} 12:17` },
+    { src: "/telephone/galerie/photo-planning.jpg", label: "Photo", when: `${cap(dayBefore)} 19:03` },
+    { src: "/telephone/galerie/photo-chien.jpg", label: "Photo", when: `${cap(dayBefore)} 08:30` },
+  ];
+
+  const events: LiveEvent[] = [
+    { at: 8, kind: "message", conversation: "julie", title: "Julie Dubois", text: "Tu as vu mon message ? 🙏" },
+    {
+      at: 19,
+      kind: "call",
+      caller: "Cabinet Morel",
+      lines: ["Allô Claire ? C'est Sophie, du cabinet.", "Je n'ai toujours rien pour les variables…", "Allô ? Vous m'entendez ? Bon, ça coupe. Je vous laisse un message."],
+      voicemail: `« Claire, c'est Sophie. Je viens d'essayer de vous appeler. Il me faut les heures sup et les absences avant ${weekdayDay(thursday)} midi, sinon je lance les bulletins avec les chiffres du mois dernier et on régularisera le mois prochain. Et dites-moi la date d'arrivée de la nouvelle salariée, je ne l'ai pas. Merci ! »`,
+    },
+    { at: 42, kind: "battery" },
+    {
+      at: 58,
+      kind: "mail",
+      mail: {
+        id: "spst-2",
+        from: "Service de prévention et de santé au travail",
+        subject: "Dernière relance : visite de M. Hugo Petit",
+        preview: "Sans réponse de votre part, nous ne pourrons pas garantir un créneau avant l'échéance…",
+        time: "maintenant",
+        unread: true,
+        body: ["Madame,", `Sans réponse de votre part, nous ne pourrons pas garantir un créneau avant le ${dayMonth(visitDeadline)}. Pour rappel, la visite d'information et de prévention est une obligation de l'employeur.`, "Le service de prévention et de santé au travail"],
+      },
+    },
+    { at: 76, kind: "message", conversation: "karim", title: "Karim Benali", text: "Je peux passer te voir ce midi ? C'est pour l'attestation de la banque" },
+    { at: 98, kind: "message", conversation: "thomas", title: "Thomas · atelier", text: `Léa demande où elle peut se garer ${weekday(arrival)} 😅` },
+  ];
+
   return {
+    photos,
+    events,
     dateLabel: today.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: TZ }),
     weekdayLabel: today.toLocaleDateString("fr-FR", { weekday: "long", timeZone: TZ }),
     dayNumber: today.toLocaleDateString("fr-FR", { day: "numeric", timeZone: TZ }),
