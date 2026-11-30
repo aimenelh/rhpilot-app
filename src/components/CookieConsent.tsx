@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { Analytics } from "@vercel/analytics/next";
 import { Signature } from "@/components/Brand";
 
@@ -34,6 +35,7 @@ export function hasCookieConsentDecision(): boolean {
 }
 
 export function CookieConsent() {
+  const pathname = usePathname();
   const [reopened, setReopened] = useState(false);
   const [ready, setReady] = useState(false);
   const [consent, setConsent] = useState<ConsentPreferences | null>(null);
@@ -70,6 +72,9 @@ export function CookieConsent() {
     // La visite de découverte attend ce choix pour ne pas s'ouvrir sous le bandeau.
     window.dispatchEvent(new Event(COOKIE_CONSENT_EVENT));
   }
+
+  // La campagne immersive ne charge pas la mesure d’audience.
+  if (pathname === "/telephone" || (ready && /^(www\.)?letelephonedeclaire\.(fr|com)$/.test(window.location.hostname))) return null;
 
   return (
     <>

@@ -2,21 +2,22 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent, type ReactNode } from "react";
 import {
-  CalendarDays, Camera, Check, ChevronLeft, Clock, Cloud, Flashlight, Globe, Image as ImageIcon, Landmark, Lock, Mail, Map as MapIcon,
-  MessageCircle, Mic, Music, Paperclip, Phone, PhoneMissed, PhoneOff, Search, Settings, SquarePen, StickyNote, Voicemail,
+  BatteryCharging, Camera, Check, ChevronLeft, FileText, Flashlight, Lock, Mic, Paperclip, Phone, PhoneMissed, PhoneOff,
+  Search, SlidersHorizontal, SquarePen, Sun, Voicemail,
 } from "lucide-react";
 import { Logomark } from "@/components/Brand";
 import { CANONICAL_SITE_URL } from "@/lib/appUrl";
 import { buildStory, type Bubble, type LiveEvent, type Mail as MailItem, type Story } from "./story";
+import { PhoneGlyph, tileBackground, type Glyph } from "./PhoneGlyph";
 import s from "./ClairePhone.module.css";
 
 // « Le téléphone de Claire » : une gérante de TPE a perdu son téléphone, le visiteur
 // le fouille. Chaque application montre un morceau du désordre RH de sa semaine, et le
 // téléphone vit pendant la visite (messages, appel manqué puis message vocal, batterie
 // faible). L'application RH Pilot montre les mêmes situations réglées ; la fin dit que
-// Claire n'existe pas. Icônes et fond d'écran propres à RH Pilot : aucune icône d'Apple.
+// Claire n'existe pas. Le fond d'écran et les documents appartiennent à son histoire.
 
-type AppId = "messages" | "mail" | "notes" | "calendar" | "phone" | "photos" | "rhpilot";
+type AppId = "messages" | "mail" | "notes" | "calendar" | "phone" | "photos" | "rhpilot" | "clock" | "files" | "reminders" | "browser" | "settings";
 type Screen = "lock" | "home" | "app";
 type Target = { app: AppId; id?: string | null };
 type Banner = { key: number; app: "messages" | "mail" | "phone"; title: string; text: string; target: Target };
@@ -25,25 +26,24 @@ type Badges = { messages: number; mail: number; phone: number };
 type VoicemailItem = { from: string; duration: string; text: string; fresh: boolean; when: string };
 type Recent = { who: string; detail: string; time: string; missed: boolean };
 
-const ICONS: Record<string, { label: string; icon: ReactNode; background: string; app?: AppId; badge?: keyof Badges }> = {
-  calendar: { label: "Calendrier", icon: <CalendarDays size={30} strokeWidth={1.9} />, background: "linear-gradient(170deg,#ff9a7a 0%,#f25a3c 55%,#d93c22 100%)", app: "calendar" },
-  photos: { label: "Photos", icon: <ImageIcon size={30} strokeWidth={1.9} />, background: "linear-gradient(170deg,#ffb3d9 0%,#c27cf0 50%,#7c5cf2 100%)", app: "photos" },
-  camera: { label: "Caméra", icon: <Camera size={30} strokeWidth={1.9} />, background: "linear-gradient(170deg,#c7cad1 0%,#8d929c 55%,#5b6069 100%)" },
-  weather: { label: "Météo", icon: <Cloud size={30} strokeWidth={1.9} fill="currentColor" />, background: "linear-gradient(170deg,#8fd3ff 0%,#3f8cf0 60%,#2563eb 100%)" },
-  notes: { label: "Notes", icon: <StickyNote size={30} strokeWidth={1.9} />, background: "linear-gradient(170deg,#fff0a8 0%,#fcd34d 50%,#f59e0b 100%)", app: "notes" },
-  clock: { label: "Horloge", icon: <Clock size={32} strokeWidth={1.8} />, background: "linear-gradient(170deg,#4b4b52 0%,#1c1c20 60%,#050506 100%)" },
-  maps: { label: "Plans", icon: <MapIcon size={30} strokeWidth={1.9} />, background: "linear-gradient(170deg,#a7f3c0 0%,#34c46a 55%,#15924a 100%)" },
-  settings: { label: "Réglages", icon: <Settings size={32} strokeWidth={1.8} />, background: "linear-gradient(170deg,#e4e4e7 0%,#a1a1aa 55%,#6b6b73 100%)" },
-  rhpilot: { label: "RH Pilot", icon: null, background: "transparent", app: "rhpilot" },
-  bank: { label: "Ma banque", icon: <Landmark size={30} strokeWidth={1.9} />, background: "linear-gradient(170deg,#7ff0dc 0%,#14b8a6 55%,#0f766e 100%)" },
-  music: { label: "Musique", icon: <Music size={30} strokeWidth={2} />, background: "linear-gradient(170deg,#ffb4c0 0%,#fb5b7a 55%,#e11d48 100%)" },
-  internet: { label: "Internet", icon: <Globe size={31} strokeWidth={1.8} />, background: "linear-gradient(170deg,#a9d4ff 0%,#4a90f5 55%,#1d4ed8 100%)" },
-  phone: { label: "Téléphone", icon: <Phone size={28} strokeWidth={2} fill="currentColor" />, background: "linear-gradient(170deg,#8ef0b4 0%,#34c46a 55%,#16a34a 100%)", app: "phone", badge: "phone" },
-  messages: { label: "Messages", icon: <MessageCircle size={30} strokeWidth={2} fill="currentColor" />, background: "linear-gradient(170deg,#8ef0b4 0%,#34c46a 55%,#1f9d55 100%)", app: "messages", badge: "messages" },
-  mail: { label: "Mail", icon: <Mail size={30} strokeWidth={1.9} />, background: "linear-gradient(170deg,#9fd4ff 0%,#4a95f5 55%,#2563eb 100%)", app: "mail", badge: "mail" },
-};
-const GRID = ["calendar", "photos", "camera", "weather", "notes", "clock", "maps", "settings", "rhpilot", "bank", "music", "internet"];
-const DOCK = ["phone", "messages", "mail", "internet"];
+type Shortcut = Target & { label: string; glyph: Glyph; badge?: keyof Badges };
+const GRID: Shortcut[] = [
+  { app: "calendar", glyph: "calendar", label: "Calendrier" }, { app: "photos", glyph: "photos", label: "Photos" },
+  { app: "clock", glyph: "clock", label: "Horloge" }, { app: "reminders", glyph: "reminders", label: "Rappels" },
+  { app: "notes", glyph: "notes", label: "Notes" }, { app: "files", glyph: "files", label: "Fichiers" },
+  { app: "settings", glyph: "settings", label: "Réglages" }, { app: "rhpilot", glyph: "rhpilot", label: "RH Pilot" },
+];
+const ATELIER: Shortcut[] = [
+  { app: "notes", id: "planning", glyph: "notes", label: "Planning" },
+  { app: "photos", id: "/telephone/galerie/photo-contrat.jpg", glyph: "files", label: "Contrat" },
+  { app: "messages", id: "thomas", glyph: "messages", label: "Atelier" },
+  { app: "mail", id: "morel", glyph: "mail", label: "Paie" },
+];
+const DOCK: Shortcut[] = [
+  { app: "phone", glyph: "phone", label: "Téléphone", badge: "phone" }, { app: "browser", glyph: "browser", label: "Safari" },
+  { app: "messages", glyph: "messages", label: "Messages", badge: "messages" }, { app: "mail", glyph: "mail", label: "Mail", badge: "mail" },
+];
+type IconDate = { weekday: string; day: string; time: string };
 
 const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 const parisTime = () => new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris" });
@@ -62,25 +62,18 @@ function StatusBar({ time, dark, battery }: { time: string; dark: boolean; batte
   );
 }
 
-function AppIcon({ id, onOpen, badges, size = "grid" }: { id: string; onOpen: (event: MouseEvent<HTMLElement>, app: AppId) => void; badges: Badges; size?: "grid" | "dock" }) {
-  const icon = ICONS[id];
-  const [pressed, setPressed] = useState(false);
-  const count = icon.badge ? badges[icon.badge] : 0;
+function AppIcon({ shortcut, onOpen, badges, date, dock }: {
+  shortcut: Shortcut; onOpen: (event: MouseEvent<HTMLElement>, target: Target) => void; badges: Badges; date: IconDate; dock?: boolean;
+}) {
+  const count = shortcut.badge ? badges[shortcut.badge] : 0;
   return (
-    <button
-      type="button"
-      className={`${s.appIcon} ${size === "dock" ? s.dockIcon : ""} ${pressed ? s.pressed : ""}`}
-      onClick={(event) => {
-        if (icon.app) onOpen(event, icon.app);
-        else { setPressed(true); window.setTimeout(() => setPressed(false), 260); }
-      }}
-      aria-label={count ? `${icon.label}, ${count} non lus` : icon.label}
-    >
-      <span className={`${s.iconTile} ${id === "rhpilot" ? s.iconPilot : ""}`} style={{ background: icon.background }}>
-        {id === "rhpilot" ? <span className={s.pilotTile}><Logomark size={62} /></span> : <span className={s.glyph}>{icon.icon}</span>}
+    <button type="button" className={s.appIcon} onClick={(event) => onOpen(event, shortcut)}
+      aria-label={count ? `${shortcut.label}, ${count} non lus` : shortcut.label}>
+      <span className={s.iconTile}>
+        <span className={s.tileArt} style={{ background: tileBackground(shortcut.glyph) }}><PhoneGlyph glyph={shortcut.glyph} {...date} /></span>
         {count ? <span className={s.badge} key={count}>{count}</span> : null}
       </span>
-      {size === "grid" ? <span className={s.iconLabel}>{icon.label}</span> : null}
+      {!dock && <span className={s.iconLabel}>{shortcut.label}</span>}
     </button>
   );
 }
@@ -428,7 +421,16 @@ export function ClairePhone({ today }: { today: string }) {
   ]);
 
   const screenRef = useRef<HTMLDivElement>(null);
-  const swipeStart = useRef<number | null>(null);
+  const swipeStart = useRef<{ id: number; y: number } | null>(null);
+  const pager = useRef<HTMLDivElement>(null);
+  const [page, setPage] = useState(0);
+  const [expanded, setExpanded] = useState(false);
+  const [controls, setControls] = useState(false);
+  const [brightness, setBrightness] = useState(100);
+  const [torch, setTorch] = useState(false);
+  const navigating = useRef(false);
+  const lastTrigger = useRef<HTMLElement | null>(null);
+  const ignoreClickUntil = useRef(0);
   const timers = useRef<number[]>([]);
   const later = useCallback((delay: number, run: () => void) => { timers.current.push(window.setTimeout(run, delay)); }, []);
   useEffect(() => {
@@ -451,30 +453,52 @@ export function ClairePhone({ today }: { today: string }) {
   }, []);
 
   const unlock = useCallback((then?: () => void) => {
+    if (navigating.current) return;
+    navigating.current = true;
     setLeaving("lock");
-    window.setTimeout(() => { setLeaving(null); setScreen(then ? "app" : "home"); then?.(); }, 320);
-  }, []);
+    later(320, () => { navigating.current = false; setLeaving(null); setScreen(then ? "app" : "home"); then?.(); });
+  }, [later]);
 
   const openTarget = useCallback((target: Target) => {
-    const go = () => { setApp(target.app); setOpenId(target.id ?? null); setOrigin("50% 12%"); setScreen("app"); };
+    if (navigating.current) return;
+    const go = () => { lastTrigger.current = null; setApp(target.app); setOpenId(target.id ?? null); setOrigin("50% 12%"); setScreen("app"); };
     if (screen === "lock") unlock(go); else go();
   }, [screen, unlock]);
 
-  const open = useCallback((event: MouseEvent<HTMLElement>, id: AppId) => {
-    const rect = event.currentTarget.getBoundingClientRect();
+  const open = useCallback((event: MouseEvent<HTMLElement>, target: Target) => {
+    if (navigating.current) return;
+    lastTrigger.current = event.currentTarget;
+    const rect = (event.currentTarget.firstElementChild?.classList.contains(s.iconTile) ? event.currentTarget.firstElementChild : event.currentTarget).getBoundingClientRect();
     const box = screenRef.current?.getBoundingClientRect();
-    if (box) setOrigin(`${(rect.left + rect.width / 2 - box.left) / scale}px ${(rect.top + 30 - box.top) / scale}px`);
-    setApp(id);
-    setOpenId(null);
+    if (box) setOrigin(`${100 * (rect.left + rect.width / 2 - box.left) / box.width}% ${100 * (rect.top + rect.height / 2 - box.top) / box.height}%`);
+    setApp(target.app);
+    setOpenId(target.id ?? null);
     setScreen("app");
-  }, [scale]);
+  }, []);
 
   const home = useCallback(() => {
+    if (navigating.current || call || batteryAlert) return;
+    if (controls) { setControls(false); return; }
     if (screen === "lock") { unlock(); return; }
     if (screen !== "app") return;
+    navigating.current = true;
     setLeaving("app");
-    window.setTimeout(() => { setLeaving(null); setScreen("home"); setApp(null); setOpenId(null); }, 260);
-  }, [screen, unlock]);
+    later(260, () => {
+      navigating.current = false; setLeaving(null); setScreen("home"); setApp(null); setOpenId(null);
+      requestAnimationFrame(() => lastTrigger.current?.focus({ preventScroll: true }));
+    });
+  }, [screen, unlock, controls, call, batteryAlert, later]);
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") home(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [home]);
+
+  const goToPage = (index: number) => {
+    const pages = pager.current;
+    if (pages) pages.scrollTo({ left: index * pages.clientWidth, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
+  };
 
   const showBanner = useCallback((next: Omit<Banner, "key">) => {
     const key = Date.now();
@@ -524,14 +548,14 @@ export function ClairePhone({ today }: { today: string }) {
 
   // Horloge de la visite : elle avance quand rien n'occupe l'écran, et s'arrête dans
   // l'application RH Pilot, où tout est calme.
-  const state = useRef({ app, screen, call, batteryAlert });
-  useEffect(() => { state.current = { app, screen, call, batteryAlert }; }, [app, screen, call, batteryAlert]);
+  const state = useRef({ app, screen, call, batteryAlert, controls });
+  useEffect(() => { state.current = { app, screen, call, batteryAlert, controls }; }, [app, screen, call, batteryAlert, controls]);
   useEffect(() => {
     let elapsed = 0;
     let next = 0;
     const timer = window.setInterval(() => {
       const current = state.current;
-      if (current.call || current.batteryAlert || (current.screen === "app" && current.app === "rhpilot")) return;
+      if (current.controls || current.call || current.batteryAlert || (current.screen === "app" && current.app === "rhpilot")) return;
       elapsed += 1;
       if (next < story.events.length && story.events[next].at <= elapsed) {
         fire(story.events[next]);
@@ -567,10 +591,20 @@ export function ClairePhone({ today }: { today: string }) {
   }, [hungUp, endCall]);
 
   const onPointerMove = (event: PointerEvent<HTMLElement>) => {
-    if (window.innerWidth <= 520 || event.pointerType !== "mouse") return;
+    if (window.innerWidth <= 520 || matchMedia("(prefers-reduced-motion: reduce)").matches || event.pointerType !== "mouse") return;
     setTilt({ x: event.clientX / window.innerWidth - 0.5, y: event.clientY / window.innerHeight - 0.5 });
   };
 
+  const date = { weekday: story.weekdayLabel, day: story.dayNumber, time };
+  const systemTile = (glyph: Glyph) => <span className={s.notifIcon} style={{ background: tileBackground(glyph) }}><PhoneGlyph glyph={glyph} {...date} /></span>;
+  const lightStatus = app === "clock" || (app === "photos" && !!openId);
+  const lockPointerUp = (event: PointerEvent<HTMLElement>) => {
+    if (event.pointerId !== swipeStart.current?.id) return;
+    const distance = (swipeStart.current.y - event.clientY) / scale;
+    swipeStart.current = null;
+    if (distance > 42) { ignoreClickUntil.current = performance.now() + 400; unlock(); }
+    else event.currentTarget.style.removeProperty("--lift");
+  };
   const dark = screen === "app";
   const deviceStyle = { zoom: scale, transform: `rotateY(${tilt.x * 9}deg) rotateX(${-tilt.y * 7}deg)`, "--gx": `${50 + tilt.x * 90}%`, "--gy": `${30 + tilt.y * 70}%` } as CSSProperties;
 
@@ -578,52 +612,71 @@ export function ClairePhone({ today }: { today: string }) {
     <main className={s.page} onPointerMove={onPointerMove} onPointerLeave={() => setTilt({ x: 0, y: 0 })}>
       <div className={s.stage}>
         <div className={s.device} style={deviceStyle}>
-          <div className={s.screen} ref={screenRef} data-screen={screen}>
+          <div className={s.screen} ref={screenRef} data-screen={screen} data-torch={torch || undefined}>
             <div className={s.wallpaper} aria-hidden="true" />
-            <StatusBar time={time} dark={dark && app !== null && !call} battery={battery} />
-            <div className={s.island} aria-hidden="true" />
+            <StatusBar time={time} dark={dark && !lightStatus && !call && !controls} battery={battery} />
+            <div className={s.island} data-call={call?.phase} aria-hidden="true">{call && <><Phone size={13} fill="currentColor" /><span>{call.phase === "ringing" ? "Appel entrant" : `0:${String(call.seconds).padStart(2, "0")}`}</span><i>▂▅▃▆</i></>}</div>
+            {!call && !batteryAlert && !controls && <button type="button" className={s.controlTrigger} aria-label="Centre de contrôle"
+              onClick={() => setControls(true)} onPointerDown={(e) => e.currentTarget.setPointerCapture(e.pointerId)}
+              onPointerUp={(e) => { if (e.clientY > e.currentTarget.getBoundingClientRect().bottom + 20) setControls(true); }} />}
 
             {screen === "lock" ? (
               <section
                 className={`${s.lock} ${leaving === "lock" ? s.lockLeaving : ""}`}
-                onPointerDown={(event) => { swipeStart.current = event.clientY; }}
-                onPointerUp={(event) => { if (swipeStart.current !== null && swipeStart.current - event.clientY > 40) unlock(); swipeStart.current = null; }}
+                data-expanded={expanded || undefined}
+                onPointerDown={(e) => {
+                  if (!e.isPrimary || leaving || (expanded && (e.target as Element).closest(`.${s.notifs}`))) return;
+                  swipeStart.current = { id: e.pointerId, y: e.clientY };
+                }}
+                onPointerMove={(e) => {
+                  if (swipeStart.current?.id !== e.pointerId || leaving) return;
+                  const lift = Math.max(0, (swipeStart.current.y - e.clientY) / scale);
+                  if (lift > 8) { e.currentTarget.setPointerCapture(e.pointerId); e.currentTarget.style.setProperty("--lift", `${lift}px`); }
+                }}
+                onPointerUp={lockPointerUp}
+                onPointerCancel={(e) => { swipeStart.current = null; e.currentTarget.style.removeProperty("--lift"); }}
+                onClickCapture={(e) => { if (performance.now() < ignoreClickUntil.current) e.stopPropagation(); }}
+                ref={(el) => { if (el) el.inert = controls || !!call || batteryAlert; }}
                 aria-label="Écran verrouillé"
               >
                 <Lock size={16} className={s.padlock} />
                 <p className={s.lockDate}>{capitalize(story.dateLabel)}</p>
                 <p className={s.lockTime} suppressHydrationWarning>{time}</p>
+                <div className={s.dogDepth} aria-hidden="true" />
                 <div className={s.notifs}>
-                  {story.notifications.slice(0, 3).map((notification, index) => (
+                  {story.notifications.slice(0, expanded ? undefined : 3).map((notification, index) => (
                     <button
                       key={index}
                       type="button"
-                      className={`${s.notif} ${index === 2 ? s.stack : ""}`}
-                      style={{ animationDelay: `${0.5 + index * 1.3}s` }}
+                      className={`${s.notif} ${index === 2 && !expanded ? s.stack : ""}`}
+                      style={{ animationDelay: expanded ? "0s" : `${0.12 + index * 0.18}s` }}
                       onClick={() => openTarget({ app: notification.target.app, id: notification.target.id })}
                     >
-                      <span className={s.notifIcon} style={{ background: ICONS[notification.app === "calendar" ? "calendar" : notification.app].background }}>
-                        {notification.app === "messages" ? <MessageCircle size={13} fill="currentColor" /> : notification.app === "mail" ? <Mail size={13} /> : <CalendarDays size={13} />}
-                      </span>
+                      {systemTile(notification.app)}
                       <span className={s.notifBody}>
                         <span className={s.notifTop}><strong>{notification.title}</strong><span>{notification.time}</span></span>
                         <span className={s.notifText}>{notification.text}</span>
                       </span>
                     </button>
                   ))}
-                  <p className={s.more}>+ 35 autres notifications</p>
+                  <button type="button" className={s.more} aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>{expanded ? "Afficher moins" : `Afficher les ${story.notifications.length} notifications`}</button>
                 </div>
                 <div className={s.lockActions}>
-                  <span className={s.lockButton}><Flashlight size={20} /></span>
-                  <span className={s.lockButton}><Camera size={20} /></span>
+                  <button type="button" className={s.lockButton} aria-label="Lampe torche" aria-pressed={torch} onClick={() => setTorch(!torch)}><Flashlight size={20} /></button>
+                  <button type="button" className={s.lockButton} aria-label="Voir les photos de Claire" onClick={() => openTarget({ app: "photos" })}><Camera size={20} /></button>
                 </div>
                 <button type="button" className={s.swipeHint} onClick={() => unlock()}>Balayez vers le haut pour ouvrir</button>
               </section>
             ) : null}
 
-            {screen === "home" || (screen === "app" && leaving === "app") ? (
-              <section className={s.home} aria-label="Écran d'accueil">
-                <button type="button" className={s.widget} onClick={(event) => open(event, "calendar")} aria-label="Widget Calendrier">
+            {screen !== "lock" || leaving === "lock" ? (
+              <section className={s.home} aria-label="Écran d'accueil" aria-hidden={screen !== "home" || controls} ref={(el) => { if (el) el.inert = screen !== "home" || controls || !!call || batteryAlert; }}>
+                <div ref={pager} className={s.pager} onScroll={(e) => setPage(Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth))}>
+                <div className={s.homePage}>
+                <div className={s.grid}>{GRID.map((shortcut) => <AppIcon key={shortcut.label} shortcut={shortcut} onOpen={open} badges={badges} date={date} />)}</div>
+                </div>
+                <div className={s.homePage}>
+                <button type="button" className={s.widget} onClick={(event) => open(event, {app: "calendar"})} aria-label="Widget Calendrier">
                   <span className={s.widgetDay}><span>{story.weekdayLabel}</span><strong>{story.dayNumber}</strong><em>6 événements</em></span>
                   <span className={s.widgetEvents}>
                     <span style={{ "--tone": "#e8432e" } as CSSProperties}><b>09:00</b>Visite médicale Hugo ??</span>
@@ -632,14 +685,23 @@ export function ClairePhone({ today }: { today: string }) {
                   </span>
                 </button>
                 <p className={s.widgetLabel}>Calendrier</p>
-                <div className={s.grid}>{GRID.map((id) => <AppIcon key={id} id={id} onOpen={open} badges={badges} />)}</div>
-                <p className={s.pageDots}><i data-on /><i /><i /></p>
-                <div className={s.dock}>{DOCK.map((id) => <AppIcon key={id} id={id} onOpen={open} badges={badges} size="dock" />)}</div>
+                  <div className={s.grid}>{ATELIER.map((shortcut) => <AppIcon key={shortcut.label} shortcut={shortcut} onOpen={open} badges={badges} date={date} />)}</div>
+                </div>
+                </div>
+                <div className={s.pageDots}>{[0, 1].map((index) => <button key={index} type="button" aria-label={`Page ${index + 1}`} aria-current={page === index ? "page" : undefined} onClick={() => goToPage(index)}><i data-on={page === index || undefined} /></button>)}</div>
+                <div className={s.dock}>{DOCK.map((shortcut) => <AppIcon key={shortcut.label} shortcut={shortcut} onOpen={open} badges={badges} date={date} dock />)}</div>
               </section>
             ) : null}
 
             {screen === "app" && app ? (
-              <section className={`${s.appLayer} ${leaving === "app" ? s.appLeaving : ""}`} style={{ transformOrigin: origin }}>
+              <section ref={(el) => { if (el) el.inert = controls || !!call || batteryAlert; }} className={`${s.appLayer} ${leaving === "app" ? s.appLeaving : ""}`} style={{ transformOrigin: origin }}>
+                {app === "clock" && <div className={`${s.app} ${s.clockApp}`}><NavBar back="Accueil" onBack={home}/><h2 className={s.largeTitle}>Horloges</h2><div className={s.clockCity}><span>Paris</span><strong>{time}</strong></div></div>}
+                {app === "files" && <div className={s.app}><NavBar back="Accueil" onBack={home}/><h2 className={s.largeTitle}>Fichiers récents</h2>{[
+                  ["Tableau des congés", "capture-tableur"], ["Contrat de travail", "photo-contrat"], ["Planning de l’atelier", "photo-planning"],
+                ].map(([label, file]) => <button key={file} className={s.utilityRow} onClick={() => openTarget({app: "photos", id: `/telephone/galerie/${file}.jpg`})}><FileText size={23}/>{label}</button>)}</div>}
+                {app === "reminders" && <div className={s.app}><NavBar back="Accueil" onBack={home}/><h2 className={s.largeTitle}>Rappels</h2>{story.notes.find(n => n.id === "rh")?.lines.filter(line => !line.heading && !line.done).map(line => <p key={line.text} className={s.reminderRow}>{line.text}</p>)}</div>}
+                {app === "browser" && <div className={`${s.app} ${s.browserApp}`}><NavBar back="Accueil" onBack={home}/><h2 className={s.largeTitle}>Favoris</h2><a className={s.bookmark} href={CANONICAL_SITE_URL}><Logomark size={44}/>RH Pilot</a><p className={s.sectionTitle}>Liste de lecture</p><a className={s.utilityRow} href={`${CANONICAL_SITE_URL}/ressources`}>Les ressources RH de Claire <span>↗</span></a><div className={s.addressBar}><Lock size={13}/> Safari</div></div>}
+                {app === "settings" && <div className={s.app}><NavBar back="Accueil" onBack={home}/><h2 className={s.largeTitle}>Réglages</h2><button className={s.utilityRow} onClick={() => setControls(true)}><SlidersHorizontal size={22}/>Centre de contrôle</button><button className={s.utilityRow} aria-pressed={battery.saver} onClick={() => setBattery(v => ({...v, saver: !v.saver}))}><BatteryCharging size={22}/>Économie d’énergie <span>{battery.saver ? "Activée" : "Désactivée"}</span></button></div>}
                 {app === "messages" ? <MessagesApp story={story} extras={extras} order={order} openId={openId} setOpenId={setOpenId} onHome={home} /> : null}
                 {app === "mail" ? <MailApp mails={mails} openId={openId} setOpenId={setOpenId} onHome={home} unread={badges.mail} /> : null}
                 {app === "notes" ? <NotesApp story={story} openId={openId} setOpenId={setOpenId} onHome={home} /> : null}
@@ -650,11 +712,9 @@ export function ClairePhone({ today }: { today: string }) {
               </section>
             ) : null}
 
-            {banner && !call ? (
+            {banner && !call && !controls && !batteryAlert ? (
               <button key={banner.key} type="button" className={s.banner} onClick={() => { setBanner(null); openTarget(banner.target); }}>
-                <span className={s.notifIcon} style={{ background: ICONS[banner.app].background }}>
-                  {banner.app === "messages" ? <MessageCircle size={13} fill="currentColor" /> : banner.app === "mail" ? <Mail size={13} /> : <Phone size={13} fill="currentColor" />}
-                </span>
+                {systemTile(banner.app)}
                 <span className={s.notifBody}>
                   <span className={s.notifTop}><strong>{banner.title}</strong><span>maintenant</span></span>
                   <span className={s.notifText}>{banner.text}</span>
@@ -662,6 +722,15 @@ export function ClairePhone({ today }: { today: string }) {
               </button>
             ) : null}
 
+            {controls && <section role="dialog" aria-modal="true" aria-label="Centre de contrôle" className={s.controls}>
+              <h2>Centre de contrôle</h2>
+              <label className={s.brightness}><Sun size={25}/>Luminosité<input type="range" min="35" max="100" value={brightness} onChange={(e) => setBrightness(Number(e.target.value))}/></label>
+              <div className={s.controlTiles}>
+                <button aria-pressed={battery.saver} onClick={() => setBattery(v => ({...v, saver: !v.saver}))}><BatteryCharging/>Économie d’énergie</button>
+                <button aria-pressed={torch} onClick={() => setTorch(!torch)}><Flashlight/>Lampe torche</button>
+              </div>
+              <button className={s.dismissControls} onClick={() => setControls(false)}>Fermer</button>
+            </section>}
             {call ? (
               <IncomingCall
                 call={call}
@@ -683,7 +752,10 @@ export function ClairePhone({ today }: { today: string }) {
               </div>
             ) : null}
 
-            <button type="button" className={`${s.homeBar} ${dark && !call ? s.homeBarDark : ""}`} onClick={home} aria-label={screen === "lock" ? "Déverrouiller" : "Retour à l'accueil"} />
+            <div className={s.screenLight} style={{ opacity: (100 - brightness) / 110 }} aria-hidden="true"/>
+            <button type="button" onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); }}
+              onPointerUp={(e) => { if (e.clientY < e.currentTarget.getBoundingClientRect().top - 25) home(); }}
+              className={`${s.homeBar} ${dark && !lightStatus && !call && !controls ? s.homeBarDark : ""}`} onClick={home} aria-label={screen === "lock" ? "Déverrouiller" : "Retour à l'accueil"} />
             <div className={s.glare} aria-hidden="true" />
           </div>
         </div>

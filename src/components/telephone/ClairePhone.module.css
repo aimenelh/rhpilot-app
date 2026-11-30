@@ -10,7 +10,7 @@
   align-items: center;
   justify-content: center;
   gap: 18px;
-  padding: 32px 16px 24px;
+  padding: 16px;
   background:
     radial-gradient(900px 600px at 50% 40%, #26201d 0%, #0c0b0b 70%),
     #0c0b0b;
@@ -61,6 +61,7 @@
   background: #000;
   color: #fff;
   isolation: isolate;
+  container-type: size;
   user-select: none;
   -webkit-user-select: none;
 }
@@ -90,10 +91,20 @@
   left: 50%;
   width: 124px;
   height: 36px;
-  margin-left: -62px;
-  border-radius: 20px;
-  background: #000;
+  transform: translateX(-50%);
+  border-radius: 26px;
+  background: #070707;
+  pointer-events: none;
+  transition: width .32s cubic-bezier(.2,.8,.2,1), height .32s;
+  display: flex;
+  align-items: center;
+  justify-content: space-evenly;
+  font-size: 13px;
 }
+.island[data-call] { z-index: 52; width: 184px; height: 40px; color: #71ed91; }
+.island i { font-style: normal; letter-spacing: 1px; }
+.screen .controlTrigger { position: absolute; z-index: 32; right: 3px; top: 0; width: 85px; height: 48px; touch-action: none; }
+.screen[data-screen="lock"] .statusTime { visibility: hidden; }
 
 /* ------------------------------------------------ barre d'état */
 .status {
@@ -153,12 +164,25 @@
   align-items: center;
   padding-top: 62px;
   touch-action: none;
-  animation: wake 0.5s ease both;
+  transform: translateY(calc(0px - var(--lift, 0px)));
+  transition: transform .12s ease-out;
+  background: linear-gradient(180deg,#100d0b64,transparent 58%,#120d0c48), url("/telephone/fond-claire.jpg") center 38% / cover;
+  padding-top: max(56px, calc(31cqh - 137px));
 }
+.dogDepth {
+  position: absolute;
+  inset: 0;
+  background: inherit;
+  pointer-events: none;
+  -webkit-mask: url("/telephone/masque-chien.svg") center 38% / cover no-repeat;
+  mask: url("/telephone/masque-chien.svg") center 38% / cover no-repeat;
+}
+.notifs, .lockActions, .swipeHint { position: relative; }
 .lockLeaving { animation: unlock 0.32s cubic-bezier(0.5, 0, 0.7, 0.4) forwards; }
 .padlock { opacity: 0.9; }
 .lockDate { margin: 8px 0 0; font-size: 19px; font-weight: 600; color: rgba(255, 255, 255, 0.92); text-shadow: 0 1px 8px rgba(0, 0, 0, 0.25); }
 .lockTime {
+  font-variant-numeric: tabular-nums;
   margin: -4px 0 0;
   font-size: 96px;
   font-weight: 700;
@@ -177,6 +201,7 @@
   flex-direction: column;
   gap: 7px;
   isolation: isolate;
+  min-height: 0;
 }
 .notif {
   display: flex !important;
@@ -190,6 +215,10 @@
   color: #111 !important;
   animation: drop 0.55s cubic-bezier(0.2, 0.9, 0.3, 1.1) both;
 }
+.lock[data-expanded] { padding-top: 54px; touch-action: pan-y; }
+.lock[data-expanded] .lockTime { font-size: 46px; min-height: 48px; }
+.lock[data-expanded] .notifs { overflow-y: auto; padding-top: 5px; padding-bottom: 5px; }
+.lock[data-expanded] .notif { flex-shrink: 0; }
 .notif:active { transform: scale(0.98); }
 .notifIcon {
   flex: none;
@@ -212,7 +241,7 @@
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
-.more { margin: 4px 0 0; text-align: center; font-size: 13px; font-weight: 600; color: rgba(255, 255, 255, 0.85); text-shadow: 0 1px 3px rgba(0, 0, 0, 0.4); }
+.screen .more { align-self: center; padding: 3px 8px; margin: 4px 0 0; text-align: center; font-size: 13px; font-weight: 600; color: rgba(255, 255, 255, 0.85); text-shadow: 0 1px 3px rgba(0, 0, 0, 0.4); }
 /* Les notifications suivantes, empilées derrière la dernière visible */
 .stack { position: relative; margin-bottom: 14px; }
 /* Seule la partie qui dépasse sous la carte est dessinée : rien ne recouvre le texte. */
@@ -230,6 +259,8 @@
   backdrop-filter: blur(20px);
 }
 .stack::after { left: 26px; right: 26px; bottom: -13px; height: 6px; background: rgba(245, 241, 238, 0.32); }
+.screen .lockButton[aria-pressed="true"] { background: white; color: #29292f; }
+.screen[data-torch] .wallpaper, .screen[data-torch] .lock { filter: brightness(1.18); }
 .lockActions {
   width: 100%;
   display: flex;
@@ -237,7 +268,7 @@
   padding: 0 46px;
   margin-bottom: 14px;
 }
-.lockButton {
+.screen .lockButton {
   display: grid;
   place-items: center;
   width: 50px;
@@ -247,7 +278,7 @@
   -webkit-backdrop-filter: blur(20px);
   backdrop-filter: blur(20px);
 }
-.swipeHint {
+.screen .swipeHint {
   margin-bottom: 34px !important;
   font-size: 14px;
   font-weight: 600;
@@ -263,9 +294,13 @@
   z-index: 5;
   display: flex;
   flex-direction: column;
-  padding: 64px 22px 0;
+  padding: 64px 0 0;
   animation: settle 0.45s cubic-bezier(0.2, 0.8, 0.3, 1) both;
 }
+.pager { display: flex; flex: 1; min-height: 0; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; }
+.pager::-webkit-scrollbar { display: none; }
+.homePage { flex: 0 0 100%; min-width: 0; padding: 8px 22px 0; scroll-snap-align: start; overflow-y: auto; scrollbar-width: none; }
+.homePage::-webkit-scrollbar { display: none; }
 .widget {
   display: flex !important;
   gap: 14px;
@@ -311,34 +346,11 @@
   gap: 6px;
   transition: transform 0.15s;
 }
-.appIcon:active,
-.pressed { transform: scale(0.88); }
-.iconTile {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: 62px;
-  height: 62px;
-  border-radius: 14px;
-  color: #fff;
-  box-shadow:
-    inset 0 0.5px 0 rgba(255, 255, 255, 0.45),
-    inset 0 -1px 0 rgba(0, 0, 0, 0.12),
-    0 1px 2px rgba(0, 0, 0, 0.18);
-}
-/* reflet discret en haut de chaque icône */
-.iconTile::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.24) 0%, rgba(255, 255, 255, 0.06) 42%, rgba(255, 255, 255, 0) 60%);
-  pointer-events: none;
-}
-.iconPilot::after { display: none; }
-.glyph { display: grid; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.18)); }
-.pilotTile { display: block; width: 62px; height: 62px; border-radius: 15px; overflow: hidden; }
-.pilotTile svg { display: block; }
+.appIcon:active { transform: scale(.90); }
+.iconTile { position: relative; display: block; width: 62px; height: 62px; }
+.tileArt { display: grid; width: 100%; height: 100%; overflow: hidden; border-radius: 23%; box-shadow: 0 1px 3px #0003; }
+.tileArt svg, .notifIcon svg { display: block; width: 100%; height: 100%; }
+.notifIcon { overflow: hidden; }
 .iconLabel {
   font-size: 12px;
   font-weight: 500;
@@ -366,27 +378,29 @@
 .pageDots {
   display: flex;
   justify-content: center;
-  gap: 8px;
-  margin: auto 0 14px;
-  padding: 6px 10px;
+  gap: 0;
+  margin: 4px 0 12px;
+  padding: 0 4px;
   align-self: center;
   border-radius: 12px;
   background: rgba(0, 0, 0, 0.14);
 }
+.screen .pageDots button { width: 26px; height: 26px; display: grid; place-items: center; }
 .pageDots i { width: 7px; height: 7px; border-radius: 50%; background: rgba(255, 255, 255, 0.45); }
 .pageDots i[data-on] { background: #fff; }
 .dock {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   justify-items: center;
-  margin: 0 -8px 30px;
+  margin: 0 12px 25px;
   padding: 16px 8px;
   border-radius: 34px;
-  background: rgba(255, 255, 255, 0.2);
+  background: rgba(235, 239, 248, 0.32);
+  box-shadow: inset 0 1px 0 #ffffff46;
   -webkit-backdrop-filter: blur(30px) saturate(160%);
   backdrop-filter: blur(30px) saturate(160%);
 }
-.dockIcon .iconLabel { display: none; }
+
 
 /* ------------------------------------------------ couche des applications */
 .appLayer {
@@ -395,7 +409,7 @@
   z-index: 15;
   background: #fff;
   color: #000;
-  animation: launch 0.38s cubic-bezier(0.2, 0.85, 0.25, 1) both;
+  animation: launch .46s cubic-bezier(.18,.84,.24,1) both;
   overflow: hidden;
 }
 .appLeaving { animation: close 0.26s cubic-bezier(0.4, 0, 0.8, 0.6) forwards; }
@@ -919,15 +933,36 @@
 @keyframes ring { 0%, 100% { transform: none; } 10%, 30% { transform: rotate(-12deg); } 20%, 40% { transform: rotate(12deg); } 50% { transform: none; } }
 @keyframes badgePop { from { transform: scale(0.4); } to { transform: none; } }
 @keyframes wake { from { opacity: 0; transform: scale(1.04); } to { opacity: 1; transform: none; } }
-@keyframes unlock { to { opacity: 0; transform: translateY(-40%) scale(0.98); } }
+@keyframes unlock { from { transform: translateY(calc(0px - var(--lift, 0px))); } to { opacity: 0; transform: translateY(-102%); } }
 @keyframes settle { from { opacity: 0; transform: scale(1.12); } to { opacity: 1; transform: none; } }
 @keyframes drop { from { opacity: 0; transform: translateY(-14px) scale(0.96); } to { opacity: 1; transform: none; } }
 @keyframes hint { 50% { transform: translateY(-4px); opacity: 0.55; } }
-@keyframes launch { from { opacity: 0.4; transform: scale(0.12); border-radius: 60px; } to { opacity: 1; transform: none; border-radius: 0; } }
+@keyframes launch { 0% { opacity: .35; transform: scale(.13); border-radius: 75px; } 74% { opacity: 1; transform: scale(1.014); } 100% { transform: scale(1); border-radius: 0; } }
 @keyframes close { to { opacity: 0; transform: scale(0.15); border-radius: 60px; } }
 @keyframes pop { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 @keyframes dots { 0%, 60%, 100% { opacity: 0.35; transform: none; } 30% { opacity: 1; transform: translateY(-2px); } }
 
+.screen .utilityRow, .reminderRow, .clockCity { display: flex; align-items: center; gap: 12px; margin: 0 18px; padding: 15px 0; border-bottom: 1px solid #dcdce1; }
+.utilityRow svg { color: #2884ed; flex: none; }
+.utilityRow span { margin-left: auto; color: #707077; }
+.reminderRow { align-items: baseline; font-size: 16px; }
+.reminderRow::before { content: ""; flex: none; width: 17px; height: 17px; border: 1px solid #b5b5bc; border-radius: 50%; }
+.clockApp { background: #111; color: white; }
+.clockCity { justify-content: space-between; border-color: #444; font-size: 25px; }
+.clockCity strong { font-size: 46px; font-weight: 300; }
+.browserApp { background: #f3f2f7; }
+.bookmark { display: flex; gap: 8px; flex-direction: column; align-items: center; align-self: flex-start; margin: 15px 20px; font-size: 13px; }
+.addressBar { margin: auto 12px 34px; padding: 12px; display: flex; gap: 5px; align-items: center; justify-content: center; background: white; border-radius: 19px; box-shadow: 0 2px 12px #0002; }
+.controls { position: absolute; inset: 0; z-index: 42; padding: 86px 24px 20px; background: #161921be; color: white; -webkit-backdrop-filter: blur(28px); backdrop-filter: blur(28px); animation: drop .22s ease-out; }
+.controls h2 { font-size: 24px; font-weight: 600; margin-bottom: 24px; }
+.brightness, .screen .controlTiles button { background: #ffffff2b; border-radius: 24px; padding: 18px; display: flex; flex-direction: column; gap: 12px; }
+.brightness input { width: 100%; accent-color: white; }
+.controlTiles { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 12px 0 24px; }
+.screen .controlTiles button[aria-pressed="true"] { background: #f8f8fc; color: #17191f; }
+.screen .dismissControls { display: block; margin: auto; padding: 9px 22px; border-radius: 20px; background: #ffffff2b; }
+.screenLight { position: absolute; inset: 0; background: #000; z-index: 61; pointer-events: none; }
+.homeBar { touch-action: none; }
+.screen button:focus-visible, .screen a:focus-visible { outline: 3px solid #288fff; outline-offset: -2px; }
 /* Sur un téléphone, la page devient le téléphone */
 @media (max-width: 520px) {
   .page { padding: 0; gap: 0; background: #000; }
@@ -935,11 +970,27 @@
   .device::before,
   .device::after { display: none; }
   .screen { width: 100vw; height: 100dvh; border-radius: 0; }
-  .island { display: none; }
-  .home { padding-left: 12px; padding-right: 12px; }
+  .island { width: 94px; height: 26px; top: 10px; }
+  .status { padding: 0 22px 4px; }
+  .home { padding-top: 55px; }
+  .homePage { padding-left: 16px; padding-right: 16px; }
+  .glare { display: none; }
+}
+@media (max-height: 710px) and (max-width: 520px) {
+  .screen .lock { padding-top: 43px; }
+  .lockTime { min-height: 68px; font-size: 68px; }
+  .notifs { gap: 4px; }
+  .notif { padding: 7px 10px !important; }
+  .lockActions { margin-bottom: 5px; }
+  .screen .lockButton { width: 36px; height: 36px; }
+  .grid { row-gap: 16px; }
+  .widget { min-height: 120px; }
+  .widgetLabel { margin-bottom: 12px; }
+  .dock { padding-top: 9px; padding-bottom: 9px; }
+
 }
 @media (prefers-reduced-motion: reduce) {
   .banner { animation: none !important; }
   .page *,
-  .page *::before { animation-duration: 1ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; }
+  .page *::before { transition-duration: 0s !important; animation-duration: 1ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; }
 }
