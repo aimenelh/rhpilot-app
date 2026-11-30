@@ -49,7 +49,8 @@ export type Conversation = {
 export type Mail = { id: string; from: string; subject: string; preview: string; time: string; unread: boolean; body: string[]; attachments?: string[] };
 export type Note = { id: string; title: string; time: string; preview: string; lines: Array<{ text: string; done?: boolean; heading?: boolean }> };
 export type LockNotification = { app: "messages" | "mail" | "calendar" | "phone"; title: string; text: string; time: string; target: { app: "messages" | "mail" | "notes"; id?: string } };
-export type PilotItem = { id: string; kind: string; who: string; when: string; detail: string; action?: { label: string; done: string } };
+export type CaseId = "julie" | "karim" | "lea" | "hugo" | "paie";
+export type PilotItem = { id: CaseId; kind: string; who: string; when: string; detail: string; action?: { label: string; done: string } };
 export type Photo = { src: string; label: string; when: string };
 /** Ce qui arrive pendant la visite, en secondes depuis l'ouverture de la page. */
 export type LiveEvent =

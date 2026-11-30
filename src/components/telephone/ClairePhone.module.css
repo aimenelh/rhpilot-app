@@ -72,7 +72,7 @@
   position: absolute;
   inset: 0;
   z-index: 0;
-  background: #6b6258 url("/telephone/fond-claire.jpg") center 38% / cover no-repeat;
+  background: #6b6258 url("/telephone/chien-sous-la-neige.webp") center 38% / cover no-repeat;
   transition: filter 0.4s, transform 0.4s;
 }
 .wallpaper::after {
@@ -166,7 +166,7 @@
   touch-action: none;
   transform: translateY(calc(0px - var(--lift, 0px)));
   transition: transform .12s ease-out;
-  background: linear-gradient(180deg,#100d0b64,transparent 58%,#120d0c48), url("/telephone/fond-claire.jpg") center 38% / cover;
+  background: linear-gradient(180deg,#100d0b64,transparent 58%,#120d0c48), url("/telephone/chien-sous-la-neige.webp") center 38% / cover;
   padding-top: max(56px, calc(31cqh - 137px));
 }
 .dogDepth {
@@ -824,7 +824,7 @@
   position: absolute;
   inset: -40px;
   z-index: -1;
-  background: url("/telephone/fond-claire.jpg") center / cover;
+  background: url("/telephone/chien-sous-la-neige.webp") center / cover;
   filter: blur(30px) brightness(0.45) saturate(1.2);
 }
 .callTop { display: flex; flex-direction: column; align-items: center; gap: 6px; }
@@ -994,3 +994,28 @@
   .page *,
   .page *::before { transition-duration: 0s !important; animation-duration: 1ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; }
 }
+
+/* Raccourci vers le dossier dont Claire vient de lire le message. */
+.screen .caseShortcut {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  margin: 8px 14px 0;
+  padding: 10px 12px;
+  border: 1px solid #e3e1df;
+  border-radius: 15px;
+  background: #f9f8f6;
+  color: #242328;
+  text-align: left;
+}
+.caseShortcut span { flex: 1; min-width: 0; }
+.caseShortcut small, .caseShortcut strong { display: block; }
+.caseShortcut small { color: #676269; font-size: 12px; }
+.caseShortcut strong { font-size: 15px; line-height: 1.3; }
+.caseShortcut > svg { flex: none; }
+.mailRead .caseShortcut, .voicemail .caseShortcut { margin: 14px 0 0; width: 100%; }
+.caseNext { display: grid; gap: 8px; margin-top: 18px; }
+.tryDemo { display: flex; justify-content: center; align-items: center; gap: 8px; padding: 13px 10px; background: #252326; color: white; border-radius: 12px; font-size: 15px; font-weight: 600; }
+.screen .caseNext button { padding: 11px; text-align: center; color: #55505a; font-size: 14px; }
+.signupLink { padding: 8px; text-align: center; color: #a73625; font-size: 15px; font-weight: 600; }

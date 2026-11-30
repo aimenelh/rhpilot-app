@@ -2,12 +2,12 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent, type ReactNode } from "react";
 import {
-  BatteryCharging, Camera, Check, ChevronLeft, FileText, Flashlight, Lock, Mic, Paperclip, Phone, PhoneMissed, PhoneOff,
+  ArrowUpRight, BatteryCharging, Camera, Check, ChevronLeft, ChevronRight, FileText, Flashlight, Lock, Mic, Paperclip, Phone, PhoneMissed, PhoneOff,
   Search, SlidersHorizontal, SquarePen, Sun, Voicemail,
 } from "lucide-react";
 import { Logomark } from "@/components/Brand";
 import { CANONICAL_SITE_URL } from "@/lib/appUrl";
-import { buildStory, type Bubble, type LiveEvent, type Mail as MailItem, type Story } from "./story";
+import { buildStory, type Bubble, type CaseId, type LiveEvent, type Mail as MailItem, type Story } from "./story";
 import { PhoneGlyph, tileBackground, type Glyph } from "./PhoneGlyph";
 import s from "./ClairePhone.module.css";
 
@@ -92,8 +92,34 @@ function SearchField() {
   return <div className={s.search}><Search size={15} strokeWidth={2.4} />Rechercher</div>;
 }
 
+const CASE_TITLES: Record<CaseId, string> = {
+  julie: "Les congés de Julie",
+  karim: "La période d’essai de Karim",
+  lea: "L’arrivée de Léa",
+  hugo: "La visite médicale d’Hugo",
+  paie: "Les variables de paie",
+};
+const MESSAGE_CASES: Partial<Record<string, CaseId>> = { julie: "julie", karim: "karim", thomas: "lea", hugo: "hugo", sophie: "paie" };
+const MAIL_CASES: Partial<Record<string, CaseId>> = { morel: "paie", spst: "hugo", "spst-2": "hugo", lea: "lea" };
+
+function CaseShortcut({ id, onOpen }: { id?: CaseId; onOpen: (id: CaseId) => void }) {
+  if (!id) return null;
+  return (
+    <button type="button" className={s.caseShortcut} onClick={() => onOpen(id)}>
+      <Logomark size={34} />
+      <span><small>Ouvrir dans RH Pilot</small><strong>{CASE_TITLES[id]}</strong></span>
+      <ChevronRight size={18} aria-hidden="true" />
+    </button>
+  );
+}
+
+function campaignUrl(destination: "demo" | "signup", source: string) {
+  const params = new URLSearchParams({ utm_source: "telephone_de_claire", utm_medium: "referral", utm_campaign: "atelier", utm_content: source });
+  return destination === "demo" ? `${CANONICAL_SITE_URL}/services?${params}#demo` : `${CANONICAL_SITE_URL}/sign-up?${params}`;
+}
+
 // ---------------------------------------------------------------- Messages
-function MessagesApp({ story, extras, order, openId, setOpenId, onHome }: { story: Story; extras: Record<string, Bubble[]>; order: string[]; openId: string | null; setOpenId: (id: string | null) => void; onHome: () => void }) {
+function MessagesApp({ story, extras, order, openId, setOpenId, onHome, onCase }: { story: Story; extras: Record<string, Bubble[]>; order: string[]; openId: string | null; setOpenId: (id: string | null) => void; onHome: () => void; onCase: (id: CaseId) => void }) {
   const conversations = useMemo(() => {
     const rank = (id: string) => order.indexOf(id);
     return [...story.conversations]
@@ -131,6 +157,7 @@ function MessagesApp({ story, extras, order, openId, setOpenId, onHome }: { stor
           })}
           {conversation.typing && !added.length ? <div className={s.bubbleRow}><p className={`${s.bubble} ${s.typing}`}><i /><i /><i /></p></div> : null}
         </div>
+        <CaseShortcut id={MESSAGE_CASES[conversation.id]} onOpen={onCase} />
         <div className={s.composer}><span className={s.plus}>+</span><span className={s.field}>Message</span><Mic size={20} className={s.mic} /></div>
       </div>
     );
@@ -159,7 +186,7 @@ function MessagesApp({ story, extras, order, openId, setOpenId, onHome }: { stor
 }
 
 // ---------------------------------------------------------------- Mail
-function MailApp({ mails, openId, setOpenId, onHome, unread }: { mails: MailItem[]; openId: string | null; setOpenId: (id: string | null) => void; onHome: () => void; unread: number }) {
+function MailApp({ mails, openId, setOpenId, onHome, unread, onCase }: { mails: MailItem[]; openId: string | null; setOpenId: (id: string | null) => void; onHome: () => void; unread: number; onCase: (id: CaseId) => void }) {
   const mail = mails.find((item) => item.id === openId);
   if (mail) {
     return (
@@ -170,6 +197,7 @@ function MailApp({ mails, openId, setOpenId, onHome, unread }: { mails: MailItem
           <h3 className={s.mailSubject}>{mail.subject}</h3>
           {mail.body.map((paragraph, index) => <p key={index} className={s.mailBody}>{paragraph}</p>)}
           {mail.attachments ? <ul className={s.attachments}>{mail.attachments.map((file) => <li key={file}><Paperclip size={14} />{file}</li>)}</ul> : null}
+          <CaseShortcut id={MAIL_CASES[mail.id]} onOpen={onCase} />
         </div>
       </div>
     );
@@ -261,7 +289,7 @@ function CalendarApp({ story, onHome }: { story: Story; onHome: () => void }) {
 }
 
 // ---------------------------------------------------------------- Téléphone
-function PhoneApp({ recents, voicemails, onHome }: { recents: Recent[]; voicemails: VoicemailItem[]; onHome: () => void }) {
+function PhoneApp({ recents, voicemails, onHome, onCase }: { recents: Recent[]; voicemails: VoicemailItem[]; onHome: () => void; onCase: (id: CaseId) => void }) {
   return (
     <div className={s.app}>
       <NavBar back="Favoris" onBack={onHome} />
@@ -271,6 +299,7 @@ function PhoneApp({ recents, voicemails, onHome }: { recents: Recent[]; voicemai
           <p className={s.voicemailHead}>{voicemail.fresh ? <span className={s.freshDot} /> : <Voicemail size={18} />}<strong>{voicemail.from}</strong><span>{voicemail.when} · {voicemail.duration}</span></p>
           <p className={s.voicemailText}>{voicemail.text}</p>
           <p className={s.voicemailNote}>Transcription</p>
+          <CaseShortcut id={voicemail.from === "Cabinet Morel" ? "paie" : "hugo"} onOpen={onCase} />
         </div>
       ))}
       <h3 className={s.sectionTitle}>Récents</h3>
@@ -321,20 +350,23 @@ function PhotosApp({ story, openId, setOpenId, onHome }: { story: Story; openId:
 }
 
 // ---------------------------------------------------------------- RH Pilot
-function PilotApp({ story }: { story: Story }) {
-  const [done, setDone] = useState<Record<string, boolean>>({});
+function PilotApp({ story, selected, done, onComplete, onOverview }: {
+  story: Story; selected: string | null; done: Record<string, boolean>; onComplete: (id: string) => void; onOverview: () => void;
+}) {
+  const dossier = story.pilot.find(item => item.id === selected);
+  const items = dossier ? [dossier] : story.pilot;
   return (
     <div className={`${s.app} ${s.pilotApp}`}>
       <div className={s.pilotHead}>
         <Logomark size={28} />
-        <span>Atelier & Co</span>
+        <span>RH Pilot · Atelier & Co</span>
       </div>
       <div className={s.pilotScroll}>
         <p className={s.pilotDate}>{capitalize(story.dateLabel)}</p>
-        <h2 className={s.pilotHello}>Bonjour Claire<span>.</span></h2>
-        <p className={s.pilotLead}>Cette semaine, tout est ici. Rien ne dépend de votre mémoire.</p>
+        <h2 className={s.pilotHello}>{dossier ? CASE_TITLES[dossier.id] : "Bonjour Claire"}<span>.</span></h2>
+        {!dossier && <p className={s.pilotLead}>Les cinq dossiers de l’atelier cette semaine.</p>}
         <ul className={s.pilotList}>
-          {story.pilot.map((item) => (
+          {items.map((item) => (
             <li key={item.id} className={s.pilotCard}>
               <p className={s.pilotKind}>{item.kind}</p>
               <p className={s.pilotWho}><strong>{item.who}</strong><span>{item.when}</span></p>
@@ -342,19 +374,27 @@ function PilotApp({ story }: { story: Story }) {
               {item.action ? (
                 done[item.id]
                   ? <p className={s.pilotDone}><Check size={15} strokeWidth={3} />{item.action.done}</p>
-                  : <button type="button" className={s.pilotButton} onClick={() => setDone((current) => ({ ...current, [item.id]: true }))}>{item.action.label}</button>
+                  : <button type="button" className={s.pilotButton} onClick={() => onComplete(item.id)}>{item.action.label}</button>
               ) : null}
             </li>
           ))}
         </ul>
-        <p className={s.pilotSum}>Tout ce que vous venez de lire dans ce téléphone, au même endroit.</p>
-        <div className={s.reveal}>
-          <p className={s.revealTitle}>Claire n&apos;existe pas.<br />Son lundi matin, si.</p>
-          <p className={s.revealText}>RH Pilot suit les congés, les périodes d&apos;essai, les arrivées, les visites médicales et la paie des TPE et PME. Les dates et les rappels suivent tout seuls.</p>
-          {/* Adresses complètes : la page est aussi servie sur le domaine de la campagne. */}
-          <a href={`${CANONICAL_SITE_URL}/services#demo`} className={s.revealPrimary}>Essayer sans compte</a>
-          <a href={`${CANONICAL_SITE_URL}/sign-up`} className={s.revealSecondary}>Créer mon espace gratuit</a>
-        </div>
+        {dossier ? (
+          <div className={s.caseNext}>
+            <a className={s.tryDemo} href={campaignUrl("demo", dossier.id)}>Essayer RH Pilot sans compte <ArrowUpRight size={17} aria-hidden="true" /></a>
+            {done[dossier.id] && <a className={s.signupLink} href={campaignUrl("signup", dossier.id)}>Créer mon espace RH Pilot</a>}
+            <button type="button" onClick={onOverview}>Voir les cinq dossiers de Claire</button>
+          </div>
+        ) : (<>
+          <p className={s.pilotSum}>Tout ce que vous venez de lire dans ce téléphone, au même endroit.</p>
+          <div className={s.reveal}>
+            <p className={s.revealTitle}>Claire n&apos;existe pas.<br />Son lundi matin, si.</p>
+            <p className={s.revealText}>RH Pilot suit les congés, les périodes d&apos;essai, les arrivées, les visites médicales et la paie des TPE et PME. Les dates et les rappels suivent tout seuls.</p>
+            {/* Adresses complètes : la page est aussi servie sur le domaine de la campagne. */}
+            <a href={campaignUrl("demo", "bilan")} className={s.revealPrimary}>Essayer sans compte</a>
+            <a href={campaignUrl("signup", "bilan")} className={s.revealSecondary}>Créer mon espace gratuit</a>
+          </div>
+        </>)}
       </div>
     </div>
   );
@@ -393,6 +433,7 @@ export function ClairePhone({ today }: { today: string }) {
   const story = useMemo(() => buildStory(today), [today]);
   const [screen, setScreen] = useState<Screen>("lock");
   const [app, setApp] = useState<AppId | null>(null);
+  const [done, setDone] = useState<Record<string, boolean>>({});
   const [openId, setOpenId] = useState<string | null>(null);
   const [origin, setOrigin] = useState("50% 50%");
   const [leaving, setLeaving] = useState<"lock" | "app" | null>(null);
@@ -464,6 +505,11 @@ export function ClairePhone({ today }: { today: string }) {
     const go = () => { lastTrigger.current = null; setApp(target.app); setOpenId(target.id ?? null); setOrigin("50% 12%"); setScreen("app"); };
     if (screen === "lock") unlock(go); else go();
   }, [screen, unlock]);
+
+  const openCase = (id: CaseId) => {
+    setBanner(null);
+    openTarget({ app: "rhpilot", id });
+  };
 
   const open = useCallback((event: MouseEvent<HTMLElement>, target: Target) => {
     if (navigating.current) return;
@@ -548,8 +594,8 @@ export function ClairePhone({ today }: { today: string }) {
 
   // Horloge de la visite : elle avance quand rien n'occupe l'écran, et s'arrête dans
   // l'application RH Pilot, où tout est calme.
-  const state = useRef({ app, screen, call, batteryAlert, controls });
-  useEffect(() => { state.current = { app, screen, call, batteryAlert, controls }; }, [app, screen, call, batteryAlert, controls]);
+  const state = useRef({ app, screen, call, batteryAlert, controls, done });
+  useEffect(() => { state.current = { app, screen, call, batteryAlert, controls, done }; }, [app, screen, call, batteryAlert, controls, done]);
   useEffect(() => {
     let elapsed = 0;
     let next = 0;
@@ -558,8 +604,10 @@ export function ClairePhone({ today }: { today: string }) {
       if (current.controls || current.call || current.batteryAlert || (current.screen === "app" && current.app === "rhpilot")) return;
       elapsed += 1;
       if (next < story.events.length && story.events[next].at <= elapsed) {
-        fire(story.events[next]);
-        next += 1;
+        const event = story.events[next++];
+        if (event.kind === "message" && event.conversation === "julie" && current.done.julie) return;
+        if (event.kind === "mail" && event.mail.id === "spst-2" && current.done.hugo) return;
+        fire(event);
       }
     }, 1000);
     return () => window.clearInterval(timer);
@@ -702,13 +750,14 @@ export function ClairePhone({ today }: { today: string }) {
                 {app === "reminders" && <div className={s.app}><NavBar back="Accueil" onBack={home}/><h2 className={s.largeTitle}>Rappels</h2>{story.notes.find(n => n.id === "rh")?.lines.filter(line => !line.heading && !line.done).map(line => <p key={line.text} className={s.reminderRow}>{line.text}</p>)}</div>}
                 {app === "browser" && <div className={`${s.app} ${s.browserApp}`}><NavBar back="Accueil" onBack={home}/><h2 className={s.largeTitle}>Favoris</h2><a className={s.bookmark} href={CANONICAL_SITE_URL}><Logomark size={44}/>RH Pilot</a><p className={s.sectionTitle}>Liste de lecture</p><a className={s.utilityRow} href={`${CANONICAL_SITE_URL}/ressources`}>Les ressources RH de Claire <span>↗</span></a><div className={s.addressBar}><Lock size={13}/> Safari</div></div>}
                 {app === "settings" && <div className={s.app}><NavBar back="Accueil" onBack={home}/><h2 className={s.largeTitle}>Réglages</h2><button className={s.utilityRow} onClick={() => setControls(true)}><SlidersHorizontal size={22}/>Centre de contrôle</button><button className={s.utilityRow} aria-pressed={battery.saver} onClick={() => setBattery(v => ({...v, saver: !v.saver}))}><BatteryCharging size={22}/>Économie d’énergie <span>{battery.saver ? "Activée" : "Désactivée"}</span></button></div>}
-                {app === "messages" ? <MessagesApp story={story} extras={extras} order={order} openId={openId} setOpenId={setOpenId} onHome={home} /> : null}
-                {app === "mail" ? <MailApp mails={mails} openId={openId} setOpenId={setOpenId} onHome={home} unread={badges.mail} /> : null}
+                {app === "messages" ? <MessagesApp onCase={openCase} story={story} extras={extras} order={order} openId={openId} setOpenId={setOpenId} onHome={home} /> : null}
+                {app === "mail" ? <MailApp onCase={openCase} mails={mails} openId={openId} setOpenId={setOpenId} onHome={home} unread={badges.mail} /> : null}
                 {app === "notes" ? <NotesApp story={story} openId={openId} setOpenId={setOpenId} onHome={home} /> : null}
                 {app === "calendar" ? <CalendarApp story={story} onHome={home} /> : null}
-                {app === "phone" ? <PhoneApp recents={recents} voicemails={voicemails} onHome={home} /> : null}
+                {app === "phone" ? <PhoneApp onCase={openCase} recents={recents} voicemails={voicemails} onHome={home} /> : null}
                 {app === "photos" ? <PhotosApp story={story} openId={openId} setOpenId={setOpenId} onHome={home} /> : null}
-                {app === "rhpilot" ? <PilotApp story={story} /> : null}
+                {app === "rhpilot" ? <PilotApp story={story} selected={openId} done={done} onOverview={() => setOpenId(null)}
+                  onComplete={(id) => setDone(current => ({ ...current, [id]: true }))} /> : null}
               </section>
             ) : null}
 
