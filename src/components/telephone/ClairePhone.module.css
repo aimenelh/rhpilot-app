@@ -60,20 +60,22 @@
 }
 .screen button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-align: left; }
 
-/* Fond d'écran dessiné pour RH Pilot : lumière chaude sur l'encre */
+/* Fond d'écran : la photo de Claire (son chien), assombrie en haut pour l'heure et la barre d'état */
 .wallpaper {
   position: absolute;
   inset: 0;
   z-index: 0;
-  background:
-    radial-gradient(120% 70% at 85% 8%, rgba(255, 179, 120, 0.95) 0%, rgba(255, 179, 120, 0) 55%),
-    radial-gradient(110% 80% at 10% 45%, rgba(232, 67, 46, 0.95) 0%, rgba(232, 67, 46, 0) 60%),
-    radial-gradient(120% 70% at 70% 95%, rgba(96, 32, 70, 1) 0%, rgba(96, 32, 70, 0) 60%),
-    linear-gradient(180deg, #b7341f 0%, #5b1d33 70%, #1b0f1c 100%);
+  background: #6b6258 url("/telephone/fond-claire.jpg") center 38% / cover no-repeat;
   transition: filter 0.4s, transform 0.4s;
 }
+.wallpaper::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(10, 8, 6, 0.5) 0%, rgba(10, 8, 6, 0.22) 30%, rgba(10, 8, 6, 0) 50%, rgba(10, 8, 6, 0.28) 100%);
+}
 .screen[data-screen="off"] .wallpaper { filter: brightness(0); }
-.screen[data-screen="lock"] .wallpaper { filter: brightness(0.78); }
+.screen[data-screen="lock"] .wallpaper { filter: brightness(0.86); }
 .screen[data-screen="app"] .wallpaper { filter: blur(18px) brightness(0.7); transform: scale(1.08); }
 
 .island {
@@ -182,14 +184,15 @@
 }
 .lockLeaving { animation: unlock 0.32s cubic-bezier(0.5, 0, 0.7, 0.4) forwards; }
 .padlock { opacity: 0.9; }
-.lockDate { margin: 8px 0 0; font-size: 19px; font-weight: 600; color: rgba(255, 255, 255, 0.88); }
+.lockDate { margin: 8px 0 0; font-size: 19px; font-weight: 600; color: rgba(255, 255, 255, 0.92); text-shadow: 0 1px 8px rgba(0, 0, 0, 0.25); }
 .lockTime {
   margin: -4px 0 0;
   font-size: 96px;
   font-weight: 700;
   line-height: 1;
   letter-spacing: -0.03em;
-  color: rgba(255, 255, 255, 0.92);
+  color: rgba(255, 255, 255, 0.95);
+  text-shadow: 0 2px 18px rgba(0, 0, 0, 0.22);
   min-height: 96px;
 }
 .notifs {
@@ -200,10 +203,7 @@
   display: flex;
   flex-direction: column;
   gap: 7px;
-  max-height: 430px;
-  overflow: hidden;
-  -webkit-mask-image: linear-gradient(180deg, #000 85%, transparent);
-  mask-image: linear-gradient(180deg, #000 85%, transparent);
+  isolation: isolate;
 }
 .notif {
   display: flex !important;
@@ -239,7 +239,24 @@
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
-.more { margin: 4px 0 0; text-align: center; font-size: 13px; font-weight: 600; color: rgba(255, 255, 255, 0.75); }
+.more { margin: 4px 0 0; text-align: center; font-size: 13px; font-weight: 600; color: rgba(255, 255, 255, 0.85); text-shadow: 0 1px 3px rgba(0, 0, 0, 0.4); }
+/* Les notifications suivantes, empilées derrière la dernière visible */
+.stack { position: relative; margin-bottom: 14px; }
+/* Seule la partie qui dépasse sous la carte est dessinée : rien ne recouvre le texte. */
+.stack::before,
+.stack::after {
+  content: "";
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: -7px;
+  height: 7px;
+  border-radius: 0 0 14px 14px;
+  background: rgba(245, 241, 238, 0.5);
+  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
+}
+.stack::after { left: 26px; right: 26px; bottom: -13px; height: 6px; background: rgba(245, 241, 238, 0.32); }
 .lockActions {
   width: 100%;
   display: flex;
@@ -261,7 +278,8 @@
   margin-bottom: 34px !important;
   font-size: 14px;
   font-weight: 600;
-  color: rgba(255, 255, 255, 0.8) !important;
+  color: rgba(255, 255, 255, 0.9) !important;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
   animation: hint 2.2s ease-in-out infinite;
 }
 
@@ -306,7 +324,7 @@
   text-overflow: ellipsis;
 }
 .widgetEvents b { font-size: 11px; font-weight: 600; color: #8a8a8e; }
-.widgetLabel { margin: 6px 0 18px; text-align: center; font-size: 12px; font-weight: 500; color: #fff; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.35); }
+.widgetLabel { margin: 6px 0 18px; text-align: center; font-size: 12px; font-weight: 500; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55), 0 0 8px rgba(0, 0, 0, 0.35); }
 .grid {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
@@ -338,7 +356,7 @@
   font-size: 12px;
   font-weight: 500;
   color: #fff;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55), 0 0 8px rgba(0, 0, 0, 0.35);
   white-space: nowrap;
 }
 .badge {

@@ -4,10 +4,12 @@ import { ClairePhone } from "@/components/telephone/ClairePhone";
 export const metadata: Metadata = {
   title: { absolute: "Le téléphone de Claire" },
   description: "Tu as trouvé le téléphone de Claire. Elle dirige une entreprise de douze personnes. Fouille-le.",
-  alternates: { canonical: "/telephone" },
+  // Adresse de la campagne : la page est servie à la racine de letelephonedeclaire.fr.
+  alternates: { canonical: "https://letelephonedeclaire.fr" },
   // Campagne en préparation : hors des moteurs de recherche jusqu'au lancement.
   robots: { index: false, follow: false },
   openGraph: {
+    url: "https://letelephonedeclaire.fr",
     title: "Le téléphone de Claire",
     description: "Tu as trouvé le téléphone de Claire. Elle dirige une entreprise de douze personnes. Fouille-le.",
   },

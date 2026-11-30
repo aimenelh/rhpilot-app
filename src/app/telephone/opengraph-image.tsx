@@ -1,3 +1,4 @@
+/* eslint-disable @next/next/no-img-element -- next/og (Satori) ne rend que des <img> */
 // Image de partage de la campagne : la vignette qui s'affiche quand le lien est
 // publié sur X, LinkedIn, WhatsApp ou envoyé par SMS. Elle montre l'écran
 // verrouillé de Claire, sans la marque : la page la révèle à la fin.
@@ -8,25 +9,36 @@ export const alt = "Tu as trouvé le téléphone de Claire. Fouille-le.";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
-// DM Sans, la police du site, en versions statiques (Satori ne lit ni le woff2 ni les polices variables).
-const regular = fetch(new URL("./dm-sans-400.ttf", import.meta.url)).then((response) => response.arrayBuffer());
-const bold = fetch(new URL("./dm-sans-700.ttf", import.meta.url)).then((response) => response.arrayBuffer());
+// DM Sans, la police du site, en versions statiques (Satori ne lit ni le woff2 ni les polices
+// variables), et le fond d'écran en data URI. Chargés à la génération de l'image seulement :
+// la page importe ce module pour ses métadonnées, sans rien télécharger.
+async function loadAssets() {
+  const [regular, bold, photo] = await Promise.all([
+    fetch(new URL("./dm-sans-400.ttf", import.meta.url)).then((response) => response.arrayBuffer()),
+    fetch(new URL("./dm-sans-700.ttf", import.meta.url)).then((response) => response.arrayBuffer()),
+    fetch(new URL("./fond-claire.jpg", import.meta.url)).then((response) => response.arrayBuffer()),
+  ]);
+  const bytes = new Uint8Array(photo);
+  let binary = "";
+  for (let index = 0; index < bytes.length; index += 0x8000) binary += String.fromCharCode(...bytes.subarray(index, index + 0x8000));
+  return { regular, bold, background: `data:image/jpeg;base64,${btoa(binary)}` };
+}
 
 const BUBBLE = "M12 3C6.5 3 2 6.6 2 11c0 2.4 1.3 4.5 3.4 6L4.6 21l4.3-2.3c1 .2 2 .3 3.1.3 5.5 0 10-3.6 10-8s-4.5-8-10-8Z";
 const MAIL = "M3 6.5A1.5 1.5 0 0 1 4.5 5h15A1.5 1.5 0 0 1 21 6.5v11a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5v-11Zm1.8.4 7.2 5.4 7.2-5.4";
-const CALENDAR = "M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Zm-2 5h18M8 3v4m8-4v4";
 
 const NOTIFICATIONS = [
   { color: "#22a45d", icon: BUBBLE, fill: true, title: "Julie Dubois", time: "maintenant", text: "Du coup je peux poser mes congés ? Je dois réserver le train" },
   { color: "#2b6fe8", icon: MAIL, fill: false, title: "Cabinet Morel", time: "7 min", text: "Variables de paie : il me les faut avant jeudi" },
   { color: "#22a45d", icon: BUBBLE, fill: true, title: "Karim Benali", time: "16 min", text: "Du coup ma période d'essai c'est fini ou pas ?" },
-  { color: "#e8432e", icon: CALENDAR, fill: false, title: "Rappel", time: "9:00", text: "Visite médicale Hugo ?? relancer la médecine du travail" },
 ];
 
+
 export default async function Image() {
+  const { regular, bold, background } = await loadAssets();
   const fonts = [
-    { name: "DM Sans", data: await regular, weight: 400 as const, style: "normal" as const },
-    { name: "DM Sans", data: await bold, weight: 700 as const, style: "normal" as const },
+    { name: "DM Sans", data: regular, weight: 400 as const, style: "normal" as const },
+    { name: "DM Sans", data: bold, weight: 700 as const, style: "normal" as const },
   ];
   return new ImageResponse(
     <div style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", background: "radial-gradient(circle at 70% 40%, #3a2420 0%, #0c0b0b 65%)", fontFamily: "DM Sans", color: "#fff", padding: "0 0 0 90px" }}>
@@ -38,10 +50,12 @@ export default async function Image() {
         </div>
       </div>
       <div style={{ display: "flex", marginLeft: 90, marginTop: 150, width: 420, height: 760, padding: 12, borderRadius: 64, background: "#1c1c1f", boxShadow: "0 0 0 2px #3a3a3e" }}>
-        <div style={{ display: "flex", flexDirection: "column", alignItems: "center", width: "100%", height: "100%", borderRadius: 52, padding: "22px 12px 0", background: "linear-gradient(180deg, #b7341f 0%, #7a2433 55%, #2a1221 100%)" }}>
+        <div style={{ display: "flex", flexDirection: "column", alignItems: "center", position: "relative", width: "100%", height: "100%", borderRadius: 52, padding: "22px 12px 0", overflow: "hidden", background: "#6b6258" }}>
+          <img src={background} alt="" width={396} height={736} style={{ position: "absolute", top: 0, left: 0, width: 396, height: 736, objectFit: "cover", objectPosition: "50% 38%" }} />
+          <div style={{ display: "flex", position: "absolute", top: 0, left: 0, width: 396, height: 736, background: "linear-gradient(180deg, rgba(10,8,6,0.55) 0%, rgba(10,8,6,0.2) 35%, rgba(10,8,6,0) 55%)" }} />
           <div style={{ display: "flex", width: 124, height: 34, borderRadius: 20, background: "#000" }} />
           <div style={{ display: "flex", marginTop: 26, fontSize: 104, fontWeight: 700, letterSpacing: -3, color: "rgba(255,255,255,0.92)" }}>08:47</div>
-          <div style={{ display: "flex", flexDirection: "column", width: "100%", gap: 8, marginTop: 34 }}>
+          <div style={{ display: "flex", flexDirection: "column", width: "100%", gap: 8, marginTop: 150 }}>
             {NOTIFICATIONS.map((item) => (
               <div key={item.title} style={{ display: "flex", gap: 12, padding: "13px 16px", borderRadius: 24, background: "rgba(245,241,238,0.82)", color: "#111" }}>
                 <div style={{ display: "flex", alignItems: "center", justifyContent: "center", width: 40, height: 40, borderRadius: 10, background: item.color, flexShrink: 0 }}>

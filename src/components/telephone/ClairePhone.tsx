@@ -371,7 +371,6 @@ export function ClairePhone({ today }: { today: string }) {
   }, [screen, unlock]);
 
   const dark = screen === "app";
-  const unread = story.notifications.length;
 
   return (
     <main className={s.page}>
@@ -402,11 +401,11 @@ export function ClairePhone({ today }: { today: string }) {
                 <p className={s.lockDate}>{capitalize(story.dateLabel)}</p>
                 <p className={s.lockTime} suppressHydrationWarning>{time}</p>
                 <div className={s.notifs}>
-                  {story.notifications.map((notification, index) => (
+                  {story.notifications.slice(0, 3).map((notification, index) => (
                     <button
                       key={index}
                       type="button"
-                      className={s.notif}
+                      className={`${s.notif} ${index === 2 ? s.stack : ""}`}
                       style={{ animationDelay: `${0.15 + index * 0.09}s` }}
                       onClick={() => unlock(() => { setApp(notification.target.app); setOpenId(notification.target.id ?? null); setOrigin("50% 30%"); })}
                     >
@@ -419,7 +418,7 @@ export function ClairePhone({ today }: { today: string }) {
                       </span>
                     </button>
                   ))}
-                  <p className={s.more}>+ {38 - unread} autres notifications</p>
+                  <p className={s.more}>+ {38 - 3} autres notifications</p>
                 </div>
                 <div className={s.lockActions}>
                   <span className={s.lockButton}><Flashlight size={20} /></span>
