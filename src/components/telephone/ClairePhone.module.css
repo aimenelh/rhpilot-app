@@ -1027,3 +1027,17 @@
 .ownerInitial { width: 43px; height: 43px; display: grid; place-items: center; border-radius: 50%; background: #979daa; color: white; font-size: 19px; }
 .ownerCard strong, .ownerCard small { display: block; }
 .ownerCard small { color: #777780; }
+
+/* La voix reste au premier plan ; la transcription est disponible sur demande. */
+.callDetails { width: 100%; margin-top: 40px; text-align: center; min-height: 0; }
+.callTranscriptToggle { color: rgba(255,255,255,.82) !important; font-size: 14px; padding: 10px 14px; border-radius: 20px; background: rgba(255,255,255,.12) !important; }
+.callDetails .callTranscript { margin-top: 20px; max-height: 240px; overflow-y: auto; overscroll-behavior: contain; padding: 0 8px 12px; font-size: 16px; }
+.callAudioNotice { font-size: 14px; line-height: 1.4; color: rgba(255,255,255,.85); }
+.callAudioNotice button { color: inherit; text-decoration: underline; }
+.callTranscriptToggle:focus-visible, .callAudioNotice button:focus-visible, .callTranscript:focus-visible { outline: 2px solid white; outline-offset: 3px; }
+@media (max-height: 740px) {
+  .callScreen { padding-top: 90px; }
+  .callDetails { margin-top: 20px; }
+  .callDetails .callTranscript { max-height: max(80px, calc(100dvh - 420px)); }
+  .callActions { bottom: 80px; }
+}

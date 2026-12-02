@@ -324,7 +324,7 @@ export function buildStory(todayIso: string) {
       at: 19,
       kind: "call",
       caller: "Cabinet Morel",
-      lines: ["Allô Claire ? C'est Sophie, du cabinet.", "Je n'ai toujours rien pour les variables…", "Allô ? Vous m'entendez ? Bon, ça coupe. Je vous laisse un message."],
+      lines: ["Allô, Claire ?", "Oui, c’est Sophie, du cabinet.", "Je vous appelle pour les éléments de paie… Il me les faudrait avant jeudi, vous pensez pouvoir me les envoyer ?", "Allô ? Claire, vous m’entendez ?", "Ah… je vous entends pas. Bon, je vous renvoie un mail."],
       voicemail: `« Claire, c'est Sophie. Je viens d'essayer de vous appeler. Il me faut les heures sup et les absences avant ${weekdayDay(thursday)} midi, sinon je lance les bulletins avec les chiffres du mois dernier et on régularisera le mois prochain. Et dites-moi la date d'arrivée de la nouvelle salariée, je ne l'ai pas. Merci ! »`,
     },
     { at: 54, kind: "battery" },

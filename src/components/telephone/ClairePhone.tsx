@@ -22,7 +22,7 @@ type AppId = "messages" | "mail" | "notes" | "calendar" | "phone" | "photos" | "
 type Screen = "lock" | "home" | "app";
 type Target = { app: AppId; id?: string | null };
 type Banner = { key: number; app: "messages" | "mail" | "phone" | "rhpilot"; title: string; text: string; target: Target };
-type Call = { caller: string; lines: string[]; voicemail: string; phase: "ringing" | "active"; shown: number; seconds: number };
+type Call = { caller: string; lines: string[]; voicemail: string; phase: "ringing" | "active"; seconds: number };
 type Badges = { messages: number; mail: number; phone: number };
 type VoicemailItem = { from: string; duration: string; text: string; fresh: boolean; when: string };
 type Recent = { who: string; detail: string; time: string; missed: boolean };
@@ -423,24 +423,72 @@ function PilotApp({ story, selected, done, onComplete, onOverview, onSelect }: {
 // ---------------------------------------------------------------- Appel entrant
 function IncomingCall({ call, onDecline, onAccept }: { call: Call; onDecline: () => void; onAccept: () => void }) {
   const active = call.phase === "active";
+  const audio = useRef<HTMLAudioElement>(null);
+  const closed = useRef(false);
+  const accepted = useRef(false);
+  const [transcript, setTranscript] = useState(false);
+  const [unavailable, setUnavailable] = useState(false);
+
+  useEffect(() => {
+    const player = audio.current;
+    closed.current = false;
+    return () => {
+      closed.current = true;
+      player?.pause();
+    };
+  }, []);
+
+  const play = () => {
+    const player = audio.current;
+    if (!player || closed.current) return;
+    setUnavailable(false);
+    // Appelé directement depuis le clic : conserve l'autorisation audio sur iOS.
+    void player.play().then(() => {
+      if (closed.current) player.pause();
+    }).catch(() => {
+      if (!closed.current) { setUnavailable(true); setTranscript(true); }
+    });
+  };
+  const hangUp = () => {
+    if (closed.current) return;
+    closed.current = true;
+    audio.current?.pause();
+    onDecline();
+  };
+  const accept = () => {
+    if (accepted.current || closed.current) return;
+    accepted.current = true;
+    onAccept();
+    play();
+  };
+
   return (
-    <div className={s.callScreen} role="dialog" aria-label={`Appel de ${call.caller}`}>
+    <div className={s.callScreen} role="dialog" aria-modal="true" aria-label={`Appel de ${call.caller}`}>
+      <audio ref={audio} src="/telephone/audio/sophie-cabinet-v1.mp3" preload="auto"
+        onEnded={hangUp}
+        onError={() => { if (!closed.current) { setUnavailable(true); setTranscript(true); } }} />
       <div className={s.callTop}>
-        <p className={s.callState}>{active ? `00:${String(call.seconds).padStart(2, "0")}` : "Appel mobile…"}</p>
+        <p className={s.callState}>{active ? `${String(Math.floor(call.seconds / 60)).padStart(2, "0")}:${String(call.seconds % 60).padStart(2, "0")}` : "Appel mobile…"}</p>
         <p className={s.callName}>{call.caller}</p>
       </div>
       {active ? (
-        <div className={s.callTranscript}>
-          {call.lines.slice(0, call.shown).map((line, index) => <p key={index}>{line}</p>)}
+        <div className={s.callDetails}>
+          {unavailable && <p className={s.callAudioNotice} role="status">Le son n’a pas pu démarrer. Vous pouvez lire la transcription ou <button type="button" onClick={play}>réessayer</button>.</p>}
+          <button type="button" className={s.callTranscriptToggle} aria-expanded={transcript} aria-controls="call-transcript" onClick={() => setTranscript(value => !value)}>
+            {transcript ? "Masquer la transcription" : "Transcription"}
+          </button>
+          {transcript && <div id="call-transcript" className={s.callTranscript} tabIndex={0} role="region" aria-label="Transcription de l’appel">
+            {call.lines.map((line, index) => <p key={index}>{line}</p>)}
+          </div>}
         </div>
       ) : null}
       <div className={s.callActions}>
         {active ? (
-          <button type="button" className={s.callButton} onClick={onDecline}><span className={s.decline}><PhoneOff size={30} /></span>Raccrocher</button>
+          <button type="button" className={s.callButton} onClick={hangUp}><span className={s.decline}><PhoneOff size={30} /></span>Raccrocher</button>
         ) : (
           <>
-            <button type="button" className={s.callButton} onClick={onDecline}><span className={s.decline}><PhoneOff size={30} /></span>Refuser</button>
-            <button type="button" className={s.callButton} onClick={onAccept}><span className={s.accept}><Phone size={30} fill="currentColor" /></span>Accepter</button>
+            <button type="button" className={s.callButton} onClick={hangUp}><span className={s.decline}><PhoneOff size={30} /></span>Refuser</button>
+            <button type="button" className={s.callButton} onClick={accept}><span className={s.accept}><Phone size={30} fill="currentColor" /></span>Accepter</button>
           </>
         )}
       </div>
@@ -603,7 +651,7 @@ export function ClairePhone({ today }: { today: string }) {
     }
   }, [reading, app, openId, unreadHere, mails]);
 
-  // Fin d'appel, refusé ou décroché : appel manqué si refusé, puis le message vocal arrive.
+  // Appel manqué : message vocal. Après décrochage : le mail annoncé par Sophie.
   const endCall = useCallback((current: Call, answered: boolean) => {
     setCall(null);
     buzz(0);
@@ -612,9 +660,23 @@ export function ClairePhone({ today }: { today: string }) {
       setRecents((list) => [{ who: current.caller, detail: "Appel manqué", time: "maintenant", missed: true }, ...list]);
       later(700, () => showBanner({ app: "phone", title: "Appel manqué", text: current.caller, target: { app: "phone" } }));
     } else {
-      setRecents((list) => [{ who: current.caller, detail: "Entrant · 0:08", time: "maintenant", missed: false }, ...list]);
+      setRecents((list) => [{ who: current.caller, detail: `Entrant · ${Math.floor(current.seconds / 60)}:${String(current.seconds % 60).padStart(2, "0")}`, time: "maintenant", missed: false }, ...list]);
     }
-    later(answered ? 2500 : 7000, () => {
+    if (answered) {
+      later(2500, () => {
+        const mail: MailItem = {
+          id: "cabinet-apres-appel", from: "Sophie — Cabinet Morel",
+          subject: "Suite à mon appel — éléments de paie",
+          preview: "Claire, je vous confirme qu’il me faudrait les éléments avant jeudi.",
+          time: "maintenant", unread: true,
+          body: ["Bonjour Claire,", "Je vous confirme qu’il me faudrait les heures supplémentaires et les absences avant jeudi pour préparer les bulletins.", "Pouvez-vous aussi me confirmer la date d’arrivée de la nouvelle salariée ?", "Merci, bonne journée !", "Sophie — Cabinet Morel"],
+        };
+        setMails(list => [mail, ...list.filter(item => item.id !== mail.id)]);
+        showBanner({ app: "mail", title: mail.from, text: mail.subject, target: { app: "mail", id: mail.id } });
+      });
+      return;
+    }
+    later(7000, () => {
       setVoicemails((list) => [{ from: current.caller, duration: "0:38", when: "À l'instant", fresh: true, text: current.voicemail }, ...list.map((item) => ({ ...item, fresh: false }))]);
       setPhoneBadge(count => count + 1);
       showBanner({ app: "phone", title: "Messagerie", text: `${current.caller} a laissé un message (0:38)`, target: { app: "phone" } });
@@ -633,7 +695,7 @@ export function ClairePhone({ today }: { today: string }) {
       showBanner({ app: "mail", title: event.mail.from, text: event.mail.subject, target: { app: "mail", id: event.mail.id } });
     } else if (event.kind === "call") {
       setBanner(null);
-      setCall({ caller: event.caller, lines: event.lines, voicemail: event.voicemail, phase: "ringing", shown: 0, seconds: 0 });
+      setCall({ caller: event.caller, lines: event.lines, voicemail: event.voicemail, phase: "ringing", seconds: 0 });
       buzz([500, 300, 500, 300, 500, 300, 500]);
     } else {
       setBattery((value) => ({ ...value, level: 3 }));
@@ -677,17 +739,11 @@ export function ClairePhone({ today }: { today: string }) {
       setCall((current) => {
         if (!current || current.phase !== "active") return current;
         const seconds = current.seconds + 1;
-        return { ...current, seconds, shown: Math.min(current.lines.length, Math.floor(seconds / 2) + 1) };
+        return { ...current, seconds };
       });
     }, 1000);
     return () => window.clearInterval(timer);
   }, [activeCall]);
-  // La fin d'appel reste hors de la mise à jour d'état, pour ne se produire qu'une fois.
-  const hungUp = call?.phase === "active" && call.seconds >= 8 ? call : null;
-  useEffect(() => {
-    if (hungUp) endCall(hungUp, true);
-  }, [hungUp, endCall]);
-
   const onPointerMove = (event: PointerEvent<HTMLElement>) => {
     if (window.innerWidth <= 520 || matchMedia("(prefers-reduced-motion: reduce)").matches || event.pointerType !== "mouse") return;
     setTilt({ x: event.clientX / window.innerWidth - 0.5, y: event.clientY / window.innerHeight - 0.5 });
@@ -830,7 +886,7 @@ export function ClairePhone({ today }: { today: string }) {
               <IncomingCall
                 call={call}
                 onDecline={() => endCall(call, call.phase === "active")}
-                onAccept={() => { buzz(0); setCall({ ...call, phase: "active", shown: 1, seconds: 0 }); }}
+                onAccept={() => { buzz(0); setCall({ ...call, phase: "active", seconds: 0 }); }}
               />
             ) : null}
 
