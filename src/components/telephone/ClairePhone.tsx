@@ -464,7 +464,7 @@ function IncomingCall({ call, onDecline, onAccept }: { call: Call; onDecline: ()
 
   return (
     <div className={s.callScreen} role="dialog" aria-modal="true" aria-label={`Appel de ${call.caller}`}>
-      <audio ref={audio} src="/telephone/audio/sophie-cabinet-v1.mp3" preload="auto"
+      <audio ref={audio} src="/telephone/audio/sophie-cabinet-v2.mp3" preload="auto"
         onEnded={hangUp}
         onError={() => { if (!closed.current) { setUnavailable(true); setTranscript(true); } }} />
       <div className={s.callTop}>
