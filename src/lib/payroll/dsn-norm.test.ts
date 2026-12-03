@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { apeNomenclatureFor, assertApeCode, assertDsnBirthYear, dsnDeclaresApeCodes, dsnNormForEventFile, dsnNormForMonth } from "./dsn-norm";
+import { apeNomenclatureOf, apeNomenclaturesFor, assertApeCode, assertDsnBirthYear, dsnDeclaresApeCodes, dsnNormForEventFile, dsnNormForMonth } from "./dsn-norm";
 import { buildDsnP26V01Monthly } from "./dsn-p26v01";
 import { buildDsnP26WorkEvent } from "./dsn-work-event";
 import { mappedDsnFixture } from "../../../scripts/payroll/dsn-fixture";
@@ -21,16 +21,19 @@ describe("norme DSN et nomenclature APE", () => {
     expect(dsnDeclaresApeCodes("P27V01")).toBe(false);
   });
 
-  it("passe à la NAF 2025 avec la production de janvier 2027, sans mélanger les deux nomenclatures", () => {
-    expect(apeNomenclatureFor(new Date("2026-12-31T12:00:00.000Z"))).toBe("NAF_REV2");
-    expect(apeNomenclatureFor(new Date("2027-01-02T12:00:00.000Z"))).toBe("NAF_2025");
-    expect(assertApeCode("62.01Z", "le code", "NAF_REV2")).toBe("6201Z");
-    expect(assertApeCode("47.11F", "le code", "NAF_REV2")).toBe("4711F");
-    expect(assertApeCode("62.10Y", "le code", "NAF_2025")).toBe("6210Y");
-    expect(assertApeCode("56.11G", "le code", "NAF_2025")).toBe("5611G");
-    expect(() => assertApeCode("6201Z", "le code", "NAF_2025")).toThrow(/NAF 2025/);
-    expect(() => assertApeCode("6210Y", "le code", "NAF_REV2")).toThrow(/janvier 2027/);
-    expect(() => assertApeCode("621", "le code", "NAF_REV2")).toThrow(/5 caractères/);
+  it("n'admet la NAF 2025 qu'à partir des fichiers de 2027, sans mélanger les deux nomenclatures", () => {
+    expect(apeNomenclaturesFor(new Date("2026-12-31T12:00:00.000Z"))).toEqual(["NAF_REV2"]);
+    expect(apeNomenclaturesFor(new Date("2027-01-02T12:00:00.000Z"))).toEqual(["NAF_REV2", "NAF_2025"]);
+    expect(apeNomenclatureOf("6201Z")).toBe("NAF_REV2");
+    expect(apeNomenclatureOf("4711F")).toBe("NAF_REV2");
+    expect(apeNomenclatureOf("6210Y")).toBe("NAF_2025");
+    expect(apeNomenclatureOf("5611G")).toBe("NAF_2025");
+    expect(apeNomenclatureOf("6201M")).toBeNull();
+    expect(assertApeCode("62.01Z", "le code", ["NAF_REV2"])).toBe("6201Z");
+    expect(assertApeCode("62.10Y", "le code", ["NAF_REV2", "NAF_2025"])).toBe("6210Y");
+    expect(() => assertApeCode("6210Y", "le code", ["NAF_REV2"])).toThrow(/avant janvier 2027/);
+    expect(() => assertApeCode("6201M", "le code", ["NAF_REV2", "NAF_2025"])).toThrow(/ni à la NAF/);
+    expect(() => assertApeCode("621", "le code", ["NAF_REV2"])).toThrow(/5 caractères/);
   });
 
   it("limite l'année de naissance à 19xx et 20xx en P27V01 seulement", () => {
@@ -48,17 +51,20 @@ describe("DSN mensuelle selon la norme", () => {
     expect(value(file, "S21.G00.11.002")).toBe("6201Z");
   });
 
-  it("exige la NAF 2025 pour la DSN de décembre 2026 constituée en janvier 2027", () => {
+  it("refuse la NAF 2025 en 2026 et l'admet pour la DSN de décembre 2026 constituée en janvier 2027", () => {
     const december = mappedDsnFixture();
     december.period = { year: 2026, month: 12, paymentDate: new Date("2026-12-31T00:00:00.000Z") };
-    december.fileDate = new Date("2027-01-05T09:00:00.000Z");
-    expect(() => buildDsnP26V01Monthly(december)).toThrow(/NAF 2025/);
+    december.fileDate = new Date("2026-12-31T09:00:00.000Z");
     december.emitter.enterpriseApenCode = "62.10Y";
     december.establishment.nafCode = "6210Y";
+    expect(() => buildDsnP26V01Monthly(december)).toThrow(/avant janvier 2027/);
+    december.fileDate = new Date("2027-01-05T09:00:00.000Z");
     const file = buildDsnP26V01Monthly(december);
     expect(value(file, "S10.G00.00.006")).toBe("P26V01");
     expect(value(file, "S21.G00.06.003")).toBe("6210Y");
-    expect(value(file, "S21.G00.11.002")).toBe("6210Y");
+    december.emitter.enterpriseApenCode = "6201Z";
+    december.establishment.nafCode = "6201Z";
+    expect(value(buildDsnP26V01Monthly(december), "S21.G00.11.002")).toBe("6201Z");
   });
 
   it("produit une DSN P27V01 sans APEN ni APET pour un mois de 2027", () => {

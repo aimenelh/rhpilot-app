@@ -3,7 +3,7 @@ import { checkSiret } from "../siret";
 import { assertDsnWorkAccidentRiskCode } from "./dsn-nomenclature";
 import { dsnPaymentBic, dsnPaymentIban } from "./dsn-payment-settings";
 import { dsnFixedTermReason } from "./dsn-fixed-term";
-import { apeNomenclatureFor, assertApeCode, assertDsnBirthYear, dsnDeclaresApeCodes, dsnNormForMonth } from "./dsn-norm";
+import { apeNomenclaturesFor, assertApeCode, assertDsnBirthYear, dsnDeclaresApeCodes, dsnNormForMonth } from "./dsn-norm";
 
 export type DsnP26MonthlyInput = {
   testMode: boolean;
@@ -276,8 +276,8 @@ export function buildDsnP26V01Monthly(input: DsnP26MonthlyInput): string {
   const { siren, nic } = siretParts(input.emitter.siret);
   const { start: periodStart, end: periodEnd } = monthBounds(input.period.year, input.period.month);
   const norm = dsnNormForMonth(input.period.year);
-  // P26V01 : codes APE déclarés, en NAF 2025 dès la production de janvier 2027 (DSN de décembre 2026).
-  const nomenclature = apeNomenclatureFor(input.fileDate);
+  // P26V01 : codes APE déclarés ; NAF 2025 admise seulement pour un fichier constitué à partir de 2027.
+  const nomenclature = apeNomenclaturesFor(input.fileDate);
   const apetCode = dsnDeclaresApeCodes(norm) ? assertApeCode(input.establishment.nafCode ?? "", "le code APET de l'établissement", nomenclature) : null;
   const apenCode = dsnDeclaresApeCodes(norm) ? assertApeCode(input.emitter.enterpriseApenCode ?? "", "le code APEN de l'entreprise", nomenclature) : null;
   const establishmentIdcc = assertDigits(input.establishment.collectiveAgreementCode, 4, "le code IDCC principal de l'établissement");

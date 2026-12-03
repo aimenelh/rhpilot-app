@@ -4,7 +4,17 @@ Relevé du 29 novembre 2026. Sources : note différentielle CT2026.1.2 / CT2027.
 
 Certaines tables de la note sont des images (contrôles de datation 4.4.12) et les conditions exactes des rubriques « C » ne figurent pas dans le texte : elles seront établies par la validation Dsn-Val 2027 en CI, pas déduites.
 
-## État actuel
+## Livraison du 3 décembre 2026
+
+- `src/lib/payroll/dsn-norm.ts` : norme dérivée du mois principal déclaré (DSN mensuelle) ou de l'année du fichier (signalements). NAF rév. 2 et NAF 2025 distinguées par leur lettre finale (Z ou A à F, contre Y ou G à L).
+- Codes APE en P26V01 : net-entreprises annonce la NAF 2025 « quelle que soit la norme » dès la production de janvier 2027, mais Dsn-Val 2026.1.0.19 refuse un code NAF 2025 en APEN/APET (CRE-11, table NAF rév. 2), même pour un fichier daté de 2027 (CI du 3 décembre 2026). RH Pilot exige la NAF rév. 2 pour un fichier constitué en 2026, admet les deux ensuite, et l'export de la DSN de décembre 2026 le signale. La CI garde un témoin NAF 2025 qui doit être refusé : s'il devient accepté par une nouvelle version de Dsn-Val, revoir `apeNomenclaturesFor`.
+- `dsn-p26v01.ts` : APEN et APET omis en P27V01, année de naissance 19xx ou 20xx contrôlée.
+- `dsn-locked-contributions.ts` : en P27V01, 146 = Agirc-Arrco et CEG patronales T2 hors CET, 148 = CET patronale (base 03, OPS Urssaf). Version de correspondance `P27V01-RG-2027.1`.
+- `dsn-work-event.ts` et archives : P27V01 pour un signalement constitué en 2027.
+- CI : `scripts/payroll/verify-dsn-val-2027.ts` contrôle 25 cas P27V01 avec Dsn-Val 2027.1.0.6 (cas calculés en 2026 puis décalés d'un an : contrôle de structure, pas des montants 2027), et `verify-dsn-val.ts` contrôle la DSN de décembre 2026 constituée en janvier 2027. Premier passage : les 25 cas P27V01 acceptés sans anomalie.
+- Reste fermé : la DSN d'un mois de 2027 depuis l'application, tant que les paramètres de paie 2027 ne sont pas chargés (voir `parametres-2027.md`).
+
+## État avant cette livraison
 
 - `dsn-preparation.ts` refuse tout exercice autre que 2026 ; `dsn-work-event.ts` refuse tout signalement déposé hors 2026. Aucun fichier de 2027 ne peut partir dans l'ancienne norme.
 - Le moteur de paie refuse les mois de 2027 tant que les paramètres 2027 ne sont pas sourcés (`ENGINE_LAST_SUPPORTED_DAY`).

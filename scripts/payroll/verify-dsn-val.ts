@@ -148,15 +148,19 @@ if (demoDirectory) {
   for (const file of files) accept(file.replace(/\.txt$/, ""), readFileSync(join(demoDirectory, file), "utf8"));
 }
 
-// DSN de décembre 2026 constituée en janvier 2027 : toujours P26V01, codes APE en NAF 2025.
+// DSN de décembre 2026 constituée en janvier 2027 : toujours P26V01. Dsn-Val 2026.1.0.19 n'admet
+// que la NAF rév. 2 en APEN/APET (CRE-11), même pour un fichier de 2027 : le cas NAF 2025 doit
+// être refusé tant qu'une version de l'outil ne l'admet pas. Si ce témoin devient accepté, la NAF
+// 2025 est admise en P26V01 : mettre à jour apeNomenclaturesFor et l'avertissement de préparation.
 const december = mappedDsnFixture();
 december.period = { year: 2026, month: 12, paymentDate: new Date("2026-12-31T00:00:00.000Z") };
 december.fileDate = new Date("2027-01-05T09:00:00.000Z");
+accept("decembre-2026-production-janvier-naf-rev2", buildDsnP26V01Complete(december));
 december.emitter.enterpriseApenCode = "6210Y";
 december.establishment.nafCode = "6210Y";
-accept("decembre-2026-production-janvier-naf-2025", buildDsnP26V01Complete(december));
+runner.expectRejected("decembre-2026-production-janvier-naf-2025", buildDsnP26V01Complete(december));
 
 // Témoin négatif : l'outil doit réellement détecter un bloc obligatoire supprimé.
 runner.expectRejected("temoin-invalide", content.replace(/^S21\.G00\.71\.002,.*\r\n/m, ""));
-console.log(`Dsn-Val 2026.1.0.19 : ${runner.accepted() + acceptedCount} fixtures P26V01 acceptées sans anomalie ; témoin invalide refusé.`);
+console.log(`Dsn-Val 2026.1.0.19 : ${runner.accepted() + acceptedCount} fixtures P26V01 acceptées sans anomalie ; témoin invalide et NAF 2025 refusés.`);
 console.log(`Rapports : ${output}`);

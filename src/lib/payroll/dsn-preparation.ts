@@ -342,8 +342,13 @@ export async function prepareDsnP26V01(input: { organizationId: string; periodId
     ...complementaryGroups.values(),
   ];
   const adhesions = [...new Map(financial.flatMap((item) => item.complementaryAdhesions).map((adhesion) => [adhesion.id, adhesion])).values()];
+  const fileDate = input.fileDate ?? new Date();
+  // DSN de décembre 2026 constituée en 2027 : la nomenclature des codes APE n'est pas encore tranchée.
+  const apeWarning = dsnDeclaresApeCodes(normVersion) && fileDate.getUTCFullYear() >= 2027
+    ? [`Codes APE (${enterpriseApenCode} / ${organization.payrollNafCode}) : net-entreprises applique la NAF 2025 dès la production de janvier 2027, mais l’outil officiel Dsn-Val 2026.1.0.19 n’accepte encore que la NAF rév. 2 dans un fichier P26V01. Le code saisi est déclaré tel quel : contrôlez le fichier avec la dernière version de Dsn-Val avant tout dépôt.`]
+    : [];
   const content = buildDsnP26V01Complete({
-    testMode: true, declarationOrder: input.declarationOrder ?? 1, fileDate: input.fileDate ?? new Date(),
+    testMode: true, declarationOrder: input.declarationOrder ?? 1, fileDate,
     emitter: { siret, name: organization.name, address: requiredString(organization.payrollAddress, "l'adresse de paie de l'organisation"), postalCode: requiredString(organization.payrollPostalCode, "le code postal de l'organisation"), city: requiredString(organization.payrollCity, "la ville de l'organisation"), contactName, contactEmail, contactPhone, declaredContactType, enterpriseApenCode },
     establishment: { nafCode: dsnDeclaresApeCodes(normVersion) ? requiredString(organization.payrollNafCode, "le code APET de l'établissement") : null, collectiveAgreementCode: mainCollectiveAgreementCode },
     period: { year: period.year, month: period.month, paymentDate: period.paymentDate }, employees: dsnEmployees,
@@ -353,5 +358,5 @@ export async function prepareDsnP26V01(input: { organizationId: string; periodId
     contributionBordereau: { opsIdentifier: urssafSiret, totalAmount: liabilities.get(urssafSiret) ?? 0, aggregatedContributions: aggregates, individualContributions: financial.flatMap((item) => item.individual) }, payments,
   });
 
-  return { content, fileName: `dsn-${normVersion}-${period.year}-${String(period.month).padStart(2, "0")}-precontrole.txt`, normVersion, employeeCount: dsnEmployees.length, warnings: ["Export de pré-contrôle uniquement : le dépôt réel reste désactivé.", "Les cotisations du périmètre pris en charge sont rapprochées des bulletins verrouillés. Les affiliations complémentaires et événements non couverts bloquent l’export.", ...financial.flatMap((item) => item.deferred.map((deferred) => `Charge différée : ${deferred.code}, ${deferred.amount.toFixed(2)} EUR ; ${deferred.declaration}.`)), "Le fichier doit être contrôlé avec Dsn-Val avant toute utilisation déclarative."] };
+  return { content, fileName: `dsn-${normVersion}-${period.year}-${String(period.month).padStart(2, "0")}-precontrole.txt`, normVersion, employeeCount: dsnEmployees.length, warnings: ["Export de pré-contrôle uniquement : le dépôt réel reste désactivé.", "Les cotisations du périmètre pris en charge sont rapprochées des bulletins verrouillés. Les affiliations complémentaires et événements non couverts bloquent l’export.", ...apeWarning, ...financial.flatMap((item) => item.deferred.map((deferred) => `Charge différée : ${deferred.code}, ${deferred.amount.toFixed(2)} EUR ; ${deferred.declaration}.`)), "Le fichier doit être contrôlé avec Dsn-Val avant toute utilisation déclarative."] };
 }
