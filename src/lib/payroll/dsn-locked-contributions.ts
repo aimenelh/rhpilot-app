@@ -2,8 +2,11 @@ import type { IdentifiedDsnAffiliation } from "./dsn-complementary-affiliations"
 import { readLockedRemunerationDeclaration, type LockedRemunerationDeclaration } from "./dsn-locked-remuneration";
 import type { PayslipInput, PayslipLine, PayslipResult } from "./bulletin/types";
 import type { DsnAggregatedContribution, DsnAssessedBase, DsnIndividualContribution } from "./dsn-p26v01-complete";
+import { dsnNormForMonth, type DsnNormVersion } from "./dsn-norm";
 
 export const LOCKED_CONTRIBUTION_MAPPING_VERSION = "P26V01-RG-2026.5";
+/** P27V01 : la CET patronale quitte le code 146 pour le code 148 (note différentielle CT2027.1). */
+export const LOCKED_CONTRIBUTION_MAPPING_VERSION_P27 = "P27V01-RG-2027.1";
 export const LOCKED_CONTRIBUTION_SOURCES = [
   "https://open.urssaf.fr/explore/dataset/equivalence-dida/export/",
   "https://www.urssaf.fr/accueil/actualites/declaration-cotisation-am-af.html",
@@ -402,8 +405,12 @@ export function mapLockedContributions(input: {
   complementaryAffiliations?: IdentifiedDsnAffiliation[];
   /** Apprentis : dispositif S21.G00.40.008 du profil DSN (64 = loi de 1979, 65 = loi de 1987). */
   apprenticePublicPolicyCode?: string | null;
+  /** Norme du fichier ; par défaut celle du mois du bulletin. */
+  normVersion?: DsnNormVersion;
 }): LockedContributionData {
   const { bulletin, inputs } = readLockedContributionSnapshot(input.snapshot);
+  const normVersion = input.normVersion ?? dsnNormForMonth(inputs.period.year);
+  const mappingVersion = normVersion === "P27V01" ? LOCKED_CONTRIBUTION_MAPPING_VERSION_P27 : LOCKED_CONTRIBUTION_MAPPING_VERSION;
   if (!/^\d{14}$/.test(input.urssafSiret) || !/^\d{14}$/.test(input.retirementOps)) throw new Error("DSN bloquée : les organismes Urssaf et retraite doivent être renseignés depuis les notifications d'affiliation.");
   const apprentice = inputs.employee.contract === "APPRENTISSAGE";
   const apprenticeLawCode = !apprentice ? null : input.apprenticePublicPolicyCode === "64" ? "001" : input.apprenticePublicPolicyCode === "65" ? "002" : null;
@@ -452,12 +459,12 @@ export function mapLockedContributions(input: {
   const bases: DsnAssessedBase[] = [];
   const addBase = (code: string, value: number, components?: DsnAssessedBase["components"]): void => { bases.push({ employeeNir: input.employeeNir, code, amount: round(value), ...(components ? { components } : {}) }); };
   const addIndividual = (code: string, baseCode: string, opsIdentifier: string | null, value: number, sources: string[], ratePercent?: number, baseAmount?: number, inseeCommuneCode?: string): void => {
-    individual.push({ employeeNir: input.employeeNir, code, baseCode, opsIdentifier, contributionAmount: round(value), sourcePayrollCode: sources.join("+"), mappingVersion: LOCKED_CONTRIBUTION_MAPPING_VERSION, ...(ratePercent === undefined ? {} : { ratePercent }), ...(baseAmount === undefined ? {} : { baseAmount }), ...(inseeCommuneCode ? { inseeCommuneCode } : {}) });
+    individual.push({ employeeNir: input.employeeNir, code, baseCode, opsIdentifier, contributionAmount: round(value), sourcePayrollCode: sources.join("+"), mappingVersion, ...(ratePercent === undefined ? {} : { ratePercent }), ...(baseAmount === undefined ? {} : { baseAmount }), ...(inseeCommuneCode ? { inseeCommuneCode } : {}) });
   };
   const addAggregate = (ctp: string, qualifier: string, value: number, sources: string[], fields: Partial<DsnAggregatedContribution>): void => {
     const key = `${ctp}/${qualifier}`;
     const old = aggregates.get(key);
-    if (!old) aggregates.set(key, { code: ctp, baseQualifier: qualifier, payableAmount: round(value), sourcePayrollCodes: sources, mappingVersion: LOCKED_CONTRIBUTION_MAPPING_VERSION, ...fields });
+    if (!old) aggregates.set(key, { code: ctp, baseQualifier: qualifier, payableAmount: round(value), sourcePayrollCodes: sources, mappingVersion, ...fields });
     else {
       old.payableAmount = round(old.payableAmount + value);
       old.sourcePayrollCodes = [...new Set([...old.sourcePayrollCodes, ...sources])];
@@ -507,7 +514,7 @@ export function mapLockedContributions(input: {
   if (apprenticeBelow && apprenticeLawCode) {
     // Code d'exonération apprenti : assiette sous le seuil, sans montant ni taux (DIDA CTP 726).
     for (const [baseCode, qualifier] of [["03", "920"], ["02", "921"]] as const) {
-      individual.push({ employeeNir: input.employeeNir, code: apprenticeLawCode, baseCode, opsIdentifier: input.urssafSiret, baseAmount: apprenticeBelow[qualifier], sourcePayrollCode: "APPRENTI_EXONERATION", mappingVersion: LOCKED_CONTRIBUTION_MAPPING_VERSION });
+      individual.push({ employeeNir: input.employeeNir, code: apprenticeLawCode, baseCode, opsIdentifier: input.urssafSiret, baseAmount: apprenticeBelow[qualifier], sourcePayrollCode: "APPRENTI_EXONERATION", mappingVersion });
     }
   }
   for (const [source, normalCode, extraCode, ctp, normalRate] of [
@@ -615,8 +622,17 @@ export function mapLockedContributions(input: {
   if (apprenticeRetirementExemption > 0) addIndividual("109", "02", null, -apprenticeRetirementExemption, ["RETRAITE_T1", "CET"]);
   if (t2Amount !== 0 || (cet && amount("CET") !== cetT1Employee + cetT1Employer)) addIndividual("131", "03", null, round(t2Amount + (cet ? amount("CET") : 0) - cetT1Employee - cetT1Employer), ["RETRAITE_T2", "CET"]);
   addIndividual("142", "02", input.urssafSiret, numeric(line("RETRAITE_T1").employerAmount, "la retraite patronale T1"), ["RETRAITE_T1"], numeric(line("RETRAITE_T1").employerRate, "le taux retraite patronale T1") * 100);
-  const controlT2 = round(numeric(t2Line?.employerAmount ?? 0, "la retraite patronale T2") + numeric(cet?.employerAmount ?? 0, "la CET patronale"));
-  if (controlT2 !== 0) addIndividual("146", "03", input.urssafSiret, controlT2, ["RETRAITE_T2", "CET"]);
+  // Cotisations patronales de retraite transmises à l'Urssaf pour la réduction générale.
+  // P26V01 : 146 = Agirc-Arrco et CEG T2 avec la CET. P27V01 : 146 hors CET, CET en 148.
+  const employerT2 = numeric(t2Line?.employerAmount ?? 0, "la retraite patronale T2");
+  const employerCet = numeric(cet?.employerAmount ?? 0, "la CET patronale");
+  if (normVersion === "P27V01") {
+    if (employerT2 !== 0) addIndividual("146", "03", input.urssafSiret, employerT2, ["RETRAITE_T2"]);
+    if (employerCet !== 0) addIndividual("148", "03", input.urssafSiret, employerCet, ["CET"]);
+  } else {
+    const controlT2 = round(employerT2 + employerCet);
+    if (controlT2 !== 0) addIndividual("146", "03", input.urssafSiret, controlT2, ["RETRAITE_T2", "CET"]);
+  }
   if (byCode.has("APEC")) addIndividual("132", "03", null, amount("APEC"), ["APEC"]);
   retirementLines.forEach((code) => mapped.add(code));
 
@@ -646,7 +662,7 @@ export function mapLockedContributions(input: {
       { code: "24", amount: byCode.has("PREVOYANCE_T2") ? base("PREVOYANCE_T2") : t2 },
     ];
     bases.push({ employeeNir: input.employeeNir, code: "31", amount: 0, affiliationId: affiliation.affiliationId, components });
-    individual.push({ employeeNir: input.employeeNir, code: "059", baseCode: "31", affiliationId: affiliation.affiliationId, opsIdentifier: null, contributionAmount: due, sourcePayrollCode: sources.join("+"), mappingVersion: LOCKED_CONTRIBUTION_MAPPING_VERSION });
+    individual.push({ employeeNir: input.employeeNir, code: "059", baseCode: "31", affiliationId: affiliation.affiliationId, opsIdentifier: null, contributionAmount: due, sourcePayrollCode: sources.join("+"), mappingVersion });
     complementaryAdhesions.push({ id: affiliation.adhesionId, organismCode: affiliation.organismCode, contractReference: affiliation.contractReference, delegateCode: affiliation.delegateCode });
     complementaryAffiliations.push({ employeeNir: input.employeeNir, id: affiliation.affiliationId, adhesionId: affiliation.adhesionId, populationCode: affiliation.populationCode, optionCode: affiliation.optionCode, validFrom: new Date(affiliation.validFrom + "T00:00:00Z"), validUntil: affiliation.validUntil ? new Date(affiliation.validUntil + "T00:00:00Z") : null });
     complementaryPayments.push({ opsIdentifier: affiliation.organismCode, delegateCode: affiliation.delegateCode, contractReference: affiliation.contractReference, amount: due, period: `${bulletin.period.year}M${String(bulletin.period.month).padStart(2, "0")}` });

@@ -47,6 +47,12 @@ jobs:
           curl --fail --location --retry 3 --max-time 180 https://dsn-val.net-entreprises.fr/2026.1/autocontrole-dsn-val_linux_2026.1.0.19_64.zip --output "$RUNNER_TEMP/dsn-val.zip"
           echo "bf2bfc9011bc2d0f5da3c2842b3b26840cea1a9da266f3b013bdbe78b36bdd74  $RUNNER_TEMP/dsn-val.zip" | sha256sum --check
           unzip -q "$RUNNER_TEMP/dsn-val.zip" -d "$RUNNER_TEMP/dsn-val"
+      - name: Install pinned official Dsn-Val 2027 (norme P27V01)
+        shell: bash
+        run: |
+          curl --fail --location --retry 3 --max-time 180 https://dsn-val.net-entreprises.fr/2027.1/autocontrole-dsn-val_linux_2027.1.0.6_64.zip --output "$RUNNER_TEMP/dsn-val-2027.zip"
+          echo "5073f183730e6a0d514a2c13b62232569c252c30f5c77308954de0d94201a976  $RUNNER_TEMP/dsn-val-2027.zip" | sha256sum --check
+          unzip -q "$RUNNER_TEMP/dsn-val-2027.zip" -d "$RUNNER_TEMP/dsn-val-2027"
       - name: Demo payroll end to end (reset, two closed months, DSN)
         run: |
           npx prisma migrate deploy
@@ -54,6 +60,9 @@ jobs:
           node --import tsx scripts/payroll/demo-dsn-e2e.ts "$RUNNER_TEMP/demo-dsn"
       - name: Official P26V01 validation and negative control
         run: DSN_VAL_DIR="$RUNNER_TEMP/dsn-val" DEMO_DSN_DIR="$RUNNER_TEMP/demo-dsn" node --import tsx scripts/payroll/verify-dsn-val.ts
+      - name: Official P27V01 validation (structure 2027) and negative control
+        if: ${{ !cancelled() }}
+        run: DSN_VAL_2027_DIR="$RUNNER_TEMP/dsn-val-2027" node --import tsx scripts/payroll/verify-dsn-val-2027.ts
   verify:
     runs-on: ubuntu-latest
     timeout-minutes: 20

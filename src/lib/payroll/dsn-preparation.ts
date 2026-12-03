@@ -7,6 +7,7 @@ import { dsnExpectedPublicPolicies } from "./dsn-fixed-term";
 import { prisma } from "@/lib/prisma";
 import type { DsnP26MonthlyInput } from "./dsn-p26v01";
 import { buildDsnP26V01Complete } from "./dsn-p26v01-complete";
+import { dsnDeclaresApeCodes, dsnNormForMonth, type DsnNormVersion } from "./dsn-norm";
 import { mapLockedContributions, mergeLockedAggregates, readLockedContributionSnapshot, type LockedContributionData } from "./dsn-locked-contributions";
 import { dsnOpsSiret, dsnPaymentIban, dsnPaymentBic } from "./dsn-payment-settings";
 import { decryptDsnSensitiveValue, assertNirFormat } from "./dsn-pii";
@@ -15,7 +16,7 @@ import { dsnPasFromLockedBulletin } from "./dsn-locked-pas";
 import { assertPayrollOutputConsistency } from "./payroll-output-consistency";
 import type { WithholdingTaxProfile } from "./withholding-tax-profile";
 
-export type DsnPreparationResult = { content: string; fileName: string; normVersion: "P26V01"; employeeCount: number; warnings: string[] };
+export type DsnPreparationResult = { content: string; fileName: string; normVersion: DsnNormVersion; employeeCount: number; warnings: string[] };
 
 type SnapshotWithholdingTax = { rate: number; amount: number; validFrom: string; validUntil: string | null; source: string; sourceReference: string | null };
 type CalculationSnapshot = { profile?: { id?: string; baseSalaryCents?: number; monthlyHours?: string | null; collectiveAgreementId?: string | null }; variables?: unknown[]; validatedAbsences?: Array<{ absenceId?: string; type?: string; startDate?: string; endDate?: string; lastWorkedDate?: string | null; subrogationStartDate?: string | null; subrogationEndDate?: string | null; workAccidentDate?: string | null; returnDate?: string | null; returnReasonCode?: string | null }>; withholdingTax?: Partial<SnapshotWithholdingTax>; socialEngine?: { employerCost?: number }; bulletin?: { lines?: Array<{ code?: string; base?: number; amount?: number }> } };
@@ -78,13 +79,18 @@ function assertNirBirthYear(nir: string, birthDate: Date, employeeId: string): v
   if (nir.slice(1, 3) !== expected) throw new Error(`DSN bloquée : l'année de naissance du NIR du salarié ${employeeId} ne correspond pas à sa date de naissance.`);
 }
 
-/** Prépare une DSN P26V01 à partir d'une période verrouillée, sans relire de données de calcul vivantes. */
+/**
+ * Prépare la DSN mensuelle d'une période verrouillée, sans relire de données de calcul vivantes.
+ * Norme du mois principal déclaré : P26V01 pour 2026, P27V01 pour 2027 (sans codes APE).
+ */
 export async function prepareDsnP26V01(input: { organizationId: string; periodId: string; testMode?: boolean; declarationOrder?: number; fileDate?: Date }): Promise<DsnPreparationResult> {
   const period = await prisma.payrollPeriod.findFirst({ where: { id: input.periodId, organizationId: input.organizationId }, select: { id: true, year: true, month: true, status: true, paymentDate: true } });
   if (!period) throw new Error("DSN bloquée : période de paie introuvable.");
   if (period.status !== "LOCKED") throw new Error("DSN bloquée : la période de paie doit être validée et verrouillée avant préparation de la DSN.");
   if (!period.paymentDate) throw new Error("DSN bloquée : la date de paiement de la période est absente.");
-  if (period.year !== 2026) throw new Error(`DSN bloquée : seule la norme P26V01 de l’exercice 2026 est prise en charge, pas l’exercice ${period.year}.`);
+  const normVersion = dsnNormForMonth(period.year);
+  // Les bulletins de 2027 ne peuvent pas encore être calculés : la DSN suit le moteur de paie.
+  if (period.year !== 2026) throw new Error(`DSN bloquée : la paie de ${period.year} n’est pas encore ouverte. La DSN ${normVersion} le sera avec les paramètres légaux de ${period.year}.`);
 
   const organizationRows = await prisma.$queryRaw<OrganizationDsnRow[]>`
     SELECT o."id", o."name", o."siret", o."payrollAddress", o."payrollPostalCode", o."payrollCity", o."payrollNafCode", o."payrollDepartment", o."atmpRate",
@@ -104,7 +110,8 @@ export async function prepareDsnP26V01(input: { organizationId: string; periodId
   const contactEmail = requiredString(organization.contactEmail, "l'e-mail du contact DSN de l'organisation");
   const contactPhone = requiredString(organization.contactPhone, "le téléphone du contact DSN de l'organisation");
   const declaredContactType = requiredString(organization.declaredContactType, "le type de contact chez le déclaré");
-  const enterpriseApenCode = requiredString(organization.enterpriseApenCode, "le code APEN de l'entreprise");
+  // Codes APE : déclarés en P26V01 seulement (NAF 2025 dès la production de janvier 2027).
+  const enterpriseApenCode = dsnDeclaresApeCodes(normVersion) ? requiredString(organization.enterpriseApenCode, "le code APEN de l'entreprise") : null;
   const payrollDepartment = requiredString(organization.payrollDepartment, "le département de l'établissement");
   const mainCollectiveAgreementCode = requiredString(organization.mainCollectiveAgreementCode, "l'IDCC principal de l'établissement");
   const urssafSiret = dsnOpsSiret(requiredString(organization.urssafSiret, "le SIRET de l'Urssaf"), "SIRET Urssaf");
@@ -215,7 +222,7 @@ export async function prepareDsnP26V01(input: { organizationId: string; periodId
 
     const nir = assertNirFormat(decryptDsnSensitiveValue(dsnProfile.nirCiphertext));
     assertNirBirthYear(nir, dsnProfile.birthDate, employee.id);
-    const contributions = mapLockedContributions({ snapshot: calculation.calculationSnapshot, previousSnapshot: previousByEmployee.get(employee.id), employeeNir: nir, urssafSiret, retirementOps: retirementSiret, complementaryAffiliations: complementaryByEmployee.get(employee.id), apprenticePublicPolicyCode: dsnProfile.publicPolicyCode });
+    const contributions = mapLockedContributions({ snapshot: calculation.calculationSnapshot, previousSnapshot: previousByEmployee.get(employee.id), employeeNir: nir, urssafSiret, retirementOps: retirementSiret, complementaryAffiliations: complementaryByEmployee.get(employee.id), apprenticePublicPolicyCode: dsnProfile.publicPolicyCode, normVersion });
     financial.push(contributions);
     const workLocationId = requiredString(dsnProfile.workLocationId, `le lieu de travail du salarié ${employee.id}`).replace(/\s+/g, "");
     if (workLocationId !== siret) throw new Error(`DSN bloquée pour ${employee.firstName} ${employee.lastName} : le périmètre actuel couvre uniquement le lieu de travail correspondant au SIRET employeur. Les autres lieux nécessitent le bloc S21.G00.85.`);
@@ -338,7 +345,7 @@ export async function prepareDsnP26V01(input: { organizationId: string; periodId
   const content = buildDsnP26V01Complete({
     testMode: true, declarationOrder: input.declarationOrder ?? 1, fileDate: input.fileDate ?? new Date(),
     emitter: { siret, name: organization.name, address: requiredString(organization.payrollAddress, "l'adresse de paie de l'organisation"), postalCode: requiredString(organization.payrollPostalCode, "le code postal de l'organisation"), city: requiredString(organization.payrollCity, "la ville de l'organisation"), contactName, contactEmail, contactPhone, declaredContactType, enterpriseApenCode },
-    establishment: { nafCode: requiredString(organization.payrollNafCode, "le code APET de l'établissement"), collectiveAgreementCode: mainCollectiveAgreementCode },
+    establishment: { nafCode: dsnDeclaresApeCodes(normVersion) ? requiredString(organization.payrollNafCode, "le code APET de l'établissement") : null, collectiveAgreementCode: mainCollectiveAgreementCode },
     period: { year: period.year, month: period.month, paymentDate: period.paymentDate }, employees: dsnEmployees,
     assessedBases: financial.flatMap((item) => item.bases),
     complementaryAdhesions: adhesions, complementaryAffiliations: financial.flatMap((item) => item.complementaryAffiliations),
@@ -346,5 +353,5 @@ export async function prepareDsnP26V01(input: { organizationId: string; periodId
     contributionBordereau: { opsIdentifier: urssafSiret, totalAmount: liabilities.get(urssafSiret) ?? 0, aggregatedContributions: aggregates, individualContributions: financial.flatMap((item) => item.individual) }, payments,
   });
 
-  return { content, fileName: `dsn-P26V01-${period.year}-${String(period.month).padStart(2, "0")}-precontrole.txt`, normVersion: "P26V01", employeeCount: dsnEmployees.length, warnings: ["Export de pré-contrôle uniquement : le dépôt réel reste désactivé.", "Les cotisations du périmètre pris en charge sont rapprochées des bulletins verrouillés. Les affiliations complémentaires et événements non couverts bloquent l’export.", ...financial.flatMap((item) => item.deferred.map((deferred) => `Charge différée : ${deferred.code}, ${deferred.amount.toFixed(2)} EUR ; ${deferred.declaration}.`)), "Le fichier doit être contrôlé avec Dsn-Val avant toute utilisation déclarative."] };
+  return { content, fileName: `dsn-${normVersion}-${period.year}-${String(period.month).padStart(2, "0")}-precontrole.txt`, normVersion, employeeCount: dsnEmployees.length, warnings: ["Export de pré-contrôle uniquement : le dépôt réel reste désactivé.", "Les cotisations du périmètre pris en charge sont rapprochées des bulletins verrouillés. Les affiliations complémentaires et événements non couverts bloquent l’export.", ...financial.flatMap((item) => item.deferred.map((deferred) => `Charge différée : ${deferred.code}, ${deferred.amount.toFixed(2)} EUR ; ${deferred.declaration}.`)), "Le fichier doit être contrôlé avec Dsn-Val avant toute utilisation déclarative."] };
 }

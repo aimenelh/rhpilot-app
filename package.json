@@ -14,6 +14,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:dsn-val": "node --import tsx scripts/payroll/verify-dsn-val.ts",
+    "test:dsn-val-2027": "node --import tsx scripts/payroll/verify-dsn-val-2027.ts",
     "typecheck": "tsc --noEmit -p .",
     "check:schema": "prisma migrate diff --from-url \"$DATABASE_URL\" --to-schema-datamodel prisma/schema.prisma --exit-code",
     "verify": "npm run typecheck && npm run lint && npm test"

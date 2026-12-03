@@ -7,6 +7,7 @@ import type { DsnP26CompleteInput } from "../../src/lib/payroll/dsn-p26v01-compl
 import { mappedDsnFixture } from "./dsn-fixture";
 import { dsnPasFromLockedBulletin } from "../../src/lib/payroll/dsn-locked-pas";
 import { dsnContractEnd } from "../../src/lib/payroll/dsn-termination";
+import type { DsnNormVersion } from "../../src/lib/payroll/dsn-norm";
 
 type FixtureStoppageMetadata = {
   absenceId: string; type: string; startDate: string; endDate: string;
@@ -42,6 +43,8 @@ export function computedDsnFixture(
   executive = false,
   inputOverrides?: Partial<PayslipInput>,
   metadata?: Record<string, Partial<FixtureStoppageMetadata>>,
+  /** Norme cible du fichier : P27V01 pour les cas décalés en 2027 (ventilation 146/148). */
+  normVersion?: DsnNormVersion,
 ): DsnP26CompleteInput {
   const basePay = { monthlyBaseSalary: gross, contractMonthlyHours: monthlyHours, schedule: [monthlyHours * 12 / 52 / 5, monthlyHours * 12 / 52 / 5, monthlyHours * 12 / 52 / 5, monthlyHours * 12 / 52 / 5, monthlyHours * 12 / 52 / 5, 0, 0] as WeeklySchedule };
   const snapshot = computedSnapshot({ ...inputOverrides, pay: { ...basePay, ...(inputOverrides?.pay ?? {}) } }, metadata);
@@ -63,7 +66,7 @@ export function computedDsnFixture(
   const employee = data.employees[0];
   // Apprentis : dispositif 64 sous 11 salariés, 65 au-delà (cas synthétiques hors entreprises artisanales).
   const apprenticePolicy = snapshot.inputs.employee.contract === "APPRENTISSAGE" ? (snapshot.inputs.organization.headcount >= 11 ? "65" : "64") : null;
-  const mapped = mapLockedContributions({ snapshot, employeeNir: employee.nir, urssafSiret: "75366412700077", retirementOps: "44832375800038", complementaryAffiliations: affiliations, apprenticePublicPolicyCode: apprenticePolicy });
+  const mapped = mapLockedContributions({ snapshot, employeeNir: employee.nir, urssafSiret: "75366412700077", retirementOps: "44832375800038", complementaryAffiliations: affiliations, apprenticePublicPolicyCode: apprenticePolicy, normVersion });
   const totals = snapshot.bulletin.totals;
   const employeePas = snapshot.bulletin.withholding;
   data.period = { ...snapshot.inputs.period, paymentDate: new Date(snapshot.inputs.paymentDate ?? new Date(Date.UTC(snapshot.inputs.period.year, snapshot.inputs.period.month, 0)).toISOString().slice(0, 10)) };

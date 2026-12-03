@@ -1,4 +1,5 @@
-import { DSN_NORM_VERSION, dsnP26Format, type DsnLine, type DsnP26MonthlyInput } from "./dsn-p26v01";
+import { dsnP26Format, type DsnLine, type DsnP26MonthlyInput } from "./dsn-p26v01";
+import { assertDsnBirthYear, dsnNormForEventFile } from "./dsn-norm";
 import { assertNirFormat } from "./dsn-pii";
 import { dsnPaymentBic, dsnPaymentIban } from "./dsn-payment-settings";
 
@@ -32,7 +33,10 @@ export function assertDsnWorkEvent(input: DsnWorkEventInput): void {
   dsnP26Format.assertCode(input.businessId, "l'identifiant métier du signalement", 1, 15);
   const start = calendar(input.stoppage.startDate);
   const fileDate = calendar(input.fileDate);
-  if (input.fileDate.getUTCFullYear() !== 2026 || start > fileDate) throw new Error("DSN bloquée : P26V01 couvre les signalements 2026 d'événements déjà survenus.");
+  // P26V01 pour un fichier constitué en 2026, P27V01 en 2027 ; l'événement doit être survenu.
+  const norm = dsnNormForEventFile(input.fileDate);
+  if (start > fileDate) throw new Error("DSN bloquée : un signalement ne peut porter que sur un arrêt déjà commencé.");
+  assertDsnBirthYear(input.employee.birthDate, norm);
   const hire = calendar(input.employee.contractStartDate);
   const lastWorked = calendar(input.stoppage.lastDayWorked);
   const end = calendar(input.stoppage.expectedEndDate);
@@ -61,7 +65,7 @@ export function assertDsnWorkEvent(input: DsnWorkEventInput): void {
   if (dsnP26Format.siretParts(input.employee.workLocationId).siret !== dsnP26Format.siretParts(input.emitter.siret).siret) throw new Error("DSN bloquée : le lieu de travail doit correspondre à l'établissement déclaré pour ce signalement.");
 }
 
-/** Usages P26V01 : aucune rubrique mensuelle de paie ou de cotisation dans un 04/05. */
+/** Usages P26V01 et P27V01 : aucune rubrique mensuelle de paie ou de cotisation dans un 04/05. */
 export function buildDsnP26WorkEvent(input: DsnWorkEventInput): string {
   assertDsnWorkEvent(input);
   const { add, text, locality, assertCode, dsnDate, siretParts, serialize } = dsnP26Format;
@@ -71,7 +75,7 @@ export function buildDsnP26WorkEvent(input: DsnWorkEventInput): string {
   add(lines, "S10.G00.00.002", "RH Pilot");
   add(lines, "S10.G00.00.003", "0.1.0");
   add(lines, "S10.G00.00.005", "01");
-  add(lines, "S10.G00.00.006", DSN_NORM_VERSION);
+  add(lines, "S10.G00.00.006", dsnNormForEventFile(input.fileDate));
   add(lines, "S10.G00.00.007", "01");
   add(lines, "S10.G00.00.008", "01");
   add(lines, "S10.G00.01.001", siren);

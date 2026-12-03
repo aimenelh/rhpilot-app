@@ -1,43 +1,17 @@
-import { execFileSync } from "node:child_process";
-import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { buildDsnP26V01Complete } from "../../src/lib/payroll/dsn-p26v01-complete";
 import { buildDsnP26V01Monthly } from "../../src/lib/payroll/dsn-p26v01";
-import { assertDsnValReportAccepted } from "../../src/lib/payroll/dsn-val-report";
 import { mappedDsnFixture } from "./dsn-fixture";
 import { computedDsnFixture } from "./dsn-computed-fixture";
 import { buildDsnP26WorkEvent } from "../../src/lib/payroll/dsn-work-event";
 import { workEventFixture } from "./dsn-work-event-fixture";
+import { assertDsnValReportAccepted } from "../../src/lib/payroll/dsn-val-report";
+import { createDsnValRunner } from "./dsn-val-runner";
 
-const validatorDirectory = process.env.DSN_VAL_DIR;
-if (!validatorDirectory) throw new Error("Définissez DSN_VAL_DIR vers Dsn-Val Linux 64 bits 2026.1.0.19.");
-const validator = resolve(validatorDirectory, "Autocontrol-ValidateurModeBatchLinux64.sh");
-const output = mkdtempSync(join(tmpdir(), "rhpilot-dsn-val-"));
+const runner = createDsnValRunner({ directory: process.env.DSN_VAL_DIR, version: "2026.1.0.19", norm: "P26V01", label: "P26V01" });
+const { validate, accept, output } = runner;
 let acceptedCount = 0;
-function validate(name: string, content: string): string {
-  const path = join(output, `${name}.dsn`);
-  writeFileSync(path, content, { encoding: "latin1", mode: 0o600 });
-  // Un espace Eclipse distinct évite les conflits de projet autoctrlprj entre validations.
-  execFileSync("bash", [validator, "-data", join(output, `workspace-${name}`), "-nc", "-l", "200", "-o", output, path], { stdio: "pipe", timeout: 120_000 });
-  const xml = readFileSync(`${path}.xml`, "utf8");
-  if (!xml.includes("Version : 2026.1.0.19")) throw new Error("La version de Dsn-Val diffère de celle validée dans le projet.");
-  return xml;
-}
-/** Les journaux CI ne sont pas toujours consultables : les anomalies remontent aussi en annotations GitHub. */
-function annotate(name: string, report: string): void {
-  if (!process.env.GITHUB_ACTIONS) return;
-  const text = report.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
-  const anomalies = [...text.matchAll(/S2\d\.G00\.\d\d\.\d{3}\/(?:CCH|SIG|CSL|CRE)-\d+.{0,400}/g)].map((match) => match[0]).slice(0, 6);
-  const body = (anomalies.length > 0 ? anomalies.join(" | ") : text.slice(0, 1500)).replace(/%/g, "%25").replace(/\r/g, "%0D").replace(/\n/g, "%0A");
-  console.log(`::error title=Dsn-Val ${name}::${body}`);
-}
-function accept(name: string, content: string): void {
-  const report = validate(name, content);
-  try { assertDsnValReportAccepted(report); } catch (error) { console.error("Rapport synthétique refusé :", name, report); annotate(name, report); throw error; }
-  acceptedCount += 1;
-  console.log(`Dsn-Val : ${name} accepté.`);
-}
 
 const single = mappedDsnFixture();
 for (const gross of [2500, 6000]) {
@@ -80,7 +54,7 @@ try { assertDsnValReportAccepted(mobilityReport); } catch (error) { console.erro
 
 const executiveReport = validate("bulletin-cadre-seuil-50", buildDsnP26V01Complete(computedDsnFixture(3000, 151.67, true, { headcount: 50 }, true)));
 try { assertDsnValReportAccepted(executiveReport); } catch (error) { console.error("Rapport synthétique cadre/FNAL :", executiveReport); throw error; }
-acceptedCount += 3;
+acceptedCount += 3; // validés hors runner, avec leur propre message d'erreur
 
 accept("bulletin-39h", buildDsnP26V01Complete(computedDsnFixture(3000, 169, false, undefined, false, {
   pay: { monthlyBaseSalary: 3000, contractMonthlyHours: 169, structuralOvertimeMonthlyHours: 17.33, structuralOvertimeRate: 0.25, schedule: [7.8, 7.8, 7.8, 7.8, 7.8, 0, 0] },
@@ -174,10 +148,15 @@ if (demoDirectory) {
   for (const file of files) accept(file.replace(/\.txt$/, ""), readFileSync(join(demoDirectory, file), "utf8"));
 }
 
+// DSN de décembre 2026 constituée en janvier 2027 : toujours P26V01, codes APE en NAF 2025.
+const december = mappedDsnFixture();
+december.period = { year: 2026, month: 12, paymentDate: new Date("2026-12-31T00:00:00.000Z") };
+december.fileDate = new Date("2027-01-05T09:00:00.000Z");
+december.emitter.enterpriseApenCode = "6210Y";
+december.establishment.nafCode = "6210Y";
+accept("decembre-2026-production-janvier-naf-2025", buildDsnP26V01Complete(december));
+
 // Témoin négatif : l'outil doit réellement détecter un bloc obligatoire supprimé.
-const rejected = validate("temoin-invalide", content.replace(/^S21\.G00\.71\.002,.*\r\n/m, ""));
-let rejectedAsExpected = false;
-try { assertDsnValReportAccepted(rejected); } catch { rejectedAsExpected = true; }
-if (!rejectedAsExpected) throw new Error("Dsn-Val n'a pas rejeté le témoin invalide.");
-console.log(`Dsn-Val 2026.1.0.19 : ${acceptedCount} fixtures P26V01 acceptées sans anomalie ; témoin invalide refusé.`);
+runner.expectRejected("temoin-invalide", content.replace(/^S21\.G00\.71\.002,.*\r\n/m, ""));
+console.log(`Dsn-Val 2026.1.0.19 : ${runner.accepted() + acceptedCount} fixtures P26V01 acceptées sans anomalie ; témoin invalide refusé.`);
 console.log(`Rapports : ${output}`);

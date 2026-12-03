@@ -3,8 +3,7 @@ import { checkSiret } from "../siret";
 import { assertDsnWorkAccidentRiskCode } from "./dsn-nomenclature";
 import { dsnPaymentBic, dsnPaymentIban } from "./dsn-payment-settings";
 import { dsnFixedTermReason } from "./dsn-fixed-term";
-
-export const DSN_NORM_VERSION = "P26V01";
+import { apeNomenclatureFor, assertApeCode, assertDsnBirthYear, dsnDeclaresApeCodes, dsnNormForMonth } from "./dsn-norm";
 
 export type DsnP26MonthlyInput = {
   testMode: boolean;
@@ -20,10 +19,12 @@ export type DsnP26MonthlyInput = {
     contactEmail: string;
     contactPhone: string;
     declaredContactType: string;
-    enterpriseApenCode: string;
+    /** Code APEN (S21.G00.06.003) : déclaré en P26V01 seulement. */
+    enterpriseApenCode?: string | null;
   };
   establishment: {
-    nafCode: string;
+    /** Code APET (S21.G00.11.002) : déclaré en P26V01 seulement. */
+    nafCode?: string | null;
     collectiveAgreementCode: string;
   };
   period: {
@@ -201,12 +202,6 @@ function assertCode(value: string, label: string, min = 1, max = 20): string {
   return normalized;
 }
 
-function assertNaf(value: string, label: string): string {
-  const normalized = value.replace(/[.\s]+/g, "").toUpperCase();
-  if (!/^\d{4}[A-Z]$/.test(normalized)) throw new Error(`DSN bloquée : ${label} doit respecter le format NAF sur 5 caractères.`);
-  return normalized;
-}
-
 function assertCountry(value: string, label: string): string {
   const normalized = value.trim().toUpperCase();
   if (!/^[A-Z]{2}$/.test(normalized)) throw new Error(`DSN bloquée : ${label} doit être un code pays ISO sur deux lettres.`);
@@ -238,7 +233,7 @@ function siretParts(siretValue: string): { siren: string; nic: string; siret: st
   return { siren: siret.slice(0, 9), nic: siret.slice(9), siret };
 }
 
-/** Encodage commun aux déclarations mensuelles et aux signalements P26V01. */
+/** Encodage commun aux déclarations mensuelles et aux signalements (P26V01 et P27V01). */
 export const dsnP26Format = { add, text, locality: dsnLocality, assertDigits, assertCode, dsnDate, siretParts, serialize };
 
 function addRemuneration(
@@ -270,7 +265,8 @@ function addRemuneration(
 }
 
 /**
- * Produit une DSN mensuelle P26V01 destinée au pré-contrôle technique.
+ * Produit une DSN mensuelle destinée au pré-contrôle technique, dans la norme du mois principal
+ * déclaré : P26V01 jusqu'à décembre 2026, P27V01 à partir de janvier 2027 (sans codes APE).
  * Les nomenclatures métier sont des entrées déclaratives : aucune n'est inventée.
  * Les blocs organismes/cotisations sont ajoutés par buildDsnP26V01Complete,
  * à partir des mappings du bulletin verrouillé. Le dépôt réel reste bloqué.
@@ -279,8 +275,11 @@ export function buildDsnP26V01Monthly(input: DsnP26MonthlyInput): string {
   const lines: DsnLine[] = [];
   const { siren, nic } = siretParts(input.emitter.siret);
   const { start: periodStart, end: periodEnd } = monthBounds(input.period.year, input.period.month);
-  const apetCode = assertNaf(input.establishment.nafCode, "le code APET de l'établissement");
-  const apenCode = assertNaf(input.emitter.enterpriseApenCode, "le code APEN de l'entreprise");
+  const norm = dsnNormForMonth(input.period.year);
+  // P26V01 : codes APE déclarés, en NAF 2025 dès la production de janvier 2027 (DSN de décembre 2026).
+  const nomenclature = apeNomenclatureFor(input.fileDate);
+  const apetCode = dsnDeclaresApeCodes(norm) ? assertApeCode(input.establishment.nafCode ?? "", "le code APET de l'établissement", nomenclature) : null;
+  const apenCode = dsnDeclaresApeCodes(norm) ? assertApeCode(input.emitter.enterpriseApenCode ?? "", "le code APEN de l'entreprise", nomenclature) : null;
   const establishmentIdcc = assertDigits(input.establishment.collectiveAgreementCode, 4, "le code IDCC principal de l'établissement");
 
   if (!Number.isInteger(input.declarationOrder) || input.declarationOrder < 1 || input.declarationOrder > 99) throw new Error("DSN bloquée : le numéro d'ordre de la déclaration doit être compris entre 1 et 99.");
@@ -290,7 +289,7 @@ export function buildDsnP26V01Monthly(input: DsnP26MonthlyInput): string {
   add(lines, "S10.G00.00.002", "RH Pilot");
   add(lines, "S10.G00.00.003", "0.1.0");
   add(lines, "S10.G00.00.005", input.testMode ? "01" : "02");
-  add(lines, "S10.G00.00.006", DSN_NORM_VERSION);
+  add(lines, "S10.G00.00.006", norm);
   add(lines, "S10.G00.00.007", "01");
   add(lines, "S10.G00.00.008", "01");
   add(lines, "S10.G00.01.001", siren);
@@ -337,6 +336,7 @@ export function buildDsnP26V01Monthly(input: DsnP26MonthlyInput): string {
     add(lines, "S21.G00.30.002", text(employee.lastName, "le nom de famille du salarié"));
     add(lines, "S21.G00.30.004", text(employee.firstName, "le prénom du salarié"));
     add(lines, "S21.G00.30.005", employee.sexCode ?? null);
+    assertDsnBirthYear(employee.birthDate, norm);
     add(lines, "S21.G00.30.006", dsnDate(employee.birthDate));
     add(lines, "S21.G00.30.007", text(employee.birthPlace, "le lieu de naissance du salarié"));
     add(lines, "S21.G00.30.008", text(employee.addressLine, "l'adresse du salarié"));

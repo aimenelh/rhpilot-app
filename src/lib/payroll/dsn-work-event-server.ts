@@ -5,6 +5,7 @@ import { buildDsnP26WorkEvent, type DsnWorkEventInput, type DsnWorkEventNature }
 import { decryptDsnSensitiveValue } from "./dsn-pii";
 import { sealDsnWorkEventArchive } from "./dsn-work-event-archive";
 import { selectWorkEventEpisode } from "./dsn-work-event-source";
+import { dsnNormForEventFile } from "./dsn-norm";
 
 type CreateInput = { organizationId: string; absenceId: string; nature: DsnWorkEventNature; actorUserId: string; requestKey: string; fileDate?: Date };
 const required = (value: string | null | undefined, label: string) => {
@@ -74,7 +75,7 @@ export async function archiveWorkEventInTransaction(tx: Prisma.TransactionClient
   if (input.nature === "04" && version > 1) warnings.push("Cette version de test ne constitue pas un annule-et-remplace d'un dépôt réel. Une correction d'un dépôt accepté exige son identifiant officiel.");
   if (episode.sourceIds.length > 1) warnings.push("Prescription et prolongations regroupées avec le DJT initial ; une prolongation seule ne nécessite pas systématiquement un nouveau signalement.");
   if (episode.type === "WORK_ACCIDENT") warnings.push("La déclaration d'accident du travail (DAT) reste une démarche distincte du signalement DSN.");
-  const archive = await tx.dsn_work_events.create({ data: { ...sealed, businessId, requestKey: input.requestKey, normVersion: "P26V01", mode: "PRECONTROL", fileName: `dsn-P26V01-${input.nature === "04" ? "arret" : "reprise"}-${businessId}-v${version}-precontrole.txt`, warnings, createdByUserId: input.actorUserId } });
+  const archive = await tx.dsn_work_events.create({ data: { ...sealed, businessId, requestKey: input.requestKey, normVersion: dsnNormForEventFile(event.fileDate), mode: "PRECONTROL", fileName: `dsn-${dsnNormForEventFile(event.fileDate)}-${input.nature === "04" ? "arret" : "reprise"}-${businessId}-v${version}-precontrole.txt`, warnings, createdByUserId: input.actorUserId } });
   await tx.auditLog.create({ data: { id: randomUUID(), organizationId: input.organizationId, actorUserId: input.actorUserId, action: "dsn.work_event.precontrol.archived", entityType: "DsnWorkEvent", entityId: id,
     metadata: { absenceId: input.absenceId, sourceAbsenceIds: episode.sourceIds, nature: input.nature, declarationOrder: declarationOrder.toString(), version, sha256: archive.sha256, sourceDigest } } });
   return archive;
