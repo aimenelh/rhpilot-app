@@ -207,6 +207,9 @@ describe("moteur de bulletin — prélèvement à la source", () => {
     expect(march.withholding.base).toBeCloseTo(march.totals.netTaxable - 748, 2);
     const june = computePayslip(base({ period: { year: 2026, month: 6 }, employee: { id: "e1", displayName: "Léa Martin", contract: "CDD", executive: false, hireDate: "2026-06-01", contractEndDate: "2026-07-15", plannedContractDays: 45 }, withholding: { mode: "DEFAULT_GRID" } }));
     expect(june.withholding.shortContractAllowance).toBe(766);
+    // Smic du 1er décembre 2026 : abattement porté à 778 € (net-entreprises).
+    const december = computePayslip(base({ period: { year: 2026, month: 12 }, employee: { id: "e1", displayName: "Léa Martin", contract: "CDD", executive: false, hireDate: "2026-12-01", contractEndDate: "2027-01-15", plannedContractDays: 45 }, withholding: { mode: "DEFAULT_GRID" } }));
+    expect(december.withholding.shortContractAllowance).toBe(778);
   });
 
   it("applique le taux personnalisé transmis par la DGFiP", () => {
@@ -251,6 +254,11 @@ describe("moteur de bulletin — éléments hors brut et contrôles", () => {
     expect(result.withholding.nonTaxableApprenticeIncome).toBe(184);
     expect(result.withholding.base).toBeCloseTo(result.withholding.fiscalNetBeforeExemption! - 184, 2);
     expect(result.totals.withholdingTax).toBe(Math.round(result.withholding.base * 0.1 * 100) / 100);
+  });
+
+  it("applique en décembre le seuil 2026 relevé par le Smic du 1er décembre (22 215 €)", () => {
+    const result = computePayslip(base({ period: { year: 2026, month: 12 }, employee: { ...base().employee, contract: "APPRENTISSAGE", hireDate: "2026-01-01" }, withholding: { mode: "PERSONALIZED", rate: 0.1 }, yearToDate: { ...emptyYearToDate(2026), apprenticeFiscalIncome: 22000 }, pay: { ...base().pay, monthlyBaseSalary: 3000 } }));
+    expect(result.withholding.nonTaxableApprenticeIncome).toBe(215);
   });
 
   it("bloque un ancien cumul d'apprenti sans revenu fiscal avant exonération", () => {

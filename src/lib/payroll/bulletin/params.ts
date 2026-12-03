@@ -67,6 +67,7 @@ export const LEGAL_MONTHLY_HOURS = 151.67;
 export const APPRENTICE_ANNUAL_TAX_EXEMPTION: readonly Dated<number>[] = [
   { from: "2026-01-01", value: 21876, source: "https://www.net-entreprises.fr/information-revalorisation-du-smic-et-du-pass-au-1er-janvier-2026/" },
   { from: "2026-06-01", value: 22184, source: "https://www.net-entreprises.fr/information-revalorisation-du-smic-au-1er-juin-2026/" },
+  { from: "2026-12-01", value: 22215, source: "https://www.net-entreprises.fr/information-revalorisation-du-smic-au-1er-decembre-2026/ (seuil 2026 après le Smic du 1er décembre)" },
 ];
 
 // ---------------------------------------------------------------------------
@@ -340,6 +341,7 @@ export const PAS_DEFAULT_GRIDS: readonly Dated<Record<PasTerritory, PasBracket[]
 export const PAS_SHORT_CONTRACT_ALLOWANCE: readonly Dated<number>[] = [
   { from: "2026-01-01", value: 748, source: "BOFiP BOI-BAREME-000037 : 1 495,04 € / 2 au 1er janvier 2026" },
   { from: "2026-06-01", value: 766, source: "Revalorisation du Smic au 1er juin 2026 : 1 531,12 € / 2" },
+  { from: "2026-12-01", value: 778, source: "https://www.net-entreprises.fr/information-revalorisation-du-smic-au-1er-decembre-2026/ (abattement de 778 € à compter du 1er décembre 2026)" },
 ];
 
 export function pasBracketRate(grid: readonly PasBracket[], monthlyBase: number): number {
