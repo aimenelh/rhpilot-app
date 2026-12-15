@@ -36,4 +36,30 @@ describe("Ouvrir une demande depuis le tableau de bord", () => {
     expect(query.include.justifications.select).not.toHaveProperty("content");
     expect(mock.list.mock.calls[0][0].where).toEqual({ organizationId: "acme", employee: { deletedAt: null } });
   });
+  it("inclut les demandes à valider même quand 500 absences sont plus récentes", async () => {
+    const d = new Date("2026-10-10T00:00:00Z");
+    const row = {
+      id: "pending",
+      status: "TO_VALIDATE",
+      type: "PAID_LEAVE",
+      employeeId: "e",
+      employee: { firstName: "Camille", lastName: "Martin" },
+      startDate: d,
+      endDate: d,
+      justifications: [],
+    };
+    const recent = Array.from({ length: 500 }, (_, id) => ({ ...row, id: "old-" + id, status: "VALIDATED" }));
+    mock.list
+      .mockResolvedValueOnce(recent)
+      .mockResolvedValueOnce([row])
+      .mockResolvedValueOnce([...recent, row]);
+    const page = await AbsencesPage({ searchParams: {} });
+    expect(page.props.absences.filter((a: { id: string }) => a.id === "pending")).toHaveLength(1);
+    expect(mock.list.mock.calls[1][0].where).toMatchObject({
+      organizationId: "acme",
+      employee: { deletedAt: null },
+      status: { in: expect.arrayContaining(["TO_VALIDATE", "TO_REVIEW_JUSTIFICATION"]) },
+    });
+    expect(mock.list.mock.calls[1][0].include.justifications.select).not.toHaveProperty("content");
+  });
 });

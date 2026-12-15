@@ -441,6 +441,7 @@
 
 .live-studio .studioScroll {
   overflow-x: auto;
+  overflow-y: hidden;
   gap: clamp(15px, 2.1vw, 36px);
   scrollbar-width: thin;
 }
@@ -1251,4 +1252,34 @@
   font: 500 clamp(22px, 2.1vw, 28px) / 1.14 var(--serif);
   letter-spacing: -0.03em;
   overflow-wrap: anywhere;
+}
+
+.live-studio .requestChoices {
+  max-height: min(60dvh, 690px);
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.live-studio .letterContent .weekOff .off b {
+  color: var(--request-ink);
+  background: var(--request-wash);
+}
+.live-studio .letterContent .requestBack {
+  display: none;
+}
+.live-studio .letterContent {
+  scroll-margin-top: 68px;
+}
+@media (max-width: 740px) {
+  .live-studio .requestChoices {
+    max-height: 36dvh;
+  }
+  .live-studio .letterContent .requestBack {
+    display: inline-flex;
+  }
+  .live-studio .inbox .linksBelow {
+    flex-wrap: wrap;
+  }
+  .live-studio .payroll .officeTitle h2 {
+    font-size: clamp(25px, 7vw, 34px);
+  }
 }

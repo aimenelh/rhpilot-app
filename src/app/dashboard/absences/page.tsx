@@ -63,9 +63,22 @@ export default async function AbsencesPage({
     from: dateKey(hireDate),
     until: contractEndDate ? dateKey(contractEndDate) : null,
   }));
-  const absences = requested && !recent.some((a) => a.id === requested.id) ? [requested, ...recent] : recent;
-  // The detailed table keeps its existing 500-row limit. Only the dates are
-  // needed for overlaps outside that window. Never load justification files.
+  // La limite d'historique ne doit écarter aucune demande en attente.
+  const olderPending =
+    recent.length < 500 || searchParams.vue === "planning"
+      ? []
+      : await prisma.absence.findMany({
+          where: {
+            ...scope,
+            id: { notIn: recent.map((a) => a.id) },
+            status: { in: ["TO_VALIDATE", "TO_PROVIDE_JUSTIFICATION", "TO_REVIEW_JUSTIFICATION"] },
+          },
+          include: detail,
+          orderBy: [{ startDate: "desc" }, { createdAt: "desc" }],
+        });
+  const inbox = [...recent, ...olderPending];
+  const absences = requested && !inbox.some((a) => a.id === requested.id) ? [requested, ...inbox] : inbox;
+  // Pour les autres dates hors historique, seuls les champs du planning sont utiles.
   const entries =
     recent.length < 500
       ? recent

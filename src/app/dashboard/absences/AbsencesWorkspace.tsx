@@ -7,7 +7,7 @@ import { WeekOff } from "../WeekStrip";
 import { parseIsoDateOnly } from "@/lib/dateOnly";
 import { busiestDay, employed, type LeaveSpan } from "@/lib/absenceCoverage";
 import { dateKey as parisDay } from "@/lib/pilotPlanning";
-import { FormEvent, ReactNode, useEffect, useMemo, useState, useTransition } from "react";
+import { type CSSProperties, FormEvent, ReactNode, useRef, useEffect, useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Check, CircleAlert, Loader2, Pencil, Search, Trash2, X } from "lucide-react";
@@ -221,10 +221,22 @@ export default function AbsencesWorkspace({
               : "wait",
   );
   const [picked, select] = useState(initialId);
+  const requestPanel = useRef<HTMLDivElement>(null);
+  const requests = useRef<HTMLDivElement>(null);
+  function openRequest(id: string) {
+    select(id);
+    if (window.matchMedia("(max-width: 740px)").matches) {
+      requestAnimationFrame(() => {
+        requestPanel.current?.focus({ preventScroll: true });
+        requestPanel.current?.scrollIntoView({ block: "start" });
+      });
+    }
+  }
   const waiting = absences.filter((a) => ["TO_VALIDATE", "TO_REVIEW_JUSTIFICATION"].includes(a.status));
   const letters =
     tab === "wait" ? waiting : tab === "yes" ? absences.filter((a) => a.status === "VALIDATED") : absences;
   const selected = letters.find((a) => a.id === picked) || letters[0];
+  const leaveColor = selected && (TYPE_META[selected.type] ?? TYPE_META.OTHER);
   const preview =
     selected && ["TO_VALIDATE", "VALIDATED"].includes(selected.status)
       ? busiestDay(employees, coverage, {
@@ -442,30 +454,32 @@ export default function AbsencesWorkspace({
                       </button>
                     ))}
                   </div>
-                  {letters.map((a) => (
-                    <button
-                      key={a.id}
-                      className="letter"
-                      onClick={() => select(a.id)}
-                      aria-pressed={selected?.id === a.id}
-                    >
-                      <span className="vPerson">
-                        <Face id={a.employeeId} size={41} />
-                        <span>
-                          <b>{a.employeeName}</b>
-                          <small>
-                            {TYPE_META[a.type]?.label || a.type} · {durationInDays(a)} j
-                          </small>
+                  <div className="requestChoices" ref={requests} key={tab}>
+                    {letters.map((a) => (
+                      <button
+                        key={a.id}
+                        className="letter"
+                        onClick={() => openRequest(a.id)}
+                        aria-pressed={selected?.id === a.id}
+                      >
+                        <span className="vPerson">
+                          <Face id={a.employeeId} size={41} />
+                          <span>
+                            <b>{a.employeeName}</b>
+                            <small>
+                              {TYPE_META[a.type]?.label || a.type} · {durationInDays(a)} j
+                            </small>
+                          </span>
                         </span>
-                      </span>
-                      <span>
-                        <b>{period(a)}</b>
-                        {badge(a)}
-                      </span>
-                      <Icon name="right" />
-                    </button>
-                  ))}
-                  {!letters.length ? <p className="quiet">Aucune demande dans cette vue.</p> : null}
+                        <span>
+                          <b>{period(a)}</b>
+                          {badge(a)}
+                        </span>
+                        <Icon name="right" />
+                      </button>
+                    ))}
+                    {!letters.length ? <p className="quiet">Aucune demande dans cette vue.</p> : null}
+                  </div>
                   {preview ? (
                     <TeamPeek employees={employees} coverage={coverage} selected={selected} peak={preview} />
                   ) : (
@@ -479,7 +493,15 @@ export default function AbsencesWorkspace({
                   </Link>
                 </div>
                 {selected ? (
-                  <div className="letterContent pine" key={selected.id}>
+                  <div
+                    className="letterContent pine"
+                    key={selected.id}
+                    ref={requestPanel}
+                    tabIndex={-1}
+                    role="region"
+                    aria-label={"Demande de " + selected.employeeName}
+                    style={{ "--request-ink": leaveColor.color, "--request-wash": leaveColor.wash } as CSSProperties}
+                  >
                     <div className="row between">
                       <Link className="row" href={"/dashboard/employees/" + selected.employeeId}>
                         <Face id={selected.employeeId} size={52} />
@@ -530,6 +552,20 @@ export default function AbsencesWorkspace({
                       </button>
                     </div>
                     <div className="linksBelow">
+                      {letters.length > 1 ? (
+                        <button
+                          className="textAction requestBack"
+                          onClick={() => {
+                            const origin =
+                              requests.current?.querySelector<HTMLButtonElement>('button[aria-pressed="true"]');
+                            origin?.focus({ preventScroll: true });
+                            origin?.scrollIntoView({ block: "center" });
+                          }}
+                        >
+                          <Icon name="left" />
+                          Demandes
+                        </button>
+                      ) : null}
                       <Link
                         className="textAction"
                         href={"/dashboard/calendar/presences?date=" + selected.startDate.slice(0, 10)}
@@ -570,12 +606,14 @@ export default function AbsencesWorkspace({
                         />
                         <input
                           value={search}
+                          aria-label="Rechercher un salarié"
                           onChange={(event) => setSearch(event.target.value)}
                           placeholder="Rechercher un salarié..."
                           className="h-10 w-full rounded-lg border border-surface-border bg-white pl-9 pr-3 text-sm text-ink outline-none focus:border-brand-primary"
                         />
                       </label>
                       <select
+                        aria-label="Motif de l’absence"
                         value={typeFilter}
                         onChange={(event) => setTypeFilter(event.target.value)}
                         className="h-10 min-w-[180px] rounded-lg border border-surface-border bg-white px-3 text-sm text-ink outline-none focus:border-brand-primary"
@@ -588,6 +626,7 @@ export default function AbsencesWorkspace({
                         ))}
                       </select>
                       <select
+                        aria-label="Statut du dossier"
                         value={statusFilter}
                         onChange={(event) => setStatusFilter(event.target.value)}
                         className="h-10 min-w-[180px] rounded-lg border border-surface-border bg-white px-3 text-sm text-ink outline-none focus:border-brand-primary"
