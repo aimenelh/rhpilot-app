@@ -6,21 +6,21 @@ import { getCurrentMemberships } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { getUserDisplayName } from "@/lib/displayName";
 import { getRhNews } from "@/lib/rhNews";
+import { isAiEnabled } from "@/lib/ai";
 import { AppShell } from "@/components/AppShell";
 import { canUsePayroll } from "@/lib/payrollAccess";
-import { Signature } from "@/components/Brand";
+import { AccessFrame } from "@/components/auth/AccessFrame";
 import { InitializingScreen } from "@/components/InitializingScreen";
 import { isOrganizationAdmin } from "@/lib/accessPolicy";
 import { AUTH_CONTEXT_COOKIE } from "@/lib/authContext";
 
 // Chaque onglet porte le nom de sa page : « Salariés · RH Pilot ».
-export const metadata = { title: { default: "Tableau de bord · RH Pilot", template: "%s · RH Pilot" }, robots: { index: false } };
+export const metadata = {
+  title: { default: "Tableau de bord · RH Pilot", template: "%s · RH Pilot" },
+  robots: { index: false },
+};
 
-export default async function DashboardLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   // Défense en profondeur : même si le middleware change un jour, une session
   // entrée par le portail salarié ne rend jamais le back-office RH.
   if (cookies().get(AUTH_CONTEXT_COOKIE)?.value === "employee") redirect("/espace");
@@ -42,59 +42,66 @@ export default async function DashboardLayout({
     // Un salarié invité n'a pas d'organisation à piloter : direction son espace.
     if (cookies().get(NEW_ORGANIZATION_COOKIE)?.value !== "1" && (await hasEmployeeSpace(user.id))) redirect("/espace");
     return (
-      <div className="relative flex min-h-screen flex-col items-center justify-center bg-surface-subtle px-6">
-        <div className="absolute right-6 top-6 flex items-center gap-2">
-          <span className="text-xs text-ink-faint">{user.email}</span>
-          <UserButton afterSignOutUrl="/sign-in" />
-        </div>
-        <div className="mb-8 flex items-center gap-2">
-          <Signature height={30} />
-        </div>
+      <AccessFrame
+        create
+        controls={
+          <div className="accessUser">
+            <span>{user.email}</span>
+            <UserButton afterSignOutUrl="/sign-in" />
+          </div>
+        }
+      >
         {children}
-      </div>
+      </AccessFrame>
     );
   }
 
   const currentMembership = memberships[0];
 
-  const [rhNews, oldestDemoEmployee, organizationSubscription, pendingRequestsCount] =
-    await Promise.all([
-      getRhNews(),
-      // Salarié de démo le plus ancien encore actif — sert à calculer
-      // la date de purge automatique (createdAt + 48h) pour la bannière.
-      prisma.employee.findFirst({
-        where: {
-          organizationId: currentMembership.organizationId,
-          isDemoData: true,
-          deletedAt: null,
-        },
-        orderBy: { createdAt: "asc" },
-        select: { createdAt: true },
-      }),
-      // Statut d'abonnement : la purge (et donc la bannière) ne concerne
-      // que les organisations encore sur le palier Gratuit.
-      prisma.organization.findUnique({
-        where: { id: currentMembership.organizationId },
-        select: { subscriptionStatus: true },
-      }),
-      isOrganizationAdmin(currentMembership) ? prisma.absence.count({ where: { organizationId: currentMembership.organizationId, status: { in: ["TO_VALIDATE", "TO_REVIEW_JUSTIFICATION"] }, employee: { deletedAt: null } } }) : Promise.resolve(0),
-    ]);
+  const [rhNews, oldestDemoEmployee, organizationSubscription, pendingRequestsCount] = await Promise.all([
+    getRhNews(),
+    // Salarié de démo le plus ancien encore actif — sert à calculer
+    // la date de purge automatique (createdAt + 48h) pour la bannière.
+    prisma.employee.findFirst({
+      where: {
+        organizationId: currentMembership.organizationId,
+        isDemoData: true,
+        deletedAt: null,
+      },
+      orderBy: { createdAt: "asc" },
+      select: { createdAt: true },
+    }),
+    // Statut d'abonnement : la purge (et donc la bannière) ne concerne
+    // que les organisations encore sur le palier Gratuit.
+    prisma.organization.findUnique({
+      where: { id: currentMembership.organizationId },
+      select: { subscriptionStatus: true },
+    }),
+    isOrganizationAdmin(currentMembership)
+      ? prisma.absence.count({
+          where: {
+            organizationId: currentMembership.organizationId,
+            status: { in: ["TO_VALIDATE", "TO_REVIEW_JUSTIFICATION"] },
+            employee: { deletedAt: null },
+          },
+        })
+      : Promise.resolve(0),
+  ]);
 
   const isOnGratuit = organizationSubscription?.subscriptionStatus !== "active";
   const demoExpiresAt =
-    isOnGratuit && oldestDemoEmployee
-      ? new Date(oldestDemoEmployee.createdAt.getTime() + 48 * 60 * 60 * 1000)
-      : null;
+    isOnGratuit && oldestDemoEmployee ? new Date(oldestDemoEmployee.createdAt.getTime() + 48 * 60 * 60 * 1000) : null;
 
   return (
     <AppShell
       organizationName={currentMembership.organization.name}
       accessRole={currentMembership.accessRole}
+      aiEnabled={isAiEnabled()}
       payrollEnabled={canUsePayroll(currentMembership)}
       discoveryTourCompleted={Boolean(user.discoveryTourCompletedAt)}
       assistantSummary={{
         userDisplayName: getUserDisplayName(user),
-        membershipId:currentMembership.id,
+        membershipId: currentMembership.id,
       }}
       rhNews={rhNews}
       demoExpiresAt={demoExpiresAt}

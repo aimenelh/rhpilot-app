@@ -3,6 +3,8 @@ import { pilotExperience } from "./experience";
 import { core, footer, prepaint } from "./template";
 import { PilotController } from "./PilotController";
 import "./site.css";
+import "../espace/portal.css";
+import "./mobile.css";
 
 export type Section =
   | ""

@@ -1,0 +1,482 @@
+.live-studio .dsnOffice {
+  max-width: 1230px;
+  margin: auto;
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+.live-studio .dsnOffice .officeTitle {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.live-studio .dsnTest {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--red);
+  font-weight: 600;
+}
+.live-studio .dsnOffice p,
+.live-studio .dsnOffice ol {
+  color: #53534f;
+  line-height: 1.55;
+  max-width: 76ch;
+  text-wrap: pretty;
+}
+.live-studio .dsnOffice ol {
+  padding-left: 22px;
+  list-style: decimal;
+}
+.live-studio .dsnOffice li {
+  margin-block: 8px;
+}
+.live-studio .dsnSteps {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  margin: 36px 0 22px;
+  gap: 24px;
+}
+.live-studio .dsnSteps a {
+  display: flex;
+  align-items: center;
+  position: relative;
+  gap: 12px;
+  flex: auto;
+  min-width: 0;
+}
+.live-studio .dsnSteps a:last-child {
+  flex: 0 0 auto;
+}
+.live-studio .dsnSteps a:not(:last-child)::after {
+  content: "";
+  height: 1px;
+  flex: 1;
+  background: var(--hair);
+  margin-left: 10px;
+}
+.live-studio .dsnSteps i {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border: 1px solid #cccac5;
+  font-style: normal;
+  border-radius: 50%;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.live-studio .dsnSteps .filled i {
+  color: #12654e;
+  background: #d9f3e8;
+  border: none;
+}
+.live-studio .dsnSteps a[aria-current] i {
+  border-color: var(--red);
+  color: white;
+  background: var(--red);
+}
+.live-studio .dsnSteps a:hover b,
+.live-studio .dsnOffice a:hover,
+.live-studio .dsnOffice summary:hover {
+  color: var(--red);
+}
+.live-studio .dsnOffice small {
+  display: block;
+  color: var(--grey);
+  font-size: 14px;
+  font-weight: 400;
+  margin: 3px 0 0;
+}
+.live-studio .dsnOffice b {
+  font-weight: 600;
+}
+.live-studio .dsnTabs {
+  position: relative;
+  display: flex;
+  gap: clamp(20px, 2.4vw, 36px);
+  border-bottom: 1px solid var(--hair);
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.live-studio .dsnTabs a {
+  display: inline-flex;
+  padding: 13px 0;
+  align-items: center;
+  flex: none;
+  border-bottom: 2px solid transparent;
+  font-weight: 550;
+  font-size: 15px;
+}
+.live-studio .dsnTabs a[aria-current] {
+  color: var(--red);
+  border-color: currentColor;
+}
+.live-studio .dsnPage {
+  padding-top: 32px;
+  scroll-margin-top: 90px;
+}
+.live-studio .dsnPage[hidden] {
+  display: none;
+}
+.live-studio .dsnHeadline,
+.live-studio .dsnFilters {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+.live-studio #workspace .dsnOffice .dsnHeadline h3,
+.live-studio #workspace .dsnProfile form h2 {
+  font: 500 clamp(26px, 2.55vw, 34px) / 1.12 var(--serif);
+  letter-spacing: -0.04em;
+  margin: 0;
+}
+.live-studio .dsnFilters {
+  margin: 24px 0 0;
+  border-top: 1px solid var(--hair);
+  padding: 10px 0;
+}
+.live-studio .dsnFilters label,
+.live-studio .dsnFilters button {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 15px;
+}
+.live-studio .dsnFilters input {
+  border: none;
+  background: none;
+  width: 210px;
+  max-width: 80vw;
+  min-height: 44px;
+  font-size: 16px;
+}
+.live-studio .dsnFilters button[aria-pressed="true"],
+.live-studio .dsnFilters button:hover {
+  color: var(--red);
+}
+.live-studio .dsnLine {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 20px 0;
+  border-bottom: 1px solid var(--hair);
+}
+.live-studio a.dsnLine:hover {
+  background: #f9f8f6;
+}
+.live-studio .dsnLine > span:not(.portrait),
+.live-studio .dsnLine > div:first-child {
+  min-width: 0;
+  flex: 1;
+}
+.live-studio .dsnLine strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 600;
+  color: var(--red);
+}
+.live-studio .dsnLine strong.ok {
+  color: #1b7159;
+}
+.live-studio .dsnLine .textAction {
+  min-height: 40px;
+}
+.live-studio .dsnOffice details {
+  margin-top: 24px;
+  border-top: 1px solid var(--hair);
+}
+.live-studio .dsnOffice summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 15px;
+  padding: 17px 0;
+  cursor: pointer;
+  font-weight: 600;
+}
+.live-studio .dsnOffice summary::-webkit-details-marker {
+  display: none;
+}
+.live-studio .dsnOffice details[open] summary .ico {
+  transform: rotate(180deg);
+}
+.live-studio .dsnLine.archive details {
+  border: none;
+  margin-top: 3px;
+}
+.live-studio .dsnLine.archive summary {
+  padding: 5px 0;
+  font-size: 13px;
+  color: var(--grey);
+}
+.live-studio .dsnLine code {
+  font-size: 12px;
+}
+.live-studio .dsnMissing {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 20px;
+  margin-top: 13px;
+  color: #7a4125;
+}
+.live-studio .dsnMissing li {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  margin: 3px 0;
+}
+.live-studio .dsnMissing li::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #c7892a;
+  flex: none;
+  align-self: center;
+}
+.live-studio .dsnOffice form .grid,
+.live-studio .dsnOffice form.grid {
+  gap: 20px 24px;
+}
+.live-studio #workspace .dsnOffice .dsnGroup {
+  grid-column: 1/-1;
+  font:
+    600 17px/1.35 var(--font-dm-sans),
+    sans-serif;
+  letter-spacing: -0.015em;
+  border-top: 1px solid var(--hair);
+  padding-top: 22px;
+  margin-top: 10px;
+}
+.live-studio .dsnOffice form .rounded-xl,
+.live-studio .dsnOffice fieldset {
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  padding: 24px 0 0;
+  border-width: 1px 0 0;
+  border-color: var(--hair);
+}
+.live-studio .dsnOffice label {
+  font-size: 14px;
+  color: var(--ink);
+  font-weight: 550;
+}
+.live-studio .dsnOffice form :is(input:not([type="checkbox"]), select) {
+  width: 100%;
+  margin-top: 7px;
+  min-height: 44px;
+  border: 1px solid #d6d5d0;
+  border-radius: 7px;
+  padding: 9px 12px;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 400;
+  background: #fff;
+}
+.live-studio .dsnOffice form :is(input:not([type="checkbox"]), select):focus {
+  outline: 2px solid var(--wash);
+  border-color: var(--red);
+}
+.live-studio .dsnOffice form input[type="checkbox"] {
+  accent-color: var(--red);
+}
+.live-studio .dsnOffice :is(.text-xs, .text-sm):not(label, button, a) {
+  font-size: 14px;
+  line-height: 1.55;
+}
+.live-studio .dsnOffice button:is([type="submit"], .bg-ink, .bg-brand-primary) {
+  background: var(--ink);
+  color: white;
+  border-radius: 7px;
+  min-height: 43px;
+  padding: 10px 16px;
+  font-weight: 600;
+  font-size: 14px;
+}
+.live-studio .dsnOffice button:is([type="submit"], .bg-ink, .bg-brand-primary):hover {
+  background: var(--red);
+}
+.live-studio .dsnOffice :is(.bg-accent-amber\/10, .bg-accent-amber\/5, [role="alert"]) {
+  background: #fff1e9;
+  color: #852d1f;
+  border: none;
+  border-left: 3px solid var(--red);
+  border-radius: 0;
+}
+.live-studio .dsnOffice [role="alert"] p {
+  color: inherit;
+}
+.live-studio .dsnProfile section {
+  scroll-margin-top: 80px;
+  padding-top: 26px;
+}
+.live-studio .dsnProfile .dsnTabs {
+  margin: 22px 0;
+}
+.live-studio .dsnProfile #affiliations {
+  border-top: 1px solid var(--hair);
+  margin-top: 40px;
+}
+.live-studio .dsnProfile .officeTitle h2 {
+  min-width: 0;
+}
+@media (max-width: 950px) {
+  .live-studio .dsnSteps {
+    gap: 9px;
+  }
+  .live-studio .dsnSteps a {
+    gap: 8px;
+    flex: 1;
+  }
+  .live-studio .dsnSteps a:not(:last-child):after {
+    display: none;
+  }
+  .live-studio .dsnSteps i {
+    height: 32px;
+    width: 32px;
+  }
+}
+@media (max-width: 740px) {
+  .live-studio .dsnOffice .officeTitle {
+    flex-wrap: wrap;
+  }
+  .live-studio .dsnOffice .dsnTest {
+    font-size: 14px;
+  }
+  .live-studio .dsnSteps {
+    margin: 26px 0 24px;
+    gap: 16px;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .live-studio .dsnSteps a span {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .live-studio .dsnSteps i {
+    height: 28px;
+    width: 28px;
+    font-size: 14px;
+  }
+  .live-studio .dsnSteps b,
+  .live-studio .dsnSteps small {
+    font-size: 14px;
+    margin: 0;
+  }
+  .live-studio .dsnSteps small {
+    text-align: right;
+  }
+  .live-studio .dsnTabs {
+    gap: 20px;
+    scrollbar-width: none;
+  }
+  .live-studio .dsnPage {
+    padding-top: 28px;
+  }
+  .live-studio .dsnFilters,
+  .live-studio .dsnHeadline {
+    gap: 7px;
+  }
+  .live-studio .dsnFilters button,
+  .live-studio .dsnHeadline .textAction {
+    min-height: 40px;
+  }
+  .live-studio .dsnLine {
+    gap: 12px;
+  }
+  .live-studio div.dsnLine {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .live-studio .dsnLine strong {
+    font-size: 14px;
+    gap: 1px;
+    max-width: 104px;
+  }
+  .live-studio .dsnOffice form :is(input:not([type="checkbox"]), select) {
+    font-size: 16px;
+    min-height: 48px;
+  }
+  .live-studio .dsnOffice .dsnMissing {
+    display: grid;
+    gap: 0;
+  }
+  .live-studio .dsnOffice .dsnMissing li {
+    font-size: 14px;
+  }
+  .live-studio .dsnOffice form button[type="submit"] {
+    width: 100%;
+  }
+}
+
+.live-studio .dsnExtras a {
+  gap: 8px;
+  min-height: 48px;
+}
+.live-studio .dsnExtras .ico {
+  width: 18px;
+  height: 18px;
+}
+.live-studio .dsnSteps a {
+  min-height: 44px;
+}
+.live-studio .dsnSteps a[aria-current] b {
+  color: var(--red);
+}
+.live-studio .dsnSteps a:hover b {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.live-studio .dsnPage:focus {
+  outline: none;
+}
+.live-studio .dsnProfile .dsnTabs {
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+.live-studio .dsnOffice form label,
+.live-studio .dsnOffice form select {
+  min-width: 0;
+  max-width: 100%;
+}
+@media (max-width: 740px) {
+  .live-studio .dsnSteps {
+    margin: 22px 0 12px;
+    gap: 4px;
+  }
+  .live-studio .dsnExtras {
+    align-items: center;
+    gap: clamp(12px, 6vw, 32px);
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+  .live-studio .dsnExtras a {
+    font-size: 14px;
+  }
+  .live-studio .dsnSteps a {
+    gap: 9px;
+  }
+  .live-studio .dsnSteps a small {
+    font-size: 13px;
+  }
+  .live-studio #tools:has(.dsnBack) .crumb {
+    white-space: normal;
+    line-height: 1.28;
+  }
+  .live-studio .dsnBack {
+    flex: none;
+  }
+}

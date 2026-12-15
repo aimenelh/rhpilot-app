@@ -1,0 +1,458 @@
+.staffPortal,
+.pilot-seven .staffDemo {
+  --staffRed: #c9361d;
+  --staffEdge: #e5e4de;
+  --staffGrey: #64645f;
+  --staffSerif: var(--font-newsreader), Georgia, serif;
+  color: #191a1d;
+}
+.staffPortal {
+  background: white;
+  min-height: 100svh;
+  font:
+    400 16px/1.5 var(--font-dm-sans),
+    sans-serif;
+  --pad: clamp(22px, 6vw, 78px);
+}
+.staffPortal .ico {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+}
+.staffPortal :is(a, button):focus-visible,
+.pilot-seven .staffStrip button:focus-visible {
+  outline: 2px solid #146e64;
+  outline-offset: 3px;
+}
+.staffBrand,
+.staffBody,
+.staffNav > div,
+.staffCompanies {
+  max-width: 1090px;
+  width: calc(100% - 2 * var(--pad));
+  margin: auto;
+}
+.staffBrand,
+.staffCompanies,
+.staffNav > div,
+.staffNav a,
+.staffLink,
+.staffAction {
+  display: flex;
+  align-items: center;
+}
+.staffBrand {
+  min-height: 92px;
+  gap: 12px;
+}
+.staffBrand .staffMark {
+  display: none;
+}
+.staffSignature {
+  margin-right: 14px;
+}
+.staffSignature ~ span {
+  padding-left: 24px;
+  border-left: 1px solid var(--staffEdge);
+}
+.staffCompanies {
+  overflow: auto;
+  gap: 10px;
+  padding-block: 6px 12px;
+}
+.staffNav {
+  background: white;
+  border-bottom: 1px solid var(--staffEdge);
+}
+.staffNav > div {
+  gap: 34px;
+}
+.staffNav a {
+  gap: 9px;
+  font-size: 15px;
+  min-height: 56px;
+  color: var(--staffGrey);
+  font-weight: 550;
+  margin-bottom: -1px;
+  border-bottom: 2px solid transparent;
+}
+.staffNav a[aria-current],
+.staffNav a:hover,
+.staffLink:hover {
+  color: var(--staffRed);
+  border-color: currentColor;
+}
+.staffBody {
+  padding-block: 52px 100px;
+}
+.staffBody h1,
+.pilot-seven .staffDemo .staffHello h2 {
+  font: 500 clamp(40px, 5vw, 68px) / 1.07 var(--staffSerif);
+  letter-spacing: -0.05em;
+  overflow-wrap: anywhere;
+  margin: 0;
+}
+.staffBody h1 em,
+.pilot-seven .staffDemo .staffHello em {
+  color: var(--staffRed);
+  font-style: italic;
+}
+.staffHello,
+.staffWeek > div:first-child,
+.staffSectionTitle,
+.staffBalance > div:first-child,
+.staffRequest {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.staffHello {
+  flex-wrap: wrap;
+}
+.staffAction,
+.pilot-seven .staffDemo button.staffAction {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  border-radius: 9px;
+  padding: 12px 19px;
+  font:
+    600 15px/1.35 var(--font-dm-sans),
+    sans-serif;
+  min-height: 48px;
+  color: white;
+  background: var(--staffRed);
+}
+.staffAction:hover,
+.pilot-seven .staffDemo button.staffAction:hover {
+  background: #a82a14;
+}
+.staffWeek {
+  margin-top: 32px;
+  padding: 22px 0 26px;
+  border-block: 1px solid var(--staffEdge);
+}
+.staffWeek > div:first-child {
+  margin-bottom: 16px;
+  font-size: 15px;
+}
+.staffWeek > div:first-child span,
+.staffSectionTitle > span {
+  font-size: 14px;
+  color: var(--staffGrey);
+}
+.staffStrip {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 7px;
+}
+.staffStrip > * * {
+  pointer-events: none;
+}
+.staffStrip > :is(a, button, span),
+.pilot-seven .staffDemo .staffStrip > * {
+  display: flex;
+  position: relative;
+  align-items: baseline;
+  justify-content: center;
+  gap: 10px;
+  padding: 17px 0;
+  border-radius: 9px;
+  background: #f8f7f4;
+  color: #191a1d;
+  line-height: 1;
+  min-width: 0;
+}
+.staffStrip small {
+  font-size: 14px;
+  text-transform: capitalize;
+}
+.staffStrip b {
+  font-size: 24px;
+  font-weight: 550;
+  font-variant-numeric: tabular-nums;
+}
+.staffStrip > :is(a, button)[aria-current],
+.pilot-seven .staffStrip span[aria-current] {
+  background: #ffede8;
+  color: #bb3018;
+  box-shadow: inset 0 0 0 1px #f4a795;
+}
+.staffStrip a.yes,
+.pilot-seven .staffDemo .staffStrip button.yes {
+  background: #d3f0e9;
+  color: #0f6659;
+}
+.staffStrip a.wait,
+.pilot-seven .staffDemo .staffStrip button.wait {
+  background: #fff0d6;
+  color: #81520b;
+}
+.staffStrip a:hover,
+.pilot-seven .staffDemo .staffStrip button:hover {
+  background: #191a1d;
+  color: white;
+}
+.staffLegend,
+.staffLegend span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.staffLegend {
+  font-size: 13px;
+  margin: 14px 0 0;
+  gap: 19px;
+  color: var(--staffGrey);
+}
+.staffLegend span:before {
+  content: "";
+  width: 9px;
+  height: 9px;
+  border-radius: 3px;
+  background: #46a697;
+}
+.staffLegend span.wait:before {
+  background: #e8a12c;
+}
+.staffColumns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  padding-block: 44px;
+}
+.staffColumns > section:first-child {
+  padding-right: clamp(30px, 5vw, 66px);
+  border-right: 1px solid var(--staffEdge);
+}
+.staffColumns > section + section {
+  padding-left: clamp(30px, 5vw, 66px);
+}
+.staffBody h2 {
+  font: 500 clamp(27px, 3vw, 34px) / 1.12 var(--staffSerif);
+  letter-spacing: -0.035em;
+  color: #191a1d;
+  padding-left: 0;
+}
+.staffBody .staffSectionTitle {
+  margin: 0 0 10px;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.staffLink {
+  gap: 6px;
+  font-size: 14px;
+  min-height: 42px;
+  width: fit-content;
+  font-weight: 600;
+}
+.staffLink .ico {
+  width: 16px;
+}
+.staffBalance {
+  padding: 10px 0 14px;
+  font-size: 15px;
+}
+.staffBalance b,
+.staffRequest b {
+  font-weight: 600;
+}
+.staffBalance strong {
+  font-weight: 550;
+  font-size: 24px;
+}
+.staffMeter {
+  display: flex;
+  gap: 3px;
+  height: 15px;
+  margin-top: 8px;
+}
+.staffMeter i {
+  flex: 1;
+  background: linear-gradient(to right, var(--meter, #268877) var(--fill), #eeede9 var(--fill));
+  border-radius: 3px;
+}
+.staffBalance + .staffBalance {
+  --meter: #7860b2;
+}
+.staffRequest {
+  padding: 16px 0;
+  border-bottom: 1px solid var(--staffEdge);
+  font-size: 15px;
+}
+.staffRequest small {
+  display: block;
+  color: var(--staffGrey);
+  font-size: 14px;
+  margin-top: 3px;
+}
+.staffRequest strong {
+  font-weight: 600;
+  font-size: 14px;
+  color: #865308;
+  text-align: right;
+}
+.staffRequest strong.yes {
+  color: #17665b;
+}
+.staffRequest strong.no,
+.staffRequest:hover b {
+  color: var(--staffRed);
+}
+.staffEmpty {
+  color: var(--staffGrey);
+  padding-block: 16px;
+  font-size: 15px;
+}
+.staffPayslips {
+  border-top: 1px solid var(--staffEdge);
+  padding-top: 38px;
+  display: grid;
+  gap: 24px;
+}
+.staffYear h3 {
+  margin: 4px 0 12px;
+  font-weight: 600;
+}
+.staffBody .rounded-2xl {
+  border-radius: 0;
+  box-shadow: none;
+  border-inline: 0;
+  padding-inline: 0;
+}
+.staffBody [id^="demande-"] {
+  scroll-margin-block: 110px;
+}
+.staffBody [id^="demande-"]:target {
+  background: #fff5e9;
+}
+.staffBody :is(input:not([type="checkbox"], [type="radio"]), select, textarea) {
+  min-height: 46px;
+  font-size: 16px;
+}
+.staffBody button[type="submit"] {
+  min-height: 45px;
+}
+.staffBody h1 + p,
+.staffBody h2 + p {
+  font-size: 15px;
+  line-height: 1.55;
+  margin-top: 8px;
+}
+@media (max-width: 850px) {
+  .staffColumns {
+    display: block;
+    padding-block: 32px;
+  }
+  .staffColumns > section:first-child {
+    padding-right: 0;
+    border-right: none;
+  }
+  .staffColumns > section + section {
+    padding: 32px 0 0;
+    margin-top: 26px;
+    border-top: 1px solid var(--staffEdge);
+  }
+  .staffStrip > :is(a, button, span),
+  .pilot-seven .staffDemo .staffStrip > * {
+    flex-direction: column;
+    align-items: center;
+    padding: 15px 0;
+    gap: 9px;
+  }
+}
+@media (max-width: 740px) {
+  .staffPortal {
+    --pad: clamp(16px, 5.4vw, 27px);
+  }
+  .staffBrand {
+    min-height: 78px;
+    border-bottom: 1px solid var(--staffEdge);
+  }
+  .staffBrand .staffMark {
+    display: block;
+    flex-shrink: 0;
+  }
+  .staffBrand .staffSignature {
+    display: none;
+  }
+  .staffSignature ~ span {
+    padding: 0;
+    border: 0;
+  }
+  .staffNav {
+    z-index: 25;
+    position: fixed;
+    inset: auto 0 0;
+    border-top: 1px solid var(--staffEdge);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .staffNav > div {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 0;
+  }
+  .staffNav a {
+    border: none;
+    min-height: 68px;
+    flex-direction: column;
+    justify-content: center;
+    gap: 6px;
+    font-size: 12px;
+  }
+  .staffNav .ico {
+    width: 23px;
+    height: 23px;
+  }
+  .staffBody {
+    padding-block: 33px calc(118px + env(safe-area-inset-bottom));
+  }
+  .staffHello {
+    gap: 20px;
+  }
+  .staffHello h1,
+  .pilot-seven .staffDemo .staffHello h2 {
+    font-size: clamp(36px, 10.8vw, 52px);
+  }
+  .staffAction,
+  .pilot-seven .staffDemo button.staffAction {
+    width: 100%;
+    min-height: 49px;
+  }
+  .staffWeek {
+    margin-top: 28px;
+    padding-block: 20px 24px;
+  }
+  .staffWeek > div:first-child {
+    font-size: 14px;
+    gap: 5px;
+  }
+  .staffWeek > div:first-child span,
+  .staffSectionTitle > span {
+    font-size: 13px;
+  }
+  .staffStrip {
+    gap: clamp(3px, 1vw, 6px);
+  }
+  .staffStrip small {
+    font-size: 12px;
+  }
+  .staffStrip b {
+    font-size: 20px;
+  }
+  .staffRequest {
+    gap: 10px;
+    padding-block: 18px;
+  }
+  .staffBody .staffSectionTitle {
+    margin-bottom: 8px;
+  }
+  .staffPayslips {
+    padding-top: 32px;
+  }
+  .staffBody :is(input, textarea, select) {
+    max-width: 100%;
+  }
+}

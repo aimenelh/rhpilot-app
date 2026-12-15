@@ -1,0 +1,368 @@
+.live-studio #rail .chatLauncher {
+  z-index: 21;
+  position: fixed;
+  right: 26px;
+  bottom: 24px;
+  width: 54px;
+  height: 54px;
+  display: grid;
+  place-items: center;
+  color: white;
+  background: var(--red);
+  border-radius: 50% 50% 9px 50%;
+  box-shadow:
+    0 4px 16px #21100b22,
+    0 0 0 3px white;
+  padding: 0;
+  transition:
+    transform 0.18s,
+    background 0.18s;
+}
+.live-studio #rail .chatLauncher:hover {
+  transform: translateY(-3px);
+  background: #ab301a;
+}
+.live-studio #rail .chatLauncher .ico {
+  width: 26px;
+  height: 26px;
+}
+.live-studio #rail .chatLauncher span {
+  position: absolute;
+  right: calc(100% + 10px);
+  background: var(--ink);
+  color: white;
+  border-radius: 6px;
+  padding: 5px 9px;
+  font-size: 13px;
+  opacity: 0;
+  pointer-events: none;
+}
+.live-studio #rail .chatLauncher:is(:hover, :focus-visible) span {
+  opacity: 1;
+}
+.live-studio #rail .chatFloat {
+  position: fixed;
+  inset: auto 24px 23px auto;
+  margin: 0;
+  padding: 0;
+  width: min(410px, calc(100vw - 32px));
+  max-width: none;
+  height: min(612px, calc(100dvh - 60px));
+  max-height: none;
+  overflow: hidden;
+  border: 1px solid var(--hair);
+  border-radius: 18px 18px 5px 18px;
+  box-shadow: 0 13px 60px #21100b21;
+  color: var(--ink);
+  background: white;
+  white-space: normal;
+  text-align: left;
+  font-size: 15px;
+}
+.live-studio .chatFloat::backdrop {
+  background: #211b171a;
+}
+.live-studio .chatLayout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.58fr) minmax(255px, 1fr);
+  gap: clamp(28px, 5vw, 100px);
+  padding-top: 16px;
+}
+.live-studio .chatLayout aside {
+  min-width: 0;
+}
+.live-studio .chatTabs,
+.live-studio .chatModes {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  border-bottom: 1px solid var(--hair);
+}
+.live-studio .chatTabs button,
+.live-studio .chatModes button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  border-bottom: 2px solid transparent;
+}
+.live-studio :is(.chatTabs, .chatModes) button[aria-pressed="true"] {
+  color: var(--red);
+  border-color: var(--red);
+}
+.live-studio .chatLinks {
+  display: grid;
+  margin-top: 22px;
+  border-top: 1px solid var(--hair);
+}
+.live-studio .chatLinks a {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 15px 0;
+  border-bottom: 1px solid var(--hair);
+  font-size: 15px;
+  font-weight: 550;
+}
+.live-studio .chatLinks .ico {
+  color: var(--red);
+}
+.live-studio .pilotChat {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  min-width: 0;
+  height: clamp(460px, calc(100dvh - 164px), 840px);
+  font-size: 16px;
+  line-height: 1.55;
+  font-weight: 400;
+  text-align: left;
+}
+.live-studio .pilotChat.smallChat {
+  height: 100%;
+  font-size: 15px;
+}
+.live-studio .pilotChat > header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 0 18px;
+  font-size: 20px;
+  border-bottom: 1px solid var(--hair);
+}
+.live-studio .pilotChat.smallChat > header {
+  padding: 10px 12px 10px 20px;
+  font-size: 16px;
+}
+.live-studio .pilotChat > header > .ico {
+  color: var(--red);
+  width: 24px;
+  height: 24px;
+}
+.live-studio .pilotChat > header > div {
+  display: flex;
+  margin-left: auto;
+}
+.live-studio .pilotChat .chatTool {
+  display: grid;
+  place-items: center;
+  width: 39px;
+  height: 39px;
+  border-radius: 7px;
+}
+.live-studio .pilotChat .chatTool:hover,
+.live-studio .chatResult:hover {
+  background: #f8f8f6;
+}
+.live-studio .chatStream {
+  padding: 22px 2px 14px;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+}
+.live-studio .smallChat .chatStream {
+  padding: 20px;
+}
+.live-studio .chatStream .chatMessage {
+  width: fit-content;
+  max-width: 92%;
+  background: #f4f3ef;
+  border-radius: 16px 16px 16px 3px;
+  padding: 13px 17px;
+  margin: 0 0 16px;
+  color: var(--ink);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.55;
+  font-size: inherit;
+}
+.live-studio .chatStream .fromUser {
+  background: #ffe5d9;
+  color: #69271c;
+  margin-left: auto;
+  border-radius: 16px 16px 3px 16px;
+}
+.live-studio .chatMessage.failed {
+  color: #aa341e;
+}
+.live-studio .chatIdeas {
+  margin-top: 16px;
+  display: grid;
+  gap: 4px;
+  justify-items: end;
+}
+.live-studio .chatIdeas button {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  min-height: 44px;
+  font-size: 14px;
+  color: #a52f1c;
+  text-align: right;
+}
+.live-studio .chatIdeas button:hover {
+  text-decoration: underline;
+}
+.live-studio .chatResult {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 15px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--hair);
+}
+.live-studio .chatResult small {
+  display: block;
+  color: var(--grey);
+  font-size: 14px;
+  font-weight: 400;
+}
+.live-studio .chatMessage .chatResult {
+  border-bottom: 0;
+  border-top: 1px solid #dcdad4;
+  margin-top: 8px;
+  padding: 8px 0 0;
+}
+.live-studio .pilotChat form {
+  display: grid;
+  gap: 12px;
+}
+.live-studio .smallChat form {
+  padding: 4px 17px 18px;
+}
+.live-studio .pilotChat .chatWrite {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  border: 1px solid #c9c8c4;
+  border-radius: 12px;
+  padding: 6px 6px 6px 14px;
+}
+.live-studio .chatWrite:focus-within {
+  border-color: var(--red);
+  box-shadow: 0 0 0 2px var(--wash);
+}
+.live-studio .pilotChat .chatWrite input {
+  padding: 0;
+  background: transparent;
+  outline: 0;
+  border: 0;
+  min-width: 0;
+  width: 100%;
+  font-size: 16px;
+}
+.live-studio .chatWrite button {
+  background: var(--ink);
+  color: white;
+  display: grid;
+  place-items: center;
+  height: 40px;
+  width: 40px;
+  flex-shrink: 0;
+  border-radius: 8px;
+}
+.live-studio .chatWrite button:disabled {
+  opacity: 0.42;
+}
+.live-studio .pilotChat form > small {
+  font-size: 13px;
+  color: var(--grey);
+  line-height: 1.45;
+}
+.live-studio .pilotChat .ico {
+  flex-shrink: 0;
+}
+@media (min-width: 741px) {
+  .live-studio:has(.chatLauncher) #board {
+    padding-bottom: 100px;
+  }
+}
+@media (max-width: 740px) {
+  .live-studio.expanded #rail {
+    display: flex;
+    align-items: center;
+    justify-content: space-around;
+    min-height: calc(67px + env(safe-area-inset-bottom));
+    gap: 4px;
+    padding: 6px 12px calc(7px + env(safe-area-inset-bottom));
+  }
+  .live-studio.expanded #rail :is(.railTop, .railBottom) {
+    display: contents;
+  }
+  .live-studio.expanded #rail [data-tip] {
+    width: 46px;
+    height: 46px;
+  }
+  .live-studio.expanded #rail :is(.dest-portal, [data-op="search"]) {
+    display: none;
+  }
+  .live-studio.expanded #rail .chatLauncher {
+    position: static;
+    order: 3;
+    box-shadow: none;
+    width: 46px;
+    height: 46px;
+  }
+  .live-studio.expanded #rail .chatLauncher span {
+    display: none;
+  }
+  .live-studio.expanded #rail .dest-leave {
+    order: 4;
+  }
+  .live-studio.expanded #rail .extraNav {
+    order: 5;
+  }
+  .live-studio.expanded #rail:not(:has(.dest-leave)) .dest-people[data-view] {
+    display: grid;
+    place-items: center;
+    order: 4;
+  }
+  .live-studio.expanded #rail:not(:has(.chatLauncher)) [data-op="search"] {
+    display: grid;
+    order: 3;
+  }
+  .live-studio #rail .chatFloat {
+    inset: auto 0 0;
+    width: 100%;
+    height: min(680px, 95dvh);
+    padding-bottom: env(safe-area-inset-bottom);
+    border-radius: 18px 18px 0 0;
+  }
+  .live-studio .chatLayout {
+    display: block;
+    padding: 0;
+  }
+  .live-studio .chatLayout .pilotChat {
+    height: clamp(392px, calc(100dvh - 202px), 585px);
+  }
+  .live-studio .chatLayout .pilotChat header {
+    padding-bottom: 9px;
+  }
+  .live-studio .chatLayout aside {
+    margin-top: 38px;
+  }
+  .live-studio .chatTabs {
+    gap: 16px;
+  }
+  .live-studio #rail .chatTool {
+    width: 42px;
+  }
+  .live-studio #rail .chatStream {
+    padding: 18px;
+  }
+}
+@media (max-height: 500px) {
+  .live-studio #rail .chatFloat {
+    height: 100dvh;
+    border-radius: 0;
+  }
+  .live-studio .pilotChat form > small {
+    display: none;
+  }
+}

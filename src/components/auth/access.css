@@ -1,0 +1,510 @@
+/* La date et la ville occupent la page de gauche. Le formulaire reste dans le flux. */
+.accessPage,
+.accessOpening {
+  --paper: #ffebe3;
+  --accent: #c9361d;
+  --ink: #191a1d;
+  --rule: #e4e3df;
+  --display: var(--font-newsreader), Georgia, serif;
+  color: var(--ink);
+  background: white;
+  min-height: 100svh;
+  font:
+    400 16px/1.5 var(--font-dm-sans),
+    sans-serif;
+}
+.accessPage {
+  --edge: clamp(28px, 4.2vw, 88px);
+  display: grid;
+  grid-template-columns: 47% minmax(0, 1fr);
+  grid-template-rows: auto 1fr auto;
+  isolation: isolate;
+}
+.accessPage.forCreation {
+  --paper: #fff1d2;
+}
+.accessPage.forEmployee {
+  --paper: #def3eb;
+  --accent: #12664f;
+}
+.accessPage > header,
+.accessPage > footer {
+  grid-column: 1/-1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 32px var(--edge);
+  gap: 20px;
+  position: relative;
+  z-index: 1;
+}
+.accessPage > header {
+  grid-row: 1;
+}
+.accessPage > footer {
+  grid-row: 3;
+  color: #4b4b47;
+  font-size: 14px;
+}
+.accessPage .ico {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+.accessPage > header a,
+.accessPage > footer a,
+.accessUser {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 40px;
+}
+.accessPage .accessSwitch {
+  font-weight: 600;
+  font-size: 15px;
+}
+.accessPage .accessSwitch svg {
+  transform: rotate(-40deg);
+}
+.accessUser {
+  max-width: 45%;
+  gap: 15px;
+}
+.accessUser span {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 14px;
+}
+.accessPage > header a:hover,
+.accessPage > footer a:hover {
+  color: var(--accent);
+}
+.accessScene {
+  position: relative;
+  grid-area: 1/1/-1/2;
+  background: var(--paper);
+  overflow: hidden;
+  pointer-events: none;
+}
+.accessScene .rhp-city {
+  position: absolute;
+  left: -4%;
+  bottom: 16%;
+  width: 108%;
+  transform-origin: bottom;
+}
+.accessPage .skyline,
+.accessOpening .skyline {
+  width: 100%;
+  display: block;
+}
+.accessPage .tramway,
+.accessOpening .tramway {
+  animation: rideIn 2.2s cubic-bezier(0.27, 0.75, 0.22, 1) both;
+}
+@keyframes rideIn {
+  from {
+    transform: translate(24px, 119px);
+  }
+  to {
+    transform: translate(var(--tram, 235px), 119px);
+  }
+}
+.accessPrint {
+  position: absolute;
+  top: 24%;
+  left: var(--edge);
+  right: 2%;
+  line-height: 1;
+}
+.accessPrint span {
+  font-size: clamp(15px, 1.3vw, 20px);
+  display: block;
+  min-height: 1.2em;
+}
+.accessPrint span:first-letter {
+  text-transform: uppercase;
+}
+.accessPrint p {
+  margin: clamp(16px, 2.4vh, 30px) 0 0;
+  font: 500 min(10vw, 15vh) / 1 var(--display);
+  letter-spacing: -0.068em;
+}
+.forCreation .accessPrint p {
+  font-size: min(8.35vw, 14vh);
+}
+.accessPage em,
+.accessOpening em {
+  color: var(--accent);
+}
+.accessFlight {
+  position: absolute;
+  left: -1%;
+  width: 99%;
+  color: var(--accent);
+  top: 45%;
+  max-height: 24%;
+}
+.flightLine {
+  stroke-dasharray: 1;
+  animation: drawPost 1.35s cubic-bezier(0.33, 0.75, 0.45, 1) both;
+}
+@keyframes drawPost {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+.envelope {
+  animation: postArrives 0.55s 0.85s both;
+}
+@keyframes postArrives {
+  from {
+    opacity: 0;
+    translate: -32px 22px;
+  }
+}
+.accessMain {
+  grid-area: 2/2;
+  align-self: center;
+  justify-self: center;
+  min-width: 0;
+  width: min(416px, 82%);
+  padding: 24px 0;
+}
+.accessBody {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.accessBody h1,
+.accessOpening h1 {
+  font: 500 clamp(43px, 4.4vw, 70px) / 1.01 var(--display);
+  letter-spacing: -0.052em;
+  text-wrap: balance;
+}
+.accessBody h1 {
+  margin-bottom: 30px;
+}
+.accessBody .accessHeading em,
+.accessPrint em {
+  font-style: normal;
+}
+.accessBody .accessOrg {
+  margin: 0 0 28px;
+  color: #565651;
+}
+.accessNote {
+  font-size: 14px;
+  line-height: 1.55;
+  border-top: 1px solid var(--rule);
+  padding-top: 18px;
+  margin-top: 22px;
+  color: #565652;
+}
+.accessModes {
+  display: flex;
+  gap: 24px;
+  border-bottom: 1px solid var(--rule);
+  margin: 0 0 34px;
+}
+.accessModes button {
+  white-space: nowrap;
+  padding: 10px 0;
+  color: #575854;
+  border-bottom: 2px solid transparent;
+  font-size: 15px;
+  min-height: 44px;
+}
+.accessModes button[aria-pressed="true"] {
+  color: var(--accent);
+  font-weight: 600;
+  border-color: currentColor;
+}
+.accessCompany h1 {
+  font-size: clamp(34px, 3.8vw, 52px);
+  margin-bottom: 10px;
+}
+.accessCompany input,
+.accessCompany form button {
+  min-height: 46px;
+  font-size: 16px;
+  border-radius: 8px;
+}
+.accessCompany button[type="submit"] {
+  background: var(--ink);
+  color: white;
+}
+.accessCompany form > div > div:has(input) {
+  flex-wrap: wrap;
+}
+.accessCompany form > div > div input {
+  min-width: 155px;
+  flex: 1;
+}
+.accessPage :is(.accountProvider, .entryBox, .entrySheet) {
+  width: 100% !important;
+  max-width: none !important;
+  min-width: 0 !important;
+  border: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  border-radius: 0 !important;
+  padding: 0 !important;
+}
+.accessPage .entrySheet,
+.accessPage .entryMain {
+  gap: 20px !important;
+}
+.accessPage .entryHeader {
+  align-items: flex-start !important;
+  text-align: left !important;
+}
+.accessPage .entryTitle {
+  font-size: 21px !important;
+  text-align: left !important;
+}
+.accessPage .entryHint {
+  font-size: 15px !important;
+  line-height: 1.5 !important;
+  text-align: left !important;
+}
+.accessPage
+  .entryBox:has(input[name="identifier"], input[autocomplete="given-name"], input[name="emailAddress"]):not(
+    :has(.cl-identityPreview, .cl-otpCodeFieldInput)
+  )
+  .entryHeader:has(.entryTitle) {
+  display: none !important;
+}
+.accessPage .entryLabel {
+  font-size: 14px !important;
+  font-weight: 600 !important;
+  color: #353532 !important;
+}
+.accessPage :is(.entryInput, .entrySocial, .entryAction, .entryIdentity, .entryCode) {
+  box-shadow: none !important;
+  border-radius: 8px !important;
+  min-height: 48px !important;
+  max-height: none !important;
+  border: 1px solid #cccac5 !important;
+  font-size: 16px !important;
+  background: white !important;
+}
+.accessPage .entryInput {
+  padding-inline: 14px !important;
+}
+.accessPage .entryInput[type="password"],
+.accessPage .entryInput[name*="password" i] {
+  padding-right: 46px !important;
+}
+.accessPage :is(.entryInput:focus, .entryCode[data-focus-within="true"]) {
+  border-color: var(--accent) !important;
+  outline: 3px solid color-mix(in srgb, var(--accent) 15%, transparent) !important;
+}
+.accessPage .entryCode {
+  width: min(11vw, 50px) !important;
+  font-size: 20px !important;
+}
+.accessPage .entryAction {
+  background: var(--ink) !important;
+  color: white !important;
+  border-color: transparent !important;
+  font-weight: 600 !important;
+  text-transform: none !important;
+}
+.accessPage .entryAction::after {
+  background: none !important;
+  box-shadow: none !important;
+}
+.accessPage .entryAction:hover {
+  background: var(--accent) !important;
+}
+.accessPage .entryFooter {
+  background: transparent !important;
+  padding: 9px 0 0 !important;
+}
+.accessPage .cl-footerAction {
+  justify-content: flex-start !important;
+  flex-wrap: wrap;
+  padding: 6px 0 !important;
+  font-size: 15px !important;
+}
+.accessPage .entryLink {
+  color: var(--accent) !important;
+  font-weight: 600 !important;
+  font-size: 14px !important;
+}
+.accessPage .entryLink:hover {
+  text-decoration: underline;
+}
+.accessOpening {
+  background: var(--paper);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 24px;
+  gap: 24px;
+}
+.accessOpening > img {
+  width: 120px;
+}
+.accessOpening .rhp-city {
+  width: min(670px, 96%);
+}
+.accessOpening .tramway {
+  animation-duration: 0.65s;
+}
+.accessOpening h1 {
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+@media (min-width: 861px) and (max-height: 660px) {
+  .accessPage > header,
+  .accessPage > footer {
+    padding-block: 14px;
+  }
+  .accessPrint {
+    top: 19%;
+  }
+  .accessFlight {
+    top: 42%;
+    max-height: 21%;
+  }
+  .accessScene .rhp-city {
+    bottom: 13%;
+  }
+}
+@media (max-width: 860px) {
+  .accessPage {
+    --edge: clamp(21px, 6.6vw, 48px);
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto 1fr auto;
+  }
+  .accessPage > header {
+    padding-block: 16px 6px;
+    gap: 12px;
+    background: var(--paper);
+  }
+  .accessPage > header img {
+    width: 108px;
+  }
+  .accessSwitch {
+    font-size: 14px !important;
+  }
+  .accessScene {
+    grid-area: 2/1;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    padding-top: 10px;
+    background: linear-gradient(to bottom, var(--paper) 0 82%, white 82%);
+  }
+  .accessPrint,
+  .accessFlight {
+    display: none;
+  }
+  .accessScene .rhp-city {
+    position: static;
+    width: min(105%, 510px);
+    flex: none;
+  }
+  .accessMain {
+    grid-area: 3/1;
+    align-self: start;
+    padding: clamp(28px, 4vh, 49px) 0 32px;
+    width: min(calc(100% - var(--edge) * 2), 434px);
+  }
+  .accessPage .accessBody h1 {
+    font-size: clamp(37px, 10.6vw, 51px);
+    margin: 0 0 25px;
+  }
+  .accessPage .accessCompany h1 {
+    margin-bottom: 12px;
+  }
+  .accessPage > footer {
+    grid-area: 4/1;
+    padding-block: 12px calc(18px + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--rule);
+    gap: 12px;
+    flex-wrap: wrap;
+    font-size: 13px;
+  }
+  .accessPage > footer a {
+    gap: 3px;
+  }
+  .accessModes {
+    gap: 16px;
+    justify-content: space-between;
+    margin-bottom: 26px;
+  }
+  .accessModes button {
+    font-size: 14px;
+  }
+  .accessUser {
+    max-width: 58%;
+  }
+}
+@media (max-width: 365px) {
+  .accessPage > footer {
+    justify-content: center;
+    gap: 0 20px;
+  }
+  .accessModes button {
+    font-size: 13px;
+  }
+}
+@media (max-height: 622px) and (max-width: 860px) {
+  .accessScene {
+    display: none;
+  }
+  .accessPage > header {
+    padding-bottom: 14px;
+  }
+  .accessMain {
+    padding-top: 26px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .accessPage *,
+  .accessOpening * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+.accessPage .entryInput {
+  width: 100% !important;
+  min-width: 0 !important;
+}
+.accessPage .entryLabel {
+  display: block !important;
+}
+.accessPage .cl-formFieldRow {
+  min-width: 0;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+.accessPage .cl-formFieldRow > .cl-formField {
+  min-width: min(100%, 150px);
+}
+.accessPage .entryBox .entryFooter {
+  box-shadow: none !important;
+}
+.accessPage .accessBody:not(.accessClerk) :is(button, a).bg-brand-primary {
+  background: var(--ink);
+  border-radius: 8px;
+}
+.accessPage .accessBody:not(.accessClerk) :is(button, a).bg-brand-primary:hover {
+  background: var(--accent);
+}
+@media (max-width: 440px) {
+  .accessPage .cl-formFieldRow:has(.cl-formField + .cl-formField) {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}

@@ -1,0 +1,154 @@
+.pilotReading {
+  --ink: #191a1d;
+  --red: #c9361d;
+  --hair: #e7e6e2;
+  --serif: var(--font-newsreader), Georgia, serif;
+  background: white;
+  color: var(--ink);
+  font:
+    400 16px/1.65 var(--font-dm-sans),
+    sans-serif;
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+}
+.pilotReading > header,
+.pilotReading > footer {
+  width: min(90%, 1250px);
+  margin-inline: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.pilotReading > header {
+  min-height: 88px;
+  border-bottom: 1px solid var(--hair);
+  font-size: 15px;
+  font-weight: 600;
+}
+.pilotReading :is(nav, footer > a, .readingMissing) {
+  display: flex;
+  align-items: center;
+  gap: 10px 24px;
+  flex-wrap: wrap;
+}
+.pilotReading :is(a, button):hover {
+  color: var(--red);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.pilotReading > header nav a:last-child {
+  padding: 10px 19px;
+  border-radius: 8px;
+  background: var(--red);
+  color: white;
+  min-height: 44px;
+  text-decoration: none;
+}
+.pilotReading > header nav a:last-child:hover {
+  background: #a82a14;
+}
+.pilotReading main {
+  flex: 1;
+  width: min(88%, 800px);
+  margin: clamp(46px, 6.6vw, 104px) auto;
+  overflow-wrap: anywhere;
+}
+.readingTitle h1,
+.readingText h2 {
+  font: 500 clamp(41px, 5.3vw, 78px) / 1.06 var(--serif);
+  letter-spacing: -0.046em;
+  text-wrap: balance;
+}
+.readingTitle em {
+  color: var(--red);
+  font-style: normal;
+}
+.readingTitle p {
+  margin-top: 20px;
+  font-size: clamp(17px, 1.42vw, 21px);
+  line-height: 1.55;
+}
+.readingTitle small {
+  display: block;
+  color: #656563;
+  font-size: 15px;
+  margin-top: 16px;
+}
+.readingText section {
+  margin-top: 40px;
+  padding-top: 32px;
+  border-top: 1px solid var(--hair);
+}
+.readingText h2 {
+  font-size: clamp(26px, 3vw, 36px);
+  line-height: 1.16;
+  letter-spacing: -0.034em;
+  margin-bottom: 16px;
+  color: var(--ink);
+}
+.readingText p,
+.readingText li {
+  font-size: 16px;
+  line-height: 1.68;
+  color: #464643;
+}
+.readingText p + p {
+  margin-top: 14px;
+}
+.readingText :is(a, button) {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.readingText button {
+  min-height: 44px;
+}
+.readingMissing {
+  margin-top: 34px;
+}
+.readingMissing a {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 48px;
+  color: var(--red);
+  font-weight: 600;
+}
+.pilotReading .ico {
+  width: 18px;
+  height: 18px;
+}
+.pilotReading > footer {
+  border-top: 1px solid var(--hair);
+  padding-block: 26px 48px;
+  flex-wrap: wrap;
+  font-size: 14px;
+}
+.pilotReading footer nav {
+  gap: 4px 18px;
+}
+.pilotReading footer :is(a, button) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 38px;
+}
+@media (max-width: 600px) {
+  .pilotReading > header {
+    min-height: 76px;
+    gap: 8px;
+    font-size: 14px;
+  }
+  .pilotReading > header img {
+    width: clamp(86px, 26vw, 108px);
+  }
+  .pilotReading > header nav {
+    column-gap: 13px;
+  }
+  .pilotReading > header nav a:last-child {
+    padding-inline: 13px;
+  }
+  .readingTitle h1 {
+    font-size: clamp(36px, 10.6vw, 54px);
+  }
+}

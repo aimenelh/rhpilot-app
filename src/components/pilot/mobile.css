@@ -1,0 +1,452 @@
+/* Feuille commune au site, à la démonstration et à l’espace RH. */
+.pilot-seven .shortJoin {
+  display: none;
+}
+.pilot-seven .redOpening.espace-salarie .paperArt {
+  width: 49%;
+  right: 0;
+  align-items: flex-end;
+}
+.pilot-seven .staffStory > section {
+  display: grid;
+  grid-template-columns: 4fr 6fr;
+  gap: 8%;
+  padding-block: clamp(46px, 6vw, 82px);
+  border-top: 1px solid var(--hair);
+}
+.pilot-seven .staffStory h2 {
+  font-size: clamp(36px, 4vw, 56px);
+  margin-bottom: 20px;
+  text-wrap: balance;
+}
+.pilot-seven .staffStory h3 {
+  font-size: 26px;
+  letter-spacing: -0.03em;
+}
+.pilot-seven .staffStory p + h3 {
+  margin-top: 32px;
+}
+.pilot-seven .staffStory p,
+.pilot-seven .staffStory small {
+  color: #555550;
+}
+.pilot-seven .staffStory small {
+  display: block;
+  margin-top: 8px;
+}
+.pilot-seven .staffStory details:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+.pilot-seven .staffStory summary {
+  line-height: 1.55;
+}
+.pilot-seven .demoChat {
+  display: block;
+  max-width: 740px;
+}
+.pilot-seven .demoChat #quickResult {
+  position: relative;
+  background: #f8f7f4;
+  padding: 22px;
+  border-radius: 20px 20px 20px 3px;
+  margin: 25px 0;
+}
+.pilot-seven .demoChat .quickRow {
+  padding-block: 15px;
+}
+.pilot-seven .staffDemo .staffHello {
+  padding-top: 32px;
+}
+.pilot-seven .staffDemo .staffLegend:empty {
+  display: none;
+}
+.pilot-seven .staffDemo .staffWeek {
+  margin-bottom: 26px;
+}
+@media (max-width: 960px) {
+  .pilot-seven .mast .auth > a:first-child {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+  .pilot-seven .mast nav a.mobileOnly {
+    display: none !important;
+  }
+  .pilot-seven .mast nav.active {
+    max-height: calc(100dvh - 76px);
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+}
+@media (max-width: 740px) {
+  .pilot-seven:not(.expanded) {
+    --gutter: clamp(17px, 5.6vw, 36px);
+    overflow-x: clip;
+  }
+  .pilot-seven .mast > .wrap {
+    min-height: 76px;
+    gap: 10px;
+  }
+  .pilot-seven .mast .brand img {
+    width: clamp(82px, 25vw, 110px);
+  }
+  .pilot-seven .mast .auth {
+    gap: clamp(8px, 3.8vw, 22px);
+    font-size: 14px;
+  }
+  .pilot-seven .mast .auth .button {
+    font-size: 14px;
+    padding: 12px 15px;
+    min-height: 44px;
+  }
+  .pilot-seven .mast .shortJoin {
+    display: inline;
+  }
+  .pilot-seven .mast .fullJoin {
+    display: none;
+  }
+  .pilot-seven #hamburger {
+    min-height: 44px;
+    min-width: 36px;
+    justify-content: center;
+    align-items: center;
+    margin-right: -6px;
+  }
+  .pilot-seven .mast nav > a,
+  .pilot-seven .mast summary {
+    min-height: 48px;
+    display: flex;
+    align-items: center;
+  }
+  .pilot-seven .vermilion {
+    --height: clamp(495px, 125vw, 570px);
+  }
+  .pilot-seven .theatre .copy {
+    padding-top: clamp(48px, 12vw, 62px);
+  }
+  .pilot-seven .copy #headline {
+    font-size: clamp(52px, 16vw, 86px);
+  }
+  .pilot-seven .theatre .copy p {
+    font-size: clamp(16px, 4.35vw, 19px);
+    max-width: min(84vw, 380px);
+    line-height: 1.55;
+    margin-top: 26px;
+  }
+  .pilot-seven .cta {
+    margin-top: 26px;
+    gap: 9px;
+  }
+  .pilot-seven .cta .button {
+    font-size: 16px;
+    padding: 15px 25px;
+    min-height: 50px;
+  }
+  .pilot-seven .cta #watch {
+    font-size: 15px;
+    min-height: 44px;
+    padding-inline: 12px;
+  }
+  .pilot-seven .theatre .person.left,
+  .pilot-seven .theatre .person.right {
+    height: min(32%, 40vw);
+  }
+  .pilot-seven .theatre .person.left {
+    left: 0;
+  }
+  .pilot-seven .theatre .person.right {
+    right: 0;
+  }
+  .pilot-seven .chapter,
+  .pilot-seven .origin .wrap {
+    padding: 80px 0;
+    gap: 44px;
+  }
+  .pilot-seven .chapter h2,
+  .pilot-seven .origin h2 {
+    font-size: clamp(38px, 11vw, 56px);
+    line-height: 1.05;
+  }
+  .pilot-seven .chapter p,
+  .pilot-seven .printLine p,
+  .pilot-seven .origin p {
+    font-size: 17px;
+    line-height: 1.58;
+  }
+  .pilot-seven .paperIntro {
+    padding-top: 46px;
+  }
+  .pilot-seven .paperIntro h1 {
+    font-size: clamp(40px, 11.8vw, 67px);
+  }
+  .pilot-seven .paperIntro p {
+    font-size: 16px;
+    line-height: 1.55;
+    margin-top: 18px;
+  }
+  .pilot-seven .paperIntro .row {
+    margin-top: 22px;
+    gap: 10px;
+  }
+  .pilot-seven .paperIntro .button,
+  .pilot-seven .paperIntro a.textAction {
+    font-size: 15px;
+    min-height: 46px;
+  }
+  .pilot-seven .redOpening .wrap {
+    padding-bottom: 72px;
+  }
+  .pilot-seven .redOpening.espace-salarie .wrap {
+    padding-bottom: clamp(123px, 34vw, 165px);
+  }
+  .pilot-seven .redOpening.espace-salarie .paperIntro p {
+    max-width: 34ch;
+  }
+  .pilot-seven .redOpening.espace-salarie .paperArt {
+    width: 100%;
+    height: auto;
+    bottom: 0;
+  }
+  .pilot-seven .redOpening.espace-salarie .skyline {
+    margin: 0 0 4%;
+    position: static;
+  }
+  .pilot-seven .redOpening.espace-salarie .whiteCord {
+    display: none;
+  }
+  .pilot-seven .staffStory > section {
+    display: block;
+  }
+  .pilot-seven .staffStory > section > div + div {
+    margin-top: 34px;
+  }
+  .pilot-seven .staffStory p,
+  .pilot-seven .staffStory summary {
+    font-size: 16px;
+  }
+  .pilot-seven .indexRow {
+    padding-block: 21px;
+  }
+  .pilot-seven .printLine {
+    gap: 30px;
+  }
+  .pilot-seven .native-inner {
+    width: calc(100% - 2 * var(--gutter));
+  }
+  .pilot-seven #workspace,
+  .pilot-seven.expanded #workspace {
+    --inset: clamp(17px, 5.3vw, 32px);
+  }
+  .pilot-seven:not(.expanded) .app-space.wrap {
+    width: calc(100% - 6vw);
+  }
+  .pilot-seven #workspace .pageTop {
+    min-height: 68px;
+  }
+  .pilot-seven #workspace .pageTop .tool {
+    min-width: 38px;
+    min-height: 42px;
+  }
+  .pilot-seven #workspace .pageTop .actions {
+    gap: 9px;
+  }
+  .pilot-seven #workspace .officeTitle {
+    margin-block: 30px 24px;
+    row-gap: 16px;
+  }
+  .pilot-seven #workspace .officeTitle h2 {
+    line-height: 1.06;
+  }
+  .pilot-seven #workspace .office .sixTabs {
+    column-gap: 22px;
+    row-gap: 7px;
+  }
+  .pilot-seven #workspace .sixTabs :is(a, button) {
+    min-height: 44px;
+    font-size: 15px;
+  }
+  .pilot-seven #workspace .dayLayout {
+    padding-top: 31px;
+    gap: 42px;
+  }
+  .pilot-seven #workspace .dayLayout h3 {
+    font-size: 28px;
+  }
+  .pilot-seven #workspace .dayTask {
+    min-height: 82px;
+    padding-block: 16px;
+  }
+  .pilot-seven #workspace .taskLink strong,
+  .pilot-seven #workspace .quickRow b {
+    font-size: 15px;
+    line-height: 1.36;
+  }
+  .pilot-seven #workspace .taskLink small,
+  .pilot-seven #workspace .quickRow small {
+    font-size: 14px;
+    line-height: 1.4;
+    margin-top: 5px;
+  }
+  .pilot-seven #workspace .greeting {
+    display: flex;
+    align-items: flex-start;
+    flex-direction: column;
+    min-height: 0;
+    padding-top: 26px;
+    gap: 12px;
+  }
+  .pilot-seven #workspace .greetingType {
+    max-width: 100%;
+  }
+  .pilot-seven #workspace .greeting h2 {
+    font-size: clamp(34px, 9.7vw, 46px);
+    overflow-wrap: anywhere;
+    line-height: 1.1;
+  }
+  .pilot-seven #workspace .greeting p {
+    font-size: 15px;
+    margin-top: 7px;
+  }
+  .pilot-seven #workspace .greeting .skyline {
+    position: relative;
+    width: 100%;
+    max-width: 440px;
+    margin: auto;
+    inset: auto;
+    z-index: 0;
+  }
+  .pilot-seven #workspace .weekPicker {
+    padding-top: 14px;
+  }
+  .pilot-seven #workspace .weekTools {
+    min-height: 44px;
+    flex-wrap: wrap;
+    row-gap: 10px;
+  }
+  .pilot-seven #workspace .weekTools > .row {
+    gap: 6px;
+    min-height: 40px;
+  }
+  .pilot-seven #workspace .weekTools > .row .tool {
+    width: 32px;
+    height: 40px;
+  }
+  .pilot-seven #workspace .weekTools > .row > b {
+    font-size: 15px;
+  }
+  .pilot-seven #workspace .weekTools .teamSelect {
+    max-width: 100%;
+  }
+  .pilot-seven #workspace .weekTools .teamSelect select {
+    font-size: 14px;
+    min-height: 40px;
+  }
+  .pilot-seven #workspace .weekDays {
+    margin-top: 12px;
+    height: 126px;
+  }
+  .pilot-seven #workspace .portalTop {
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
+  }
+  .pilot-seven #workspace .portalTop select {
+    min-height: 44px;
+    font-size: 16px;
+  }
+  .pilot-seven #workspace .demoChat input,
+  .pilot-seven #workspace input[type="search"],
+  .pilot-seven #modal :is(input:not([type="checkbox"], [type="radio"]), textarea, select) {
+    font-size: 16px;
+  }
+  .pilot-seven #workspace .demoChat #quickResult {
+    padding: 18px 14px;
+  }
+  .pilot-seven #workspace .demoChat .quickIdeas {
+    row-gap: 14px;
+  }
+  .pilot-seven.expanded #rail {
+    min-height: 68px;
+    padding-bottom: max(8px, env(safe-area-inset-bottom));
+  }
+  .pilot-seven.expanded #rail :is(a, button):not(.chatLauncher, .chatTool) > .ico {
+    width: 23px;
+    height: 23px;
+  }
+  .pilot-seven.expanded #rail :is(a, button):not(.chatLauncher, .chatTool) {
+    min-height: 42px;
+  }
+  .pilot-seven #workspace .legacySurface :is(input:not([type="checkbox"], [type="radio"]), textarea, select) {
+    font-size: 16px;
+  }
+}
+@media (max-width: 369px) {
+  .pilot-seven .mast > .wrap {
+    gap: 7px;
+  }
+  .pilot-seven .mast .auth {
+    font-size: 13px;
+    gap: 9px;
+  }
+  .pilot-seven .mast .auth .button {
+    font-size: 13px;
+    padding: 11px 10px;
+  }
+  .pilot-seven .mast .brand img {
+    width: 76px;
+  }
+  .pilot-seven .theatre .copy p {
+    max-width: 85vw;
+  }
+  .pilot-seven .cta .button {
+    padding-inline: 19px;
+    font-size: 15px;
+  }
+  .pilot-seven #workspace .pageTop .actions {
+    gap: 4px;
+  }
+}
+
+.live-studio .legacySurface :is(h2.text-sm, h2.text-lg, h2.text-base):not(.uppercase) {
+  font: 500 clamp(24px, 2.1vw, 32px) / 1.15 var(--serif);
+  letter-spacing: -0.035em;
+  color: var(--ink);
+}
+.live-studio .legacySurface .uppercase.tracking-wider {
+  font-weight: 550;
+  letter-spacing: 0;
+  text-transform: none;
+  font-size: 14px;
+}
+.live-studio .legacySurface :is(section, article, .shadow-card).bg-white {
+  box-shadow: none;
+  border-radius: 0;
+  border-width: 1px 0 0;
+  padding-inline: 0;
+}
+.live-studio .legacySurface :is(form, section) label input:not([type="checkbox"], [type="radio"]),
+.live-studio .legacySurface select {
+  min-height: 44px;
+}
+@media (max-width: 740px) {
+  .live-studio #workspace .legacySurface {
+    padding: 32px var(--inset) calc(80px + env(safe-area-inset-bottom));
+  }
+  .live-studio .legacySurface h1 {
+    font-size: clamp(34px, 9vw, 44px);
+    margin-bottom: 20px;
+    overflow-wrap: anywhere;
+  }
+  .live-studio .legacySurface p.text-sm {
+    font-size: 15px;
+    line-height: 1.55;
+  }
+  .live-studio .legacySurface button[type="submit"] {
+    min-height: 46px;
+  }
+  .live-studio .legacySurface .rounded-2xl.bg-white,
+  .live-studio .legacySurface .rounded-xl.bg-white {
+    padding-inline: 0;
+  }
+}

@@ -7,12 +7,22 @@ import { useRef, useState } from "react";
 /** Oriente chaque blocage vers l'écran où il se corrige. */
 function fixFor(message: string, periodId: string): { href: string; label: string } | null {
   const period = (sub: string) => `/dashboard/payroll/${periodId}?tab=saisie&sub=${sub}`;
-  if (/fiche de sortie|partie déclarative|fin de contrat/i.test(message)) return { href: period("mouvements"), label: "Compléter la fiche de sortie" };
-  if (/primes? non mensuelle|nature DSN/i.test(message)) return { href: period("variables"), label: "Qualifier les primes du mois" };
-  if (/IJSS estimées|décompte CPAM/i.test(message)) return { href: period("absences"), label: "Saisir les IJSS de l'attestation" };
-  if (/recalcul|rouvrez la saisie/i.test(message)) return { href: `/dashboard/payroll/${periodId}`, label: "Ouvrir le mois de paie" };
-  if (/contact DSN|SEPA|mandat|organismes Urssaf|IBAN|BIC|code APEN|NAF|émetteur/i.test(message)) return { href: "#entreprise", label: "Compléter les informations de l'entreprise" };
-  if (/profil|NIR|nature du contrat|dispositif|diplôme|code risque|lieu de travail|quotité|affiliation|motif de recours|naissance/i.test(message)) return { href: "#salaries", label: "Compléter les profils DSN des salariés" };
+  if (/fiche de sortie|partie déclarative|fin de contrat/i.test(message))
+    return { href: period("mouvements"), label: "Compléter la fiche de sortie" };
+  if (/primes? non mensuelle|nature DSN/i.test(message))
+    return { href: period("variables"), label: "Qualifier les primes du mois" };
+  if (/IJSS estimées|décompte CPAM/i.test(message))
+    return { href: period("absences"), label: "Saisir les IJSS de l'attestation" };
+  if (/recalcul|rouvrez la saisie/i.test(message))
+    return { href: `/dashboard/payroll/${periodId}`, label: "Ouvrir le mois de paie" };
+  if (/contact DSN|SEPA|mandat|organismes Urssaf|IBAN|BIC|code APEN|NAF|émetteur/i.test(message))
+    return { href: "#entreprise", label: "Compléter les informations de l'entreprise" };
+  if (
+    /profil|NIR|nature du contrat|dispositif|diplôme|code risque|lieu de travail|quotité|affiliation|motif de recours|naissance/i.test(
+      message,
+    )
+  )
+    return { href: "#salaries", label: "Compléter les profils DSN des salariés" };
   return null;
 }
 
@@ -70,9 +80,26 @@ export default function DsnExportButton({ periodId }: { periodId: string }) {
         {pending ? "Contrôle en cours…" : "Générer le fichier d'essai"}
       </button>
       {error ? (
-        <div className="max-w-xl rounded-lg border border-accent-amber/30 bg-accent-amber/5 px-3 py-2.5 text-sm leading-5 text-ink-soft md:text-right" role="alert">
-          <p>{error.replace(/^DSN bloquée( pour [^:]+)? : /, (_, who: string | undefined) => (who ? `Bloqué${who} : ` : ""))}</p>
-          {fix ? <Link href={fix.href} className="mt-1.5 inline-block font-semibold text-brand-primary hover:underline">{fix.label}</Link> : null}
+        <div
+          className="max-w-xl rounded-lg border border-accent-amber/30 bg-accent-amber/5 px-3 py-2.5 text-sm leading-5 text-ink-soft md:text-right"
+          role="alert"
+        >
+          <p>
+            {error.replace(/^DSN bloquée( pour [^:]+)? : /, (_, who: string | undefined) =>
+              who ? `Bloqué${who} : ` : "",
+            )}
+          </p>
+          {fix ? (
+            fix.href.startsWith("#") ? (
+              <a href={fix.href} className="textAction">
+                {fix.label}
+              </a>
+            ) : (
+              <Link href={fix.href} className="textAction">
+                {fix.label}
+              </Link>
+            )
+          ) : null}
         </div>
       ) : null}
     </div>

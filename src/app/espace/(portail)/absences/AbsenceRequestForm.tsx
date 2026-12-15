@@ -32,10 +32,11 @@ async function shrinkImage(file: File): Promise<File> {
 
 const field = "mt-1.5 block h-12 w-full rounded-xl border border-surface-border bg-white px-3.5 text-[16px] text-ink outline-none focus:border-brand-primary focus:ring-4 focus:ring-brand-primary/10";
 
-export function AbsenceRequestForm({ today }: { today: string }) {
+export function AbsenceRequestForm({ today,preset="" }: { today: string;preset?:string }) {
   const [state, formAction] = useFormState<EspaceActionState, FormData>(requestAbsence, undefined);
   const [type, setType] = useState<EmployeeRequestType>("PAID_LEAVE");
-  const [start, setStart] = useState("");
+  const [start, setStart] = useState(preset);
+  const [end,setEnd]=useState(preset);
   const [fileName, setFileName] = useState<string | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
 
@@ -61,7 +62,7 @@ export function AbsenceRequestForm({ today }: { today: string }) {
   const definition = EMPLOYEE_REQUEST_TYPES.find((entry) => entry.value === type)!;
 
   useEffect(() => {
-    if (state?.success) { formRef.current?.reset(); setStart(""); setFileName(null); setFileError(null); setType("PAID_LEAVE"); }
+    if (state?.success) { formRef.current?.reset(); setStart("");setEnd(""); setFileName(null); setFileError(null); setType("PAID_LEAVE"); }
   }, [state]);
 
   return (
@@ -82,11 +83,11 @@ export function AbsenceRequestForm({ today }: { today: string }) {
       <div className="mt-4 grid grid-cols-2 gap-3">
         <label className="block text-sm font-semibold text-ink">
           Du
-          <input type="date" name="startDate" required min={type === "SICK_LEAVE" ? undefined : today} value={start} onChange={(event) => setStart(event.target.value)} className={field} />
+          <input type="date" name="startDate" required min={type === "SICK_LEAVE" ? undefined : today} value={start} onChange={(event) => {const d=event.target.value;setStart(d);if(d&&end&&end<d)setEnd(d)}} className={field} />
         </label>
         <label className="block text-sm font-semibold text-ink">
           Au (inclus)
-          <input type="date" name="endDate" required min={start || undefined} className={field} />
+          <input type="date" name="endDate" value={end} onChange={e=>setEnd(e.target.value)} required min={start || undefined} className={field} />
         </label>
       </div>
 

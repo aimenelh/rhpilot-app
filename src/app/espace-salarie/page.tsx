@@ -1,9 +1,5 @@
 import { PilotSite } from "@/components/pilot/PilotSite";
-import Image from "next/image";
 import Link from "next/link";
-import s from "@/components/landing/MarketingV2.module.css";
-import p from "@/components/landing/InnerPages.module.css";
-import e from "./espace-salarie.module.css";
 
 export const metadata = {
   title: "Espace salarié : bulletins, congés et documents",
@@ -11,32 +7,11 @@ export const metadata = {
     "Chaque salarié retrouve ses bulletins de paie, ses congés, ses demandes d’absence et ses documents de fin de contrat sur son téléphone. Inclus dans RH Pilot, sans coût par compte.",
   alternates: { canonical: "/espace-salarie" },
 };
-const SCREENS = [
-  {
-    image: "/marketing/espace-bulletins.webp",
-    alt: "Liste des bulletins de salaire d’une salariée dans son espace RH Pilot, sur téléphone",
-    title: "Ses bulletins",
-    text: "Chaque mois, un e-mail le prévient. Il ouvre son bulletin depuis son espace et peut télécharger tous ses documents en une fois.",
-  },
-  {
-    image: "/marketing/espace-conges.webp",
-    alt: "Compteurs de congés payés d’une salariée dans son espace RH Pilot",
-    title: "Ses congés",
-    text: "Ses compteurs, repris du dernier bulletin validé, et ce qu’il lui restera après les congés déjà posés.",
-  },
-  {
-    image: "/marketing/espace-absences.webp",
-    alt: "Formulaire de demande d’absence dans l’espace salarié RH Pilot",
-    title: "Ses demandes",
-    text: "Il pose un congé ou déclare un arrêt avec la photo de son avis. Vous validez dans RH Pilot, il voit la réponse.",
-  },
-];
-
 const LAW = [
   {
     title: "Le droit de refuser le bulletin électronique",
     ref: "Code du travail, art. L3243-2",
-    text: "Le salarié peut demander le papier à tout moment, depuis son espace. Son choix est horodaté et pris en compte tout de suite : ses bulletins suivants ne sont plus publiés en ligne.",
+    text: "Le salarié peut demander le papier à tout moment, depuis son espace. Son choix est horodaté et pris en compte tout de suite. Ses bulletins suivants ne sont plus publiés en ligne.",
   },
   {
     title: "L’information avant le premier bulletin",
@@ -46,114 +21,62 @@ const LAW = [
   {
     title: "Cinquante ans de disponibilité",
     ref: "Code du travail, art. D3243-8",
-    text: "Les bulletins restent consultables après le départ du salarié et même si vous quittez RH Pilot. Il peut tout récupérer en une archive ; une fermeture du service serait annoncée trois mois avant.",
+    text: "Les bulletins restent consultables après le départ du salarié et même si vous quittez RH Pilot. Il peut tout récupérer en une archive. Une fermeture du service serait annoncée trois mois avant.",
   },
   {
     title: "Une trace de chaque étape",
     ref: "Journal de l’espace salarié",
-    text: "Mise à disposition, e-mail envoyé, ouverture par le salarié : tout est enregistré. Un document publié n’est jamais modifié ; une correction le remplace et le salarié en est prévenu.",
+    text: "Mise à disposition, e-mail envoyé, ouverture par le salarié, tout est enregistré. Un document publié n’est jamais modifié. Une correction le remplace et le salarié en est prévenu.",
   },
 ];
 
 export default function Page() {
   return (
     <PilotSite section="espace-salarie">
-      <section className={p.section}>
-        <div className={s.wrap}>
-          <h2 className={s.title}>Ce que voit le salarié.</h2>
-          <p className={s.body} style={{ maxWidth: 620 }}>
-            Aucune application à installer. Il reçoit une invitation sur son adresse personnelle, crée son accès et
-            l’utilise depuis son téléphone ou un ordinateur.
-          </p>
-          <div className={e.screens}>
-            {SCREENS.map((screen) => (
-              <figure key={screen.title} className={e.screen}>
-                <div className={e.phone}>
-                  <Image
-                    src={screen.image}
-                    alt={screen.alt}
-                    width={600}
-                    height={1200}
-                    sizes="(max-width: 700px) 70vw, 260px"
-                  />
-                </div>
-                <h3>{screen.title}</h3>
-                <p>{screen.text}</p>
-              </figure>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      <section className={`${p.section} ${p.tint}`}>
-        <div className={`${s.wrap} ${e.split}`}>
+      <div className="native-inner staffStory">
+        <section>
           <div>
-            <h2 className={s.title}>Côté employeur</h2>
-            <p className={s.body}>
-              Une fois la paie du mois validée, « Mettre à disposition » dépose chaque bulletin dans l’espace du
-              salarié. Il reçoit un e-mail, sans le PDF en pièce jointe, et vous voyez qui l’a ouvert.
+            <h2>Côté employeur</h2>
+            <p>
+              Une fois la paie validée, « Mettre à disposition » dépose le bulletin dans l’espace du salarié. Il reçoit
+              un e-mail sans pièce jointe et vous voyez qui a ouvert son bulletin.
             </p>
-            <ul className={p.rows}>
-              <li>
-                <h3>Une invitation depuis la fiche</h3>
-                <p>
-                  Vous saisissez l’adresse personnelle du salarié et l’invitez. Son compte ne donne aucun accès au reste
-                  de RH Pilot.
-                </p>
-              </li>
-              <li>
-                <h3>Les documents de fin de contrat</h3>
-                <p>
-                  Le certificat de travail et le reçu pour solde de tout compte sont produits par RH Pilot ;
-                  l’attestation France Travail se dépose en PDF.
-                </p>
-              </li>
-              <li>
-                <h3>Le papier pour ceux qui le demandent</h3>
-                <p>
-                  Les salariés qui refusent le format électronique sont listés à part, avec le PDF du mois à imprimer.
-                </p>
-              </li>
-            </ul>
           </div>
-          <figure>
-            <div className={e.shot}>
-              <Image
-                src="/marketing/espace-publication.webp"
-                alt="Panneau « Mettre à disposition des salariés » dans la paie de RH Pilot"
-                width={1200}
-                height={326}
-                sizes="(max-width: 960px) 95vw, 640px"
-              />
-            </div>
-          </figure>
-        </div>
-      </section>
+          <div>
+            <h3>Une invitation depuis la fiche</h3>
+            <p>
+              Vous saisissez l’adresse personnelle du salarié et l’invitez. Son compte ne donne aucun accès au reste de
+              RH Pilot.
+            </p>
 
-      <section className={p.section}>
-        <div className={s.wrap}>
-          <h2 className={s.title}>Ce que prévoit le Code du travail</h2>
-          <div className={e.law}>
+            <h3>Les documents de fin de contrat</h3>
+            <p>
+              Le certificat de travail et le reçu pour solde de tout compte sont produits par RH Pilot. L’attestation
+              France Travail se dépose en PDF.
+            </p>
+
+            <h3>Le papier pour ceux qui le demandent</h3>
+            <p>Les salariés qui refusent le format électronique sont listés à part, avec le PDF du mois à imprimer.</p>
+          </div>
+        </section>
+        <section>
+          <h2>La remise des bulletins</h2>
+          <div>
             {LAW.map((item) => (
-              <div key={item.title}>
-                <h3>{item.title}</h3>
-                <span className={e.ref}>{item.ref}</span>
+              <details key={item.title}>
+                <summary>{item.title}</summary>
                 <p>{item.text}</p>
-              </div>
+                <small>{item.ref}</small>
+              </details>
             ))}
           </div>
-        </div>
-      </section>
-
-      <section className={`${s.section} ${s.case}`}>
-        <div className={`${s.wrap} ${s.faqGrid}`}>
+        </section>
+        <section>
           <div>
-            <h2 className={s.title}>Questions fréquentes</h2>
-            <Link href="/questions" className={s.textLink}>
-              Toutes les questions
-            </Link>
+            <h2>Questions fréquentes</h2>
+            <Link href="/questions">Toutes les questions</Link>
           </div>
-          <div className={s.faq}>
+          <div>
             <details>
               <summary>Combien coûte l’espace salarié ?</summary>
               <p>
@@ -171,7 +94,7 @@ export default function Page() {
             <details>
               <summary>Et si un bulletin doit être corrigé ?</summary>
               <p>
-                Vous republiez le bulletin corrigé : il remplace le précédent dans l’espace du salarié, qui reçoit un
+                Vous republiez le bulletin corrigé. Il remplace le précédent dans l’espace du salarié, qui reçoit un
                 e-mail. L’ancienne version reste dans le journal.
               </p>
             </details>
@@ -183,8 +106,8 @@ export default function Page() {
               </p>
             </details>
           </div>
-        </div>
-      </section>
+        </section>
+      </div>
     </PilotSite>
   );
 }

@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { Search } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Input, Label, FieldHint } from "@/components/ui/Field";
-import { Card } from "@/components/ui/Card";
+
 import { checkSiret } from "@/lib/siret";
 
 type SiretResult = {
@@ -123,31 +123,14 @@ export function CreateOrganizationForm() {
   }
 
   return (
-    <Card className="w-full max-w-md">
-      <div className="flex gap-1 rounded-lg bg-surface-subtle p-1">
-        <button
-          type="button"
-          onClick={() => setMode("create")}
-          className={`flex-1 rounded-md py-1.5 text-sm font-medium transition-colors ${
-            mode === "create" ? "bg-white text-ink shadow-sm" : "text-ink-faint hover:text-ink-soft"
-          }`}
-        >
-          Créer une organisation
-        </button>
-        <button
-          type="button"
-          onClick={() => setMode("join")}
-          className={`flex-1 rounded-md py-1.5 text-sm font-medium transition-colors ${
-            mode === "join" ? "bg-white text-ink shadow-sm" : "text-ink-faint hover:text-ink-soft"
-          }`}
-        >
-          Rejoindre une organisation
-        </button>
+    <div className="accessCompany">
+      <div className="accessModes" role="group" aria-label="Votre entreprise">
+        <button type="button" onClick={()=>setMode("create")} aria-pressed={mode==="create"}>Créer un espace</button>
+        <button type="button" onClick={()=>setMode("join")} aria-pressed={mode==="join"}>J’ai une invitation</button>
       </div>
-
       {mode === "join" ? (
         <>
-          <h1 className="mt-6 text-lg font-semibold text-ink">Rejoindre avec une invitation</h1>
+          <h1 className="mt-6 text-lg font-semibold text-ink">Rejoindre une équipe</h1>
           <p className="mt-1.5 text-sm text-ink-soft">
             Si quelqu&apos;un vous a invité·e à rejoindre son organisation, collez ici le lien
             complet reçu par email.
@@ -185,9 +168,9 @@ export function CreateOrganizationForm() {
         </>
       ) : (
         <>
-          <h1 className="mt-6 text-lg font-semibold text-ink">Créez votre espace RH Pilot</h1>
+          <h1 className="mt-6 text-lg font-semibold text-ink">Votre entreprise</h1>
           <p className="mt-1.5 text-sm text-ink-soft">
-            Saisissez le SIRET de votre entreprise. Son nom est repris du répertoire Sirene. RH Pilot est gratuit jusqu&apos;à 3 salariés.
+            Saisissez le SIRET de votre entreprise. Son nom est repris du répertoire Sirene.
           </p>
 
           <form onSubmit={handleSubmit} className="mt-6 flex flex-col gap-5">
@@ -272,6 +255,6 @@ export function CreateOrganizationForm() {
           </form>
         </>
       )}
-    </Card>
+    </div>
   );
 }

@@ -33,7 +33,7 @@ export default function DsnEmployeeForm({ employeeId, initial }: { employeeId: s
   const [state, action] = useFormState<DsnFormState, FormData>(boundAction, undefined);
   return (
     <form action={action} className="space-y-7">
-      <section className="rounded-xl border border-surface-border bg-white p-5">
+      <section id="identite">
         <h2 className="font-semibold text-ink">Identité déclarative</h2><p className="mt-1 text-xs leading-5 text-ink-faint">Le NIR est chiffré avant stockage et n'est jamais réaffiché en clair.</p>
         <div className="mt-4 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
           <Field name="nir" label={initial.hasNir ? "NIR (laisser vide pour conserver la valeur chiffrée)" : "NIR (13 chiffres)"} required={!initial.hasNir} placeholder={initial.hasNir ? "Valeur déjà enregistrée" : "13 chiffres, sans la clé"} />
@@ -42,6 +42,7 @@ export default function DsnEmployeeForm({ employeeId, initial }: { employeeId: s
           <Field name="birthDepartment" label="Département de naissance" defaultValue={initial.birthDepartment} placeholder="34, 2A, 98 ou 99" />
           <Field name="birthCountryCode" label="Pays de naissance" defaultValue={initial.birthCountryCode} placeholder="FR" help="Code ISO 3166-1 alpha-2." />
           <SelectField name="euClassificationCode" label="Codification UE" defaultValue={initial.euClassificationCode} options={[["01","France"],["02","Union européenne"],["03","EEE"],["04","Reste du monde"]]} />
+          <h3 className="dsnGroup">Adresse</h3>
           <Field name="addressLine" label="Adresse" defaultValue={initial.addressLine} />
           <Field name="postalCode" label="Code postal" defaultValue={initial.postalCode} placeholder="34000" />
           <Field name="city" label="Ville" defaultValue={initial.city} />
@@ -49,21 +50,24 @@ export default function DsnEmployeeForm({ employeeId, initial }: { employeeId: s
         </div>
       </section>
 
-      <section className="rounded-xl border border-surface-border bg-white p-5">
-        <h2 className="font-semibold text-ink">Contrat : codes NEODeS</h2><p className="mt-1 text-xs leading-5 text-ink-faint">Les codes déclaratifs doivent correspondre à la nomenclature P26V01 et aux notifications reçues par l’entreprise.</p>
+      <section id="contrat">
+        <h2 className="font-semibold text-ink">Codes du contrat</h2><p className="mt-1 text-xs leading-5 text-ink-faint">Les codes déclaratifs doivent correspondre à la nomenclature P26V01 et aux notifications reçues par l’entreprise.</p>
         <div className="mt-4 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
           <Field name="contractNumber" label="Numéro du contrat" defaultValue={initial.contractNumber} help="Entre 5 et 20 caractères." />
           <SelectField name="contractNatureCode" label="Nature du contrat" defaultValue={initial.contractNatureCode} options={[["01", "CDI de droit privé"], ["02", "CDD de droit privé"]]} help="Un contrat d'apprentissage à durée limitée est un CDD." onChange={(event) => setContractNature(event.target.value)} />
           <SelectField name="publicPolicyCode" label="Dispositif" defaultValue={initial.publicPolicyCode} options={DSN_PUBLIC_POLICIES} onChange={(event) => setPublicPolicy(event.target.value)} />
           {contractNature === "02" && !apprenticeship && <SelectField name="fixedTermReasonCode" label="Motif de recours au CDD" defaultValue={initial.fixedTermReasonCode} options={DSN_FIXED_TERM_REASONS} help="Reprenez le motif indiqué sur le contrat signé." />}
           {apprenticeship && <SelectField name="preparedDiplomaLevel" label="Diplôme préparé par l'apprenti" defaultValue={initial.preparedDiplomaLevel} options={DSN_PREPARED_DIPLOMA_LEVELS} help="Niveau du diplôme ou du titre visé par le contrat d'apprentissage." />}
+          <h3 className="dsnGroup">Classification</h3>
           <Field name="pcsEsecCode" label="PCS-ESE" defaultValue={initial.pcsEsecCode} />
           <Field name="conventionalStatusCode" label="Statut conventionnel" defaultValue={initial.conventionalStatusCode} />
           <Field name="retirementStatusCode" label="Statut retraite complémentaire" defaultValue={initial.retirementStatusCode} />
+          <h3 className="dsnGroup">Temps de travail</h3>
           <Field name="workUnitCode" label="Unité de quotité" defaultValue={initial.workUnitCode} placeholder="10 = heure" />
           <Field name="referenceWorkQuota" label="Quotité de référence" type="number" defaultValue={initial.referenceWorkQuota} />
           <Field name="contractWorkQuota" label="Quotité du contrat" type="number" defaultValue={initial.contractWorkQuota} />
           <Field name="workModalityCode" label="Modalité de travail" defaultValue={initial.workModalityCode} placeholder="10 temps plein, 20 temps partiel" />
+          <h3 className="dsnGroup">Régimes et emploi</h3>
           <SelectField name="baseSchemeSupplementCode" label="Complément régime obligatoire" defaultValue={initial.baseSchemeSupplementCode} options={[["01","Alsace-Moselle"],["02","CAMIEG"],["03","Alsace-Moselle + CAMIEG"],["99","Non applicable"]]} />
           <Field name="sicknessRegimeCode" label="Régime maladie" defaultValue={initial.sicknessRegimeCode} placeholder="200 = régime général" />
           <Field name="workLocationId" label="Lieu de travail" defaultValue={initial.workLocationId} help="Dans le périmètre actuel, utilisez le SIRET de l'établissement employeur." />
@@ -72,6 +76,7 @@ export default function DsnEmployeeForm({ employeeId, initial }: { employeeId: s
           <SelectField name="employmentStatusCode" label="Statut d'emploi" defaultValue={initial.employmentStatusCode} options={[["03","Statutaire"],["04","Non statutaire"],["99","Non concerné"]]} />
           <SelectField name="multipleJobsCode" label="Emplois multiples" defaultValue={initial.multipleJobsCode} options={[["01","Emploi unique"],["02","Emplois multiples"],["03","Situation non connue"]]} />
           <SelectField name="multipleEmployersCode" label="Employeurs multiples" defaultValue={initial.multipleEmployersCode} options={[["01","Employeur unique"],["02","Employeurs multiples"],["03","Situation non connue"]]} />
+          <h3 className="dsnGroup">Accidents du travail</h3>
           <Field name="workAccidentRegimeCode" label="Régime AT/MP" defaultValue={initial.workAccidentRegimeCode} placeholder="200 = régime général" />
           <Field name="workAccidentRiskCode" label="Code risque AT/MP" defaultValue={initial.workAccidentRiskCode} placeholder="Code de votre notification" help="Reprenez exactement le code notifié par la CARSAT/MSA. 999ZZ uniquement avant première notification." />
         </div>

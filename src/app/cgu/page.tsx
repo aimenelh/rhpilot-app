@@ -1,26 +1,12 @@
-import { MarketingHeader } from "@/components/landing/MarketingHeader";
-import { MarketingFooter } from "@/components/landing/MarketingFooter";
-import p from "@/components/landing/InnerPages.module.css";
-import { PageIntro } from "@/components/landing/MarketingPage";
-import { Reveal } from "@/components/landing/Reveal";
+import {LegalDocument} from "@/components/landing/LegalDocument";
 import { LEGAL_VERSIONS } from "@/lib/legalVersions";
 
 export const metadata = { title: "Conditions générales d’utilisation" };
 
 export default function CguPage() {
   return (
-    <div className={p.editorial}>
-      <MarketingHeader />
-      <main id="main-content" className={p.legal}>
-        <PageIntro
-          title="Conditions générales d’utilisation"
-          tone="paper"
-          intro="Les conditions de vente et le contrat de sous-traitance complètent ces conditions pour les organisations clientes."
-        >
-          <p className={p.introNote}>Version du {LEGAL_VERSIONS.cgu.label}</p>
-        </PageIntro>
-        <div className="relative mx-auto max-w-2xl px-6 py-16">
-          <Reveal>
+    <LegalDocument title="Conditions générales d’utilisation" intro="Les conditions de vente et le contrat de sous-traitance complètent ces conditions pour les organisations clientes." version={LEGAL_VERSIONS.cgu.label}>
+
             <div>
               <div className="flex flex-col gap-8 text-[15px] leading-relaxed text-ink-soft">
                 <section>
@@ -140,10 +126,8 @@ export default function CguPage() {
                 </section>
               </div>
             </div>
-          </Reveal>
-        </div>
-      </main>
-      <MarketingFooter />
-    </div>
-  );
+
+
+</LegalDocument>
+);
 }

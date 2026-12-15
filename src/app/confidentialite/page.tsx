@@ -1,10 +1,5 @@
+import {LegalDocument} from "@/components/landing/LegalDocument";
 import Link from "next/link";
-import { MarketingHeader } from "@/components/landing/MarketingHeader";
-import { MarketingFooter } from "@/components/landing/MarketingFooter";
-import p from "@/components/landing/InnerPages.module.css";
-import { PageIntro } from "@/components/landing/MarketingPage";
-import { Reveal } from "@/components/landing/Reveal";
-import { Card } from "@/components/ui/Card";
 
 export const metadata = {
   title: "Politique de confidentialité",
@@ -71,7 +66,7 @@ function Section({
   children: React.ReactNode;
 }) {
   return (
-    <section className="border-t border-surface-border py-10 first:border-t-0 first:pt-0">
+    <section >
       <h2 className="text-xl font-semibold text-ink">{title}</h2>
       <div className="mt-3 flex flex-col gap-3 text-base leading-relaxed text-ink-soft">
         {children}
@@ -82,18 +77,7 @@ function Section({
 
 export default function ConfidentialitePage() {
   return (
-    <div className={p.editorial}>
-      <MarketingHeader />
-      <main id="main-content" className={p.legal}>
-        <PageIntro
-          title="Politique de confidentialité"
-          tone="paper"
-          intro="Quelles données RH Pilot collecte, pourquoi, avec qui elles sont partagées et où elles sont hébergées, prestataire par prestataire."
-        >
-          <p className={p.introNote}>Dernière mise à jour : {LAST_UPDATED}</p>
-        </PageIntro>
-
-        <section className="mx-auto max-w-2xl px-6 py-16">
+    <LegalDocument title="Politique de confidentialité" intro="Quelles données RH Pilot collecte, pourquoi, avec qui elles sont partagées et où elles sont hébergées, prestataire par prestataire." updated={LAST_UPDATED}>
           <Section title="1. Deux rôles distincts">
             <p>
               RH Pilot traite deux catégories de données, avec deux
@@ -168,7 +152,7 @@ export default function ConfidentialitePage() {
             </p>
             <div className="mt-2 flex flex-col gap-4">
               {SUBPROCESSORS.map((p) => (
-                <Card key={p.name} compact>
+                <div key={p.name} className="border-t border-surface-border py-5">
                   <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
                     <p className="font-semibold text-ink">{p.name}</p>
                     <p className="text-xs font-medium uppercase tracking-wide text-ink-faint">
@@ -181,7 +165,7 @@ export default function ConfidentialitePage() {
                   <p className="mt-2 text-sm leading-relaxed text-ink-soft">
                     {p.detail}
                   </p>
-                </Card>
+                </div>
               ))}
             </div>
             <p className="mt-4">
@@ -259,9 +243,7 @@ export default function ConfidentialitePage() {
               .
             </p>
           </Section>
-        </section>
-      </main>
-      <MarketingFooter />
-    </div>
-  );
+
+</LegalDocument>
+);
 }

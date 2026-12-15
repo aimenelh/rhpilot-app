@@ -30,7 +30,7 @@ export const core = `
     </nav>
     <div class="auth row">
       <a href="/sign-in">Connexion</a>
-      <a class="button" href="/sign-up">Créer mon espace</a>
+      <a class="button" href="/sign-up"><span class="fullJoin">Créer mon espace</span><span class="shortJoin">S’inscrire</span></a>
       <button id="hamburger" aria-controls="nav" aria-expanded="false" aria-label="Menu" class="mobileOnly"><i data-icon="menu"></i></button>
     </div>
   </div>

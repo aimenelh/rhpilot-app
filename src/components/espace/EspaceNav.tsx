@@ -2,14 +2,14 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { CalendarDays, FileText, FolderOpen, Sun } from "lucide-react";
+import { Icon } from "@/components/atelier/Studio";
 
 const ITEMS = [
-  { href: "/espace", label: "Accueil", icon: FileText },
-  { href: "/espace/conges", label: "Congés", icon: Sun },
-  { href: "/espace/absences", label: "Absences", icon: CalendarDays },
-  { href: "/espace/documents", label: "Documents", icon: FolderOpen },
-];
+  { href: "/espace", label: "Accueil", icon: "home" },
+  { href: "/espace/conges", label: "Congés", icon: "sun" },
+  { href: "/espace/absences", label: "Absences", icon: "calendar" },
+  { href: "/espace/documents", label: "Documents", icon: "folder" },
+] as const;
 
 function isActive(pathname: string, href: string) {
   return href === "/espace" ? pathname === "/espace" : pathname.startsWith(href);
@@ -19,32 +19,15 @@ function isActive(pathname: string, href: string) {
 export function EspaceNav() {
   const pathname = usePathname() ?? "/espace";
   return (
-    <>
-      <nav aria-label="Espace salarié" className="hidden border-b border-surface-border bg-white sm:block">
-        <div className="mx-auto flex max-w-6xl gap-1 px-6">
-          {ITEMS.map((item) => {
-            const active = isActive(pathname, item.href);
-            return (
-              <Link key={item.href} href={item.href} aria-current={active ? "page" : undefined} className={`-mb-px inline-flex items-center gap-2 border-b-2 px-3 py-3 text-sm font-semibold transition ${active ? "border-brand-primary text-ink" : "border-transparent text-ink-faint hover:text-ink"}`}>
-                <item.icon size={16} strokeWidth={2} /> {item.label}
-              </Link>
-            );
-          })}
-        </div>
-      </nav>
-      <nav aria-label="Espace salarié" className="fixed inset-x-0 bottom-0 z-30 border-t border-surface-border bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur sm:hidden">
-        <div className="grid grid-cols-4">
-          {ITEMS.map((item) => {
-            const active = isActive(pathname, item.href);
-            return (
-              <Link key={item.href} href={item.href} aria-current={active ? "page" : undefined} className={`flex min-h-[58px] flex-col items-center justify-center gap-1 text-[11px] font-semibold ${active ? "text-brand-primary" : "text-ink-faint"}`}>
-                <item.icon size={21} strokeWidth={active ? 2.3 : 1.8} />
-                {item.label}
-              </Link>
-            );
-          })}
-        </div>
-      </nav>
-    </>
+    <nav className="staffNav" aria-label="Espace salarié">
+      <div>
+        {ITEMS.map((item) => (
+          <Link href={item.href} key={item.href} aria-current={isActive(pathname, item.href) ? "page" : undefined}>
+            <Icon name={item.icon} />
+            {item.label}
+          </Link>
+        ))}
+      </div>
+    </nav>
   );
 }

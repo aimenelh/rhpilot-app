@@ -2959,8 +2959,22 @@ export function pilotExperience(host, section, template = "") {
       docs = documentsFor(i);
     return `<div class="office portal ${themes[i % 5][3]}">
  <div class="portalTop"><label>Compte de démo <select id="chair">${whoOptions(i)}</select></label><button data-six="toHR" class="textAction">Côté RH ${icon("arrow")}</button></div>
- <div class="welcome">${loopingLine()}<div><h2>Bonjour ${first(i)}<em>.</em></h2><p>${profiles[i][0]} · ${esc(book.org)}</p>
- <button class="button" data-six="ask">${icon("plus")}Demander un congé</button></div><img class="portalArt" src="/illustrations/personnages/${ROSTER[i][1]}.svg" alt=""></div>
+ <div class="staffDemo">
+  <div class="staffHello"><h2>Bonjour <em>${first(i)}.</em></h2>
+   <button class="staffAction" data-six="ask">${icon("plus")}Demander un congé</button></div>
+  <section class="staffWeek" aria-label="Les sept prochains jours">
+    <div><b>${NOW} – ${NOW + 6} déc.</b><span>Choisir une date</span></div>
+    <div class="staffStrip">${Array.from({ length: 7 }, (_, j) => {
+      const d = NOW + j, q = offAt(i, d);
+      const content = `<small>${dayName(d)}</small><b>${d}</b>`;
+      const today = j === 0 ? 'aria-current="date"' : "";
+      if (q) return `<button ${today} data-six="portal:mine" class="${q.state}" aria-label="${d} décembre · ${q.state === "yes" ? "Validé" : "En attente"}">${content}</button>`;
+      if (j === 0 || !DAYS.includes(d) || !attends(i, d)) return `<span ${today}>${content}</span>`;
+      return `<button data-six="staffDate:${d}" aria-label="Demander le ${d} décembre">${content}</button>`;
+    }).join("")}</div>
+    <div class="staffLegend">${["yes", "wait"].map((state) => own.some((q) => q.state === state && q.a <= NOW + 6 && q.b >= NOW) ? `<span class="${state}">${state === "yes" ? "Validé" : "En attente"}</span>` : "").join("")}</div>
+  </section>
+ </div>
  <div class="pocket">
  <section><div class="row between"><h3>Mes soldes</h3><span>Décembre 2026</span></div>
  ${[0, 1]
@@ -3283,8 +3297,8 @@ export function pilotExperience(host, section, template = "") {
  <aside>${rules ? `<img src="/illustrations/personnages/assise-reflechit.svg" alt=""><button class="textAction" data-view="leave">Consulter les demandes ${icon("arrow")}</button>` : `<h3>Équipe RH</h3>${owners.map((i) => `<div class="row">${portrait(i, 42)}${worker(i)}</div>`).join("")}<p>${localOK ? "Vos essais sont conservés dans cet onglet." : "La sauvegarde locale est indisponible."}</p><button class="textAction" data-op="reset">${icon("reset")}Réinitialiser la démo</button>`}</aside></div></div>`;
   }
   function assistantView() {
-    return `<div class="office helpDesk"><div class="officeTitle"><h2>Le point avec Claire</h2></div>
- <div class="helpLayout"><section><form id="quickSearch"><label for="quickInput">Chercher dans les dossiers, les congés et la paie de décembre</label>
+    return `<div class="office helpDesk"><div class="officeTitle"><h2>Copilote RH</h2></div>
+ <div class="helpLayout demoChat"><section><form id="quickSearch"><label for="quickInput">Chercher dans les dossiers, les congés et la paie de décembre</label>
  <div class="row">${icon("search")}<input id="quickInput" name="q" type="search" placeholder="Nom, tâche, absence…" autocomplete="off"><button type="submit" class="add" aria-label="Rechercher dans la démo">${icon("arrow")}</button></div></form>
  <div class="quickIdeas">${[
    ["Congés", "Congés en attente"],
@@ -3294,7 +3308,7 @@ export function pilotExperience(host, section, template = "") {
    .map(([q, t]) => `<button data-six="quick:${q}">${t} ${icon("arrow")}</button>`)
    .join("")}</div>
  <div id="quickResult" aria-live="polite">${quickResults("Aujourd’hui")}</div>
- <p class="quiet">Le copilote de la démo utilise une recherche locale par mots-clés.</p></section><aside><img alt="" src="/illustrations/personnages/blazer-debout.svg"></aside></div></div>`;
+ <p class="quiet">Le copilote de la démo utilise une recherche locale par mots-clés.</p></section></div></div>`;
   }
   function quickResults(text) {
     const q = matchKey(text.trim()),
@@ -3363,6 +3377,9 @@ export function pilotExperience(host, section, template = "") {
         break;
       case "editPerson":
         editPerson(id);
+        break;
+      case "staffDate":
+        newAbsence(book.chair, id, id);
         break;
       case "ask":
         if (["attendance", "calendar"].includes(view) && inDecember(monthPick) && monthPick > NOW)
@@ -3569,7 +3586,7 @@ export function pilotExperience(host, section, template = "") {
     "espace-salarie": [
       "L’espace salarié",
       "Julie consulte son solde, pose quelques jours et retrouve la réponse de Claire sur son téléphone.",
-      "marche-telephone",
+      "",
     ],
     tarifs: [
       "Les tarifs",
@@ -3936,7 +3953,7 @@ export function pilotExperience(host, section, template = "") {
       r = toLocal(".right .pin"),
       title = toLocal("#headline");
     const tx = rect.width / 2 + title.w / 2,
-      ty = title.y + title.h * 0.85;
+      ty = title.y + title.h * (small() ? 0.93 : 0.85);
     const loop = Math.min(20, 0.27 * title.h);
     geom = { l, r, title, tx, ty, loop, width: rect.width, height: rect.height };
     paintThread(performance.now());
@@ -3952,14 +3969,14 @@ export function pilotExperience(host, section, template = "") {
       b = (amp * impulse.x) / w;
     let d;
     if (small()) {
-      d = `M-2 ${l.y + 14}Q${l.x * 0.6} ${l.y + 18} ${l.x} ${l.y} C${l.x + 25} ${l.y - 48} ${-w * 0.13} ${ty} ${lx} ${ty}`;
+      d = `M-2 ${l.y + 14}Q${l.x * 0.6} ${l.y + 18} ${l.x} ${l.y} C${l.x + 4} ${l.y - 48} ${-w * 0.1} ${ty} ${lx} ${ty}`;
     } else {
       d = `M-2 ${l.y - 20 + a} C${l.x * 0.4} ${l.y + 28 + a} ${l.x * 0.72} ${l.y + 27 + a} ${l.x} ${l.y} Q${(lx + l.x) / 2} ${ty - 14 + a} ${lx} ${ty}`;
     }
     const y = ty + 7;
     d += ` C${lx + title.w * 0.28} ${y + 4 + a * 0.25} ${tx - 52} ${y - 9 + b * 0.2} ${tx} ${y}`;
     if (small()) {
-      d += ` C${w * 1.14} ${y + 8} ${r.x - 20} ${r.y - 58} ${r.x} ${r.y}Q${w - 16} ${r.y + 19} ${w + 3} ${r.y + 7}`;
+      d += ` C${w * 1.1} ${y + 8} ${r.x - 4} ${r.y - 58} ${r.x} ${r.y}Q${w - 16} ${r.y + 19} ${w + 3} ${r.y + 7}`;
     } else {
       const gap = r.x - tx;
       const kx = tx + k * 1.05;

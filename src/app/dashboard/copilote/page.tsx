@@ -4,7 +4,7 @@ import { canUsePayroll } from "@/lib/payrollAccess";
 import { isOrganizationAdmin, taskAccessWhere } from "@/lib/accessPolicy";
 import { ACTIVE_TASK_SCOPE } from "@/lib/activeTaskScope";
 import { prisma } from "@/lib/prisma";
-import { isAiEnabled } from "@/lib/ai";
+
 import { PageTop } from "@/components/atelier/Studio";
 import { AskAboutOrganization } from "@/components/AskAboutOrganization";
 import { dateKey, addDays, asDay } from "@/lib/pilotPlanning";
@@ -35,10 +35,9 @@ export default async function Copilot() {
   const signals = admin ? await getAnomalies(m.organizationId) : [];
   return (
     <>
-      <PageTop title="Copilote RH" icon="compass" />
+      <PageTop title="Copilote RH" icon="chat" />
       <div id="board">
         <AskAboutOrganization
-          firstName={user.firstName || ""}
           signals={signals.map((s) => ({
             title: s.message,
             subtitle: s.link?.label || s.action?.label || "Consulter le dossier",
@@ -46,7 +45,6 @@ export default async function Copilot() {
               s.link?.href ||
               (s.action ? "/dashboard/employees/" + s.action.employeeId + "#lancer-parcours" : "/dashboard/employees"),
           }))}
-          aiEnabled={isAiEnabled()}
           admin={admin}
           payroll={admin && canUsePayroll(m)}
           today={tasks
