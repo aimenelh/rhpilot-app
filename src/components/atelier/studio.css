@@ -730,8 +730,9 @@
   padding: 6px 0;
 }
 .live-studio .studioTour footer {
+  flex-flow: row wrap;
   border-top: 1px solid var(--hair);
-  padding-top: 14px;
+  padding: 14px 0 0;
   margin-top: 18px;
 }
 .live-studio .studioTour .tourNext {
