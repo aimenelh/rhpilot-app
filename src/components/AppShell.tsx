@@ -118,7 +118,7 @@ export function AppShell({
     ["news", "Notifications", "bell", "/dashboard/notifications"],
     ["team", "Équipe RH", "users", "/dashboard/team", admin],
     ["rules", "Règles de congés", "book", "/dashboard/regles", admin],
-    ["help", "Contacter l’équipe", "mail", "/dashboard/help"],
+    ["help", "Aide et contact", "mail", "/dashboard/help"],
   ];
   const active = (href: string) => pathname === href || (href !== "/dashboard" && pathname.startsWith(href + "/"));
   const items = entries.filter((item) => item[4] !== false);
@@ -266,19 +266,14 @@ export function AppShell({
             )}
           </Panel>
         ) : null}
+        {!preview ? (
+          <DiscoveryTour accessRole={accessRole} destinations={items} completed={discoveryTourCompleted} />
+        ) : null}
       </div>
       <Suspense fallback={null}>
         <NavigationProgress />
       </Suspense>
       <FlashToast />
-      {!preview ? (
-        <DiscoveryTour
-          accessRole={accessRole}
-          payrollEnabled={payrollEnabled}
-          userName={name}
-          completed={discoveryTourCompleted}
-        />
-      ) : null}
       <RhNewsToast items={rhNews} />
       <IosInstallHint />
     </>
