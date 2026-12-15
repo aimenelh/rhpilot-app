@@ -1,239 +1,317 @@
 "use client";
-
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Icon, type IconName } from "../atelier/Studio";
-import { TOUR_DONE_VALUE, TOUR_STORAGE_KEY, WELCOME_SEEN_KEY } from "@/lib/tourStorage";
-import { COOKIE_CONSENT_EVENT, hasCookieConsentDecision } from "@/components/CookieConsent";
-import { markDiscoveryTourCompleted } from "@/app/dashboard/tourActions";
-const STORAGE_KEY = "rhpilot_discovery_tour_v1";
-// Ancienne visite en surbrillance : quelqu'un qui l'a terminée ne revoit pas la nouvelle d'office.
-const PREVIOUS_TOUR_KEY = "rhpilot_product_tour_v4";
+import { hasCookieConsentDecision, COOKIE_CONSENT_EVENT } from "../CookieConsent";
+import { markDiscoveryTourCompleted, readDiscoveryProgress } from "@/app/dashboard/tourActions";
+import { stopsFor, nextStep, type Progress } from "./guide";
 export const START_TOUR_EVENT = "rhpilot:start-tour";
-
-// Les liens et les libellés sont ceux du menu autorisé pour le compte.
 type Destination = [string, string, IconName, string, boolean?];
-const descriptions: Record<string, string> = {
-  day: "Sélectionnez un jour de la semaine pour retrouver vos tâches. Les onglets séparent celles qui restent à faire de celles qui sont terminées.",
-  timeline:
-    "Suivez les étapes d’une embauche, d’une visite médicale ou d’un départ. Passez de la chronologie au tableau pour consulter les échéances.",
-  people:
-    "Recherchez un salarié par son nom. Ouvrez sa fiche pour retrouver ses informations, ses parcours et l’historique de son dossier.",
-  calendar: "Choisissez une date pour consulter le détail des échéances du jour et ouvrir les dossiers concernés.",
-  leave:
-    "Ouvrez une demande pour vérifier les dates et les absences déjà prévues dans l’équipe avant de prendre une décision.",
-  docs: "Retrouvez les pièces des dossiers salariés et ouvrez le document qui vous intéresse.",
-  pay: "Choisissez le mois de paie pour retrouver les salariés concernés et ouvrir la saisie des variables.",
-  copilot:
-    "Retrouvez les tâches du jour ou recherchez un salarié. Les résultats renvoient directement aux dossiers que vous pouvez consulter.",
-  settings: "Retrouvez les informations de votre entreprise et les réglages accessibles avec votre compte.",
-  portal: "Vérifiez qui a déjà activé son accès. Ouvrez la fiche d’un salarié pour gérer son invitation.",
-};
-function readStorage(key: string) {
+function read(key: string) {
   try {
     return localStorage.getItem(key);
   } catch {
     return null;
   }
 }
-
-function writeStorage(key: string, value: string) {
+function store(key: string, value: string) {
   try {
     localStorage.setItem(key, value);
-  } catch {
-    // Le produit reste utilisable si le stockage navigateur est indisponible.
-  }
+  } catch {}
 }
-
 export function DiscoveryTour({
   accessRole,
   destinations,
   completed,
+  account,
+  company,
 }: {
   accessRole: string;
   destinations: Destination[];
   completed: boolean;
+  account: string;
+  company: string;
 }) {
-  const pathname = usePathname();
-  const chapters = destinations.filter(([key]) => descriptions[key]);
-  const total = chapters.length + 1;
-  const [index, setIndex] = useState<number | null>(null);
-  const dialogRef = useRef<HTMLDialogElement>(null);
-  const open = useCallback((at = 0) => {
-    writeStorage(WELCOME_SEEN_KEY, "1");
-    setIndex(at);
-  }, []);
-
-  // Ouverture : relance demandée, visite en cours, ou toute première connexion.
-  useEffect(() => {
-    if (!pathname?.startsWith("/dashboard")) return;
-    const params = new URLSearchParams(window.location.search);
-    if (params.get("tour") === "1") {
-      params.delete("tour");
-      const query = params.toString();
-      window.history.replaceState(
-        window.history.state,
-        "",
-        `${window.location.pathname}${query ? `?${query}` : ""}${window.location.hash}`,
-      );
-      open(0);
-      return;
-    }
-    // Déjà vue ou passée sur ce compte, depuis n'importe quel appareil.
-    if (completed) {
-      writeStorage(STORAGE_KEY, TOUR_DONE_VALUE);
-      return;
-    }
-    const stored = readStorage(STORAGE_KEY);
-    if (stored === TOUR_DONE_VALUE) return;
-    if (readStorage(PREVIOUS_TOUR_KEY) === TOUR_DONE_VALUE || readStorage(TOUR_STORAGE_KEY) === TOUR_DONE_VALUE) {
-      writeStorage(STORAGE_KEY, TOUR_DONE_VALUE);
-      return;
-    }
-    const saved = stored === null ? NaN : Number(stored);
-    if (Number.isInteger(saved) && saved > 0 && saved < total) {
-      open(saved);
-      return;
-    }
-    if (pathname === "/dashboard" && !readStorage(WELCOME_SEEN_KEY)) {
-      // Première connexion : on attend la réponse au bandeau cookies, qui couvrirait sinon les boutons.
-      if (hasCookieConsentDecision()) {
-        open(0);
-        return;
-      }
-      const onConsent = () => open(0);
-      window.addEventListener(COOKIE_CONSENT_EVENT, onConsent, { once: true });
-      return () => window.removeEventListener(COOKIE_CONSENT_EVENT, onConsent);
-    }
-  }, [pathname, open, total, completed]);
-
-  useEffect(() => {
-    const onStart = () => open(0);
-    window.addEventListener(START_TOUR_EVENT, onStart);
-    return () => window.removeEventListener(START_TOUR_EVENT, onStart);
-  }, [open]);
-
-  const close = useCallback(() => {
-    writeStorage(STORAGE_KEY, TOUR_DONE_VALUE);
-    writeStorage(TOUR_STORAGE_KEY, TOUR_DONE_VALUE);
-    void markDiscoveryTourCompleted().catch(() => undefined);
-    setIndex(null);
-  }, []);
-
-  const go = useCallback(
-    (next: number) => {
-      if (index === null || next === index || next < 0 || next >= total) return;
-
-      setIndex(next);
-      writeStorage(STORAGE_KEY, String(next));
-    },
-    [index, total],
+  const router = useRouter(),
+    pathname = usePathname(),
+    params = useSearchParams(),
+    query = params.toString();
+  const key = "rhpilot:guide:2:" + account;
+  const [current, change] = useState<string | null>(null),
+    [small, minimize] = useState(false),
+    [facts, setFacts] = useState<Progress | null>(null);
+  const [visited, record] = useState<string[]>(
+      () =>
+        read(key + ":steps")
+          ?.split(",")
+          .filter(Boolean) || [],
+    ),
+    [list, expand] = useState(false);
+  const admin = accessRole === "OWNER" || accessRole === "ADMIN";
+  const steps = useMemo(
+    () =>
+      stopsFor(
+        admin,
+        destinations.map((d) => d[0]),
+        facts,
+      ),
+    [admin, destinations, facts],
   );
-
-  const visible = index !== null;
-  const chapter = index === null ? null : chapters[index];
-  const view = chapter?.[0];
+  const index =
+    current === "end"
+      ? steps.length + 1
+      : nextStep(
+          steps.map((s) => s.key),
+          current,
+        );
+  const step = steps[index - 1],
+    visible = !!current,
+    focus = useRef<HTMLElement>(null);
+  const welcome = params.get("demarrage") === "1",
+    replay = params.get("tour") === "1";
+  const requested = useRef(false);
   useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!visible || !dialog) return;
-    dialog.showModal();
-    return () => dialog.close();
-  }, [visible]);
-
-  useEffect(() => {
-    if (!view) return;
-    const link = document.querySelector<HTMLElement>(`#rail [data-view="${view}"]`);
-    if (!link) return;
-    link.dataset.highlighted = "true";
-    link.scrollIntoView({ block: "nearest", inline: "nearest" });
+    function start() {
+      const saved = read(key);
+      const last = saved?.replace(/^pause:/, "");
+      const next = last && last !== "done" && !welcome && !replay ? last : "start";
+      change(next);
+      minimize(false);
+      expand(false);
+      store(key, next);
+    }
+    const resume = start;
+    window.addEventListener(START_TOUR_EVENT, resume);
+    const saved = read(key);
+    if (welcome || replay) {
+      if (!requested.current) {
+        requested.current = true;
+        const url = new URL(location.href);
+        url.searchParams.delete("tour");
+        url.searchParams.delete("demarrage");
+        window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
+        store(key, "start");
+        record([]);
+        start();
+      }
+    } else {
+      requested.current = false;
+      if (!visible) {
+        if (saved && saved !== "done") {
+          change(saved.replace(/^pause:/, ""));
+          minimize(saved.startsWith("pause:"));
+        } else if (!completed && !saved && pathname === "/dashboard") {
+          if (hasCookieConsentDecision()) start();
+          else window.addEventListener(COOKIE_CONSENT_EVENT, start, { once: true });
+        }
+      }
+    }
     return () => {
-      delete link.dataset.highlighted;
+      window.removeEventListener(START_TOUR_EVENT, resume);
+      window.removeEventListener(COOKIE_CONSENT_EVENT, start);
     };
-  }, [view]);
-
-  if (index === null) return null;
-  const isAdmin = accessRole === "OWNER" || accessRole === "ADMIN";
+  }, [key, welcome, replay, completed, pathname, visible]);
+  useEffect(() => {
+    if (!visible || small) return;
+    let ignore = false;
+    readDiscoveryProgress()
+      .then((p) => {
+        if (!ignore) setFacts(p);
+      })
+      .catch(() => {});
+    return () => {
+      ignore = true;
+    };
+  }, [pathname, query, visible, small, current]);
+  useEffect(() => {
+    store(key + ":steps", visited.join(","));
+  }, [key, visited]);
+  const matches = step && pathname === step.link.split(/[?#]/)[0];
+  useEffect(() => {
+    if (!visible || small || !step) return;
+    const nav = document.querySelector<HTMLElement>(`#rail [data-view="${step.destination}"]`);
+    const hint = matches && step.hint ? document.querySelector<HTMLElement>("#workspace-main " + step.hint) : null;
+    if (nav) nav.dataset.highlighted = "true";
+    if (hint) hint.dataset.guideTarget = "true";
+    const mark = (event: Event) => {
+      if (!step.observe || !(event.target instanceof Element) || !event.target.closest(".liveView,.legacySurface"))
+        return;
+      if (matches && event.target.closest(step.observe))
+        record((old) => (old.includes(step.key) ? old : [...old, step.key]));
+    };
+    document.addEventListener("click", mark);
+    document.addEventListener("change", mark);
+    document.addEventListener("input", mark);
+    return () => {
+      if (nav) delete nav.dataset.highlighted;
+      if (hint) delete hint.dataset.guideTarget;
+      document.removeEventListener("click", mark);
+      document.removeEventListener("change", mark);
+      document.removeEventListener("input", mark);
+    };
+  }, [step, matches, visible, small, pathname, query]);
+  function go(i: number) {
+    const next = i === 0 ? "start" : (steps[i - 1]?.key ?? "end");
+    change(next);
+    minimize(false);
+    expand(false);
+    store(key, next);
+    focus.current?.scrollIntoView({ block: "nearest" });
+  }
+  function pause() {
+    minimize(true);
+    store(key, "pause:" + current);
+    expand(false);
+  }
+  function finish() {
+    store(key, "done");
+    change(null);
+    record([]);
+    expand(false);
+    void markDiscoveryTourCompleted().catch(() => {});
+  }
+  if (!visible) return null;
+  const completedSteps = steps.filter((s) => s.confirmed || visited.includes(s.key)).length;
+  const doneHere = step && (step.confirmed || visited.includes(step.key));
+  const end = current === "end";
   return (
-    <dialog
-      className="studioTour"
-      ref={dialogRef}
-      aria-labelledby="discovery-title"
-      aria-describedby="discovery-text"
-      onCancel={close}
-      onClick={(e) => {
-        if (e.target === e.currentTarget) close();
-      }}
-      onKeyDown={(e) => {
-        if (e.key === "ArrowRight") go(index + 1);
-        if (e.key === "ArrowLeft") go(index - 1);
-      }}
-    >
-      <div>
-        <header>
-          <div className="tourTrail" aria-hidden="true">
-            <div style={{ width: `${((index + 1) * 100) / total}%` }} />
-          </div>
-          <span>
-            {index + 1} / {total}
-          </span>
-          <button type="button" onClick={close} aria-label="Fermer la visite">
-            <Icon name="cross" />
-          </button>
-        </header>
-        <div aria-live="polite" aria-atomic="true">
-          <h2 id="discovery-title">
-            <Icon name={chapter?.[2] || "check"} /> {chapter?.[1] || "Par où commencer ?"}
-          </h2>
-          <p id="discovery-text">
-            {chapter ? descriptions[chapter[0]] : "Vous pourrez revoir cette visite dans Aide et contact."}
-          </p>
-        </div>
-        {chapter ? (
-          chapter[3] !== pathname ? (
-            <Link className="tourOpen" href={chapter[3]} onClick={close}>
-              Ouvrir la rubrique <Icon name="arrow" />
-            </Link>
-          ) : null
-        ) : (
-          <div className="tourActions">
-            {isAdmin ? (
-              <>
-                <Link href="/dashboard/employees/new" onClick={close}>
-                  Ajouter un salarié <Icon name="right" />
-                </Link>
-                <Link href="/dashboard/employees/import" onClick={close}>
-                  Importer un fichier <Icon name="right" />
-                </Link>
-                <Link href="/dashboard/team" onClick={close}>
-                  Inviter l’équipe <Icon name="right" />
-                </Link>
-                <Link href="/dashboard/configuration" onClick={close}>
-                  Vérifier les informations de l’entreprise <Icon name="right" />
-                </Link>
-              </>
-            ) : null}
-            <Link href="/dashboard/events" onClick={close}>
-              Consulter les parcours <Icon name="right" />
-            </Link>
-          </div>
-        )}
-        <footer>
-          {index === 0 ? (
-            <button type="button" onClick={close}>
-              Passer la visite
+    <section className={"fieldGuide" + (small ? " compactGuide" : "")} ref={focus} aria-label="Prise en main">
+      {small ? (
+        <button className="textAction" onClick={() => go(index)}>
+          <Icon name="playCircle" />
+          Reprendre la visite {index > 0 && !end ? `· ${index}/${steps.length}` : ""}
+          <Icon name="right" />
+        </button>
+      ) : (
+        <>
+          <div className="guideRow">
+            <button
+              className="guideSteps"
+              onClick={() => expand(!list)}
+              aria-expanded={list}
+              aria-label="Étapes de la visite"
+            >
+              <Icon name="route" /> {step ? `${index} / ${steps.length}` : "Prise en main"} <Icon name="down" />
             </button>
-          ) : (
-            <button type="button" onClick={() => go(index - 1)}>
-              <Icon name="left" />
-              Précédent
+            <div className="guideLine">
+              {steps.map((s, i) => (
+                <button
+                  key={s.key}
+                  aria-current={index === i + 1 ? "step" : undefined}
+                  aria-label={s.title}
+                  title={s.title}
+                  onClick={() => go(i + 1)}
+                  className={s.confirmed || visited.includes(s.key) ? "checked" : ""}
+                />
+              ))}
+            </div>
+            <button className="guidePause" onClick={pause} title="Réduire la visite">
+              Plus tard
             </button>
-          )}
-          <button type="button" className="tourNext" onClick={() => (chapter ? go(index + 1) : close())}>
-            {chapter ? "Suivant" : "Terminer"} <Icon name={chapter ? "right" : "check"} />
-          </button>
-        </footer>
-      </div>
-    </dialog>
+            <button className="tool" aria-label="Quitter la visite" onClick={finish} title="Quitter la visite">
+              <Icon name="cross" />
+            </button>
+          </div>
+          {list ? (
+            <nav aria-label="Sommaire de la visite" className="guideMap">
+              {steps.map((s, i) => (
+                <button key={s.key} onClick={() => go(i + 1)} aria-current={i + 1 === index ? "step" : undefined}>
+                  <Icon name={s.confirmed || visited.includes(s.key) ? "check" : s.icon} />
+                  {s.title}
+                </button>
+              ))}
+            </nav>
+          ) : null}
+          <div className="guideBody">
+            <div aria-live="polite">
+              <h2>
+                {step?.title || (end ? "Votre visite est terminée" : "Bienvenue chez " + company)}
+                {doneHere ? (
+                  <span aria-label="Étape réalisée" role="img">
+                    <Icon name="check" />
+                  </span>
+                ) : null}
+              </h2>
+              <p>
+                {step?.body ||
+                  (end
+                    ? `${completedSteps} sur ${steps.length} étapes réalisées. Retrouvez cette visite dans Aide et contact.`
+                    : admin
+                      ? "Vérifiez votre entreprise, ajoutez un salarié puis suivez son premier parcours. Vous pouvez reprendre la visite à tout moment."
+                      : "Repérez les échéances de la semaine et suivez les parcours de votre équipe. Vous pouvez reprendre la visite à tout moment.")}
+              </p>
+            </div>
+            <div className="guideActions">
+              {index > 0 ? (
+                <button className="tool" aria-label="Étape précédente" onClick={() => go(index - 1)}>
+                  <Icon name="left" />
+                </button>
+              ) : null}
+              {step ? (
+                <>
+                  {step.key === "staff" && admin && !facts?.employeeId && pathname !== "/dashboard/employees/import" ? (
+                    <Link className="textAction" href="/dashboard/employees/import">
+                      Importer
+                    </Link>
+                  ) : null}
+                  {!matches ? (
+                    <Link className={doneHere ? "textAction" : "add"} href={step.link}>
+                      {step.action}
+                      <Icon name="arrow" />
+                    </Link>
+                  ) : step.hint && !doneHere ? (
+                    <button
+                      className="textAction"
+                      onClick={() => {
+                        const el =
+                          document.querySelector<HTMLElement>("[data-guide-target]") ||
+                          (step.hint && document.querySelector<HTMLElement>("#workspace-main " + step.hint));
+                        if (el) {
+                          if (el instanceof HTMLDetailsElement) el.open = true;
+                          el.scrollIntoView({ block: "center" });
+                          const control = el.matches("input, select, button, textarea, a")
+                            ? el
+                            : el.querySelector<HTMLElement>("button, input, select, textarea, summary, a");
+                          control?.focus({ preventScroll: true });
+                        } else if (step.link.includes("#")) router.push(step.link);
+                        else expand(true);
+                      }}
+                    >
+                      Me repérer
+                    </button>
+                  ) : null}
+                  <button className={doneHere || matches ? "add" : "textAction"} onClick={() => go(index + 1)}>
+                    {doneHere || matches ? "Suivant" : "Passer"}
+                    <Icon name="right" />
+                  </button>
+                </>
+              ) : end ? (
+                <button
+                  className="add"
+                  onClick={() => {
+                    finish();
+                    router.push("/dashboard");
+                  }}
+                >
+                  Terminer
+                  <Icon name="check" />
+                </button>
+              ) : (
+                <>
+                  <button className="textAction" onClick={finish}>
+                    Passer la visite
+                  </button>
+                  <button className="add" onClick={() => go(1)}>
+                    Commencer
+                    <Icon name="arrow" />
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
+        </>
+      )}
+    </section>
   );
 }

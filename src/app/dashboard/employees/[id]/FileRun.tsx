@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
+import { ArchiveEventButton } from "../../events/[id]/ArchiveEventButton";
 import { Face, Icon, Meter, dateText, symbol, theme } from "@/components/atelier/Studio";
 import { Panel } from "@/components/atelier/Panel";
 import {
@@ -19,6 +19,7 @@ import { scheduleStages } from "../../events/schedule";
 type Track = Omit<Journey, "stages"> & { stages: Array<Stage & { owner: string | null }> };
 export function FileRun({
   rows,
+  tools,
   initial,
   taskId,
   today,
@@ -26,6 +27,7 @@ export function FileRun({
   admin,
 }: {
   rows: Track[];
+  tools?: Record<string, React.ReactNode>;
   initial?: string;
   taskId?: string;
   today: string;
@@ -43,7 +45,17 @@ export function FileRun({
   const row = rows.find((r) => r.id === route) || rows.find((r) => r.stages.some((t) => !closedStage(t))) || rows[0];
   const stages = row.stages.filter((s) => s.status !== "CANCELLED");
   const t = stages.find((s) => s.id === item) || stages.find((s) => !closedStage(s)) || stages[0];
-  const url = "/dashboard/events/" + row.id;
+  const [opened, open] = useState<string | null>(null);
+  const target = row.stages.find((s) => s.id === opened);
+  const cancelled = row.stages.filter((s) => s.status === "CANCELLED");
+  useEffect(() => {
+    const id = window.location.hash.match(/^#task-(.+)$/)?.[1];
+    if (id && row.stages.some((s) => s.id === id)) {
+      pick(id);
+      open(id);
+      history.replaceState(history.state, "", location.pathname + location.search);
+    }
+  }, [row]);
   const changes = date && t ? shiftPreview(stages, t, date, linked) : [];
   const warning = changes.length ? validateShift(changes, today) : "";
   const reset = () => {
@@ -72,7 +84,8 @@ export function FileRun({
   async function check(stage: Stage) {
     if (busy || changes.length) return;
     if (stage.proof) {
-      router.push(url + "#task-" + stage.id);
+      pick(stage.id);
+      open(stage.id);
       return;
     }
     setBusy(true);
@@ -174,9 +187,23 @@ export function FileRun({
             Ajouter une étape
           </button>
         ) : null}
-        <Link className="addStep" href={url}>
-          Parcours complet <Icon name="arrow" />
-        </Link>
+        {cancelled.length ? (
+          <details className="stepCancelled">
+            <summary>Étapes annulées · {cancelled.length}</summary>
+            {cancelled.map((s) => (
+              <button type="button" className="textAction" key={s.id} onClick={() => open(s.id)}>
+                {s.label}
+                <Icon name="right" />
+              </button>
+            ))}
+          </details>
+        ) : null}
+        {admin ? (
+          <details className="stepMore">
+            <summary>Options du parcours</summary>
+            <ArchiveEventButton eventId={row.id} />
+          </details>
+        ) : null}
       </section>
       {t ? (
         <section className="detailsSide" aria-label="Étape sélectionnée">
@@ -279,10 +306,10 @@ export function FileRun({
                 <button className="confirm" onClick={() => check(t)} disabled={busy}>
                   {t.proof ? "Vérifier la pièce" : closedStage(t) ? "Rouvrir l’étape" : "Marquer comme terminée"}
                 </button>
-                <Link href={url + "#task-" + t.id} className="editInFile">
+                <button onClick={() => open(t.id)} className="editInFile">
                   <Icon name={admin ? "pen" : "file"} />
-                  {admin ? "Modifier" : "Détail"}
-                </Link>
+                  {admin ? "Options de l’étape" : "Détails"}
+                </button>
               </div>
             </>
           )}
@@ -290,6 +317,11 @@ export function FileRun({
       ) : (
         <p className="quiet">Aucune étape active.</p>
       )}
+      {target && tools?.[target.id] ? (
+        <Panel title={target.label} onClose={() => open(null)}>
+          {tools[target.id]}
+        </Panel>
+      ) : null}
       {mode ? (
         <Panel title={mode === "new" ? "Ajouter une étape" : "Responsable"} onClose={() => show(null)}>
           <TaskEditor

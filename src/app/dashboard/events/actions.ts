@@ -154,6 +154,11 @@ async function persistTaskStatus(taskId: string, formData: FormData, quick = fal
   return task.employeeEventId;
 }
 
+export async function updateStepInFile(taskId:string,formData:FormData){
+  await persistTaskStatus(taskId,formData);
+  revalidatePath("/dashboard","layout");
+}
+
 export async function updateTaskStatus(taskId: string, formData: FormData) {
   const employeeEventId = await persistTaskStatus(taskId, formData);
   redirect(
@@ -368,7 +373,9 @@ export async function addCustomTask(employeeEventId: string, formData: FormData)
  */
 export async function moveTask(taskId: string, direction: "up" | "down") {
   const membership = await getCurrentMembership();
-  if (!membership) throw new Error("Non authentifié ou aucune organisation active");
+  if (!membership || !isOrganizationAdmin(membership) || !["up", "down"].includes(direction)) {
+    throw new Error("Action non autorisée.");
+  }
 
   const task = await prisma.task.findFirst({
     where: { id: taskId, organizationId: membership.organizationId, ...ACTIVE_TASK_SCOPE },
@@ -391,6 +398,7 @@ export async function moveTask(taskId: string, direction: "up" | "down") {
     prisma.task.update({ where: { id: swapWith.id }, data: { stepOrder: task.stepOrder } }),
   ]);
 
+  revalidatePath("/dashboard/employees/[id]","page");
   revalidatePath(`/dashboard/events/${task.employeeEventId}`);
 }
 
@@ -485,6 +493,7 @@ export async function updateCustomTask(taskId: string, formData: FormData) {
 
   await prisma.$transaction(operations);
 
+  revalidatePath("/dashboard/employees/[id]","page");
   revalidatePath(`/dashboard/events/${task.employeeEventId}`);
   revalidatePath("/dashboard/configuration");
 }
@@ -548,6 +557,7 @@ export async function deleteCustomTask(taskId: string, rememberForFuture: boolea
 
   await prisma.$transaction(operations);
 
+  revalidatePath("/dashboard/employees/[id]","page");
   revalidatePath(`/dashboard/events/${task.employeeEventId}`);
   revalidatePath("/dashboard/configuration");
 }

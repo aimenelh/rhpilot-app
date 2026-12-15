@@ -123,6 +123,8 @@ export function AppShell({
   const active = (href: string) => pathname === href || (href !== "/dashboard" && pathname.startsWith(href + "/"));
   const items = entries.filter((item) => item[4] !== false);
   const main =
+    pathname === "/dashboard/calendar/presences" ||
+    /^\/dashboard\/payroll\/(?!dsn$|social-test$)[^/]+$/.test(pathname) ||
     pathname === "/dashboard/regles" ||
     items.some((item) => item[3] === pathname) ||
     /^\/dashboard\/employees\/(?!new$|import$|archives$)[^/]+$/.test(pathname);
@@ -203,6 +205,18 @@ export function AppShell({
                 </div>
               </nav>
               <main id="workspace-main" className="desk" tabIndex={-1}>
+                {!preview ? (
+                  <Suspense fallback={null}>
+                    <DiscoveryTour
+                      key={assistantSummary.membershipId}
+                      account={assistantSummary.membershipId}
+                      company={organizationName}
+                      accessRole={accessRole}
+                      destinations={items}
+                      completed={discoveryTourCompleted}
+                    />
+                  </Suspense>
+                ) : null}
                 {demoExpiresAt && expiry ? (
                   <p className="studioNotice">Données de démonstration actives · purge automatique dans {expiry}</p>
                 ) : null}
@@ -252,6 +266,19 @@ export function AppShell({
                   ) : null}
                 </div>
                 <div className="studioLinks">
+                  {!preview ? (
+                    <button
+                      type="button"
+                      className="guideReplay"
+                      onClick={() => {
+                        close();
+                        window.dispatchEvent(new Event("rhpilot:start-tour"));
+                      }}
+                    >
+                      <Icon name="playCircle" />
+                      Visite guidée <Icon name="right" />
+                    </button>
+                  ) : null}
                   {[...(panel === "menu" ? items : items.filter((i) => i[0] === "settings")), ...secondary]
                     .filter((i) => i[4] !== false)
                     .map(([id, label, icon, href]) => (
@@ -265,9 +292,6 @@ export function AppShell({
               </>
             )}
           </Panel>
-        ) : null}
-        {!preview ? (
-          <DiscoveryTour accessRole={accessRole} destinations={items} completed={discoveryTourCompleted} />
         ) : null}
       </div>
       <Suspense fallback={null}>

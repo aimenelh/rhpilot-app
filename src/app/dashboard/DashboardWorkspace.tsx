@@ -192,7 +192,7 @@ export function DashboardWorkspace(props: DashboardWorkspaceProps) {
           <CompleteDashboardTask id={t.id} label={t.label} />
         ) : (
           <Link
-            href={"/dashboard/events/" + t.eventId + "#task-" + t.id}
+            href={href+"#task-"+t.id}
             aria-label={"Ouvrir le parcours · " + t.label}
             className="studioProof"
           >
@@ -395,12 +395,7 @@ export function DashboardWorkspace(props: DashboardWorkspaceProps) {
               </aside>
             )}
           </div>
-          {onboarding ? (
-            <details className="studioSetup" open={!props.employeeCount}>
-              <summary>Configuration de l’espace</summary>
-              {onboarding}
-            </details>
-          ) : null}
+          {onboarding}
         </div>
       </div>
       {panel ? (

@@ -114,7 +114,7 @@ export function CreateOrganizationForm() {
         throw new Error(data.error ?? "Une erreur est survenue");
       }
 
-      router.refresh();
+      window.location.replace("/dashboard?demarrage=1");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Une erreur est survenue");
     } finally {

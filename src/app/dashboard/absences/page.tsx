@@ -1,5 +1,6 @@
 import { dateKey, asDay } from "@/lib/pilotPlanning";
-import { absenceCount, type LeaveSpan } from "@/lib/absenceCoverage";
+import { absenceCount } from "@/lib/absenceCoverage";
+import type { PresenceLeave } from "@/lib/presence";
 import { redirect } from "next/navigation";
 import { getCurrentMembership } from "@/lib/auth";
 import { isOrganizationAdmin } from "@/lib/accessPolicy";
@@ -15,7 +16,11 @@ function isAdmin(role: string) {
   return role === "OWNER" || role === "ADMIN";
 }
 
-export default async function AbsencesPage({ searchParams }: { searchParams: { demande?: string; vue?:string; date?:string } }) {
+export default async function AbsencesPage({
+  searchParams,
+}: {
+  searchParams: { demande?: string; vue?: string; date?: string };
+}) {
   const membership = await getCurrentMembership();
   if (!membership) redirect("/dashboard");
   if (!isOrganizationAdmin(membership)) redirect("/dashboard");
@@ -33,7 +38,7 @@ export default async function AbsencesPage({ searchParams }: { searchParams: { d
       select: { id: true, status: true, fileName: true, mimeType: true, sizeBytes: true, rejectionReason: true },
     },
   };
-  const [staff, recent, requested] = await Promise.all([
+  const [staff, recent, requested, milestones] = await Promise.all([
     prisma.employee.findMany({
       where: { organizationId: membership.organizationId, deletedAt: null },
       select: { id: true, firstName: true, lastName: true, position: true, hireDate: true, contractEndDate: true },
@@ -46,6 +51,12 @@ export default async function AbsencesPage({ searchParams }: { searchParams: { d
       take: 500,
     }),
     selected ? prisma.absence.findFirst({ where: { ...scope, id: selected }, include: detail }) : Promise.resolve(null),
+    searchParams.vue === "planning"
+      ? prisma.employeeEvent.findMany({
+          where: { organizationId: membership.organizationId, deletedAt: null, employee: { deletedAt: null } },
+          select: { id: true, employeeId: true, triggerDate: true, eventTemplate: { select: { label: true } } },
+        })
+      : Promise.resolve([]),
   ]);
   const employees = staff.map(({ hireDate, contractEndDate, ...person }) => ({
     ...person,
@@ -61,6 +72,8 @@ export default async function AbsencesPage({ searchParams }: { searchParams: { d
       : await prisma.absence.findMany({
           where: { ...scope, status: { not: "REJECTED" } },
           select: {
+            id: true,
+            type: true,
             employeeId: true,
             startDate: true,
             endDate: true,
@@ -69,7 +82,7 @@ export default async function AbsencesPage({ searchParams }: { searchParams: { d
             status: true,
           },
         });
-  const coverage: LeaveSpan[] = entries
+  const coverage: PresenceLeave[] = entries
     .filter((item) => item.status !== "REJECTED")
     .map((item) => {
       const returned =
@@ -79,6 +92,8 @@ export default async function AbsencesPage({ searchParams }: { searchParams: { d
         item.returnDate <= item.endDate;
       const last = returned ? new Date(item.returnDate!.getTime() - 86400000) : item.endDate;
       return {
+        id: item.id,
+        type: item.type,
         employeeId: item.employeeId,
         start: item.startDate.toISOString().slice(0, 10),
         end: last.toISOString().slice(0, 10),
@@ -150,7 +165,7 @@ export default async function AbsencesPage({ searchParams }: { searchParams: { d
     today: absenceCount(employees, coverage, dateKey(now)).absent,
     pending: coverage.filter((entry) => !entry.approved).length,
     justificationAttention: absences.filter((absence) => {
-      if (!absence.justificationRequired) return false;
+      if (!absence.justificationRequired || absence.status === "REJECTED") return false;
       const latest = absence.justifications[0];
       return !latest || latest.status !== "VALIDATED";
     }).length,
@@ -163,16 +178,24 @@ export default async function AbsencesPage({ searchParams }: { searchParams: { d
   };
 
   return (
-      <AbsencesWorkspace
-        key={[selected,searchParams.vue,searchParams.date].join("-")}
-        view={searchParams.vue}
-        initialDay={searchParams.date}
-        employees={employees}
-        initialId={requested?.id}
-        coverage={coverage}
-        absences={normalized}
-        isAdmin={isAdmin(membership.accessRole)}
-        initialStats={initialStats}
-      />
+    <AbsencesWorkspace
+      key={[selected, searchParams.vue, searchParams.date].join("-")}
+      view={searchParams.vue}
+      initialDay={searchParams.date}
+      employees={employees}
+      initialId={requested?.id}
+      markers={milestones
+        .filter((m) => !/absence|congé|arrêt/i.test(m.eventTemplate.label))
+        .map((m) => ({
+          id: m.id,
+          day: dateKey(m.triggerDate),
+          employeeId: m.employeeId,
+          label: m.eventTemplate.label,
+        }))}
+      coverage={coverage}
+      absences={normalized}
+      isAdmin={isAdmin(membership.accessRole)}
+      initialStats={initialStats}
+    />
   );
 }

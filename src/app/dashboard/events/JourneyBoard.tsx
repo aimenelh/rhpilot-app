@@ -600,8 +600,8 @@ export function StageReview({
           <p>{blocked || "Consultation du parcours"}</p>
         )}
         {message && <p role="alert">{message}</p>}
-        <Link className="jb-more" href={`/dashboard/events/${row.id}`}>
-          Ouvrir le parcours complet <ArrowRight size={15} />
+        <Link className="jb-more" href={`/dashboard/employees/${row.person}?parcours=${row.id}&etape=${stage.id}`}>
+          Voir l’étape dans la fiche <ArrowRight size={15} />
         </Link>
       </article>
     </dialog>

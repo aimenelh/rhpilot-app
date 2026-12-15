@@ -1,3 +1,4 @@
+import {Icon,PageTop} from "@/components/atelier/Studio";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { AlertTriangle, ArrowLeft, ArrowRight, CheckCircle2, ExternalLink, FileText } from "lucide-react";
@@ -315,28 +316,19 @@ export default async function PayrollPeriodPage({ params, searchParams }: { para
   });
 
   return (
-    <div className="mx-auto max-w-7xl">
-      <Link href="/dashboard/payroll" className="inline-flex items-center gap-2 text-sm font-medium text-ink-soft transition hover:text-ink"><ArrowLeft size={16} /> Paie</Link>
-
-      <header className="mt-4 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-        <div>
-          <h1 className="text-3xl font-semibold tracking-tight text-ink">Paie de {monthLabel.toLocaleLowerCase("fr-FR")}</h1>
-          <p className="mt-1.5 text-sm text-ink-soft">{statusLine}</p>
-        </div>
-        <nav aria-label="Étapes du mois" className="flex overflow-x-auto rounded-xl border border-surface-border bg-white p-1">
-          {TABS.map(([code, label]) => {
-            const active = tab === code;
-            return (
-              <Link key={code} href={href({ tab: code })} aria-current={active ? "page" : undefined} className={`inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-lg px-4 text-sm font-semibold transition ${active ? "bg-ink text-white" : "text-ink-soft hover:bg-surface-subtle hover:text-ink"}`}>
-                {tabDone[code] && !active ? <CheckCircle2 size={15} className="text-accent-teal" /> : null}{label}
-              </Link>
-            );
-          })}
-        </nav>
-      </header>
-
+    <><PageTop title="Paie" icon="file">
+     <Link className="textAction" href={"/dashboard/payroll?periode="+period.id}><Icon name="left"/>Variables du mois</Link>
+     </PageTop>
+     <div id="board"><div className="office payroll monthDetail">
+      <div className="officeTitle"><h2>{capitalize(MONTHS[period.month-1])} <em>{period.year}</em></h2>
+      <Link href="/dashboard/payroll?vue=mois" className="textAction">Changer de mois <Icon name="history"/></Link></div>
+      <nav className="tabs sixTabs studioScroll" aria-label="Étapes du mois">
+      {TABS.map(([code,label],i)=><Link className="studioTab" key={code} href={href({tab:code})} aria-current={tab===code?"page":undefined}>{tabDone[code]?<Icon name="check"/>:<span>{i+1}.</span>}{label}</Link>)}
+      </nav>
+      <div className="payStepCaption"><b>{tab==="saisie"?"Renseignez les éléments du mois":tab==="controle"?"Vérifiez les données avant le calcul":tab==="bulletins"?"Relisez les bulletins avant diffusion":"Préparez la déclaration"}</b><span>{statusLine}</span></div>
+       <div className="studioNative payDetail">
       {tab === "saisie" ? (
-        <section className="mt-5 overflow-hidden rounded-2xl border border-surface-border bg-white">
+        <section className="entrySheet">
           <div className="flex flex-col gap-3 border-b border-surface-border px-3 pt-3 sm:flex-row sm:items-end sm:justify-between">
             <nav aria-label="Saisie" className="flex overflow-x-auto">
               {SUB_TABS.map(([code, label]) => {
@@ -544,6 +536,6 @@ export default async function PayrollPeriodPage({ params, searchParams }: { para
           </div>
         </div>
       </details>
-    </div>
+    </div></div></div></>
   );
 }

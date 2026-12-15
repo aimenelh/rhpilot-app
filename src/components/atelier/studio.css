@@ -631,134 +631,624 @@
   color: var(--red);
   background: var(--wash);
 }
-.live-studio .studioTour {
-  inset: auto 32px 32px auto;
+.live-studio .rosterTabs {
+  border-bottom: 1px solid var(--hair);
+  gap: 8px;
+  margin-bottom: 19px;
+}
+.live-studio .rosterTabs .calendarTabs {
+  border: 0;
   margin: 0;
-  width: min(390px, calc(100vw - 24px));
-  max-width: none;
-  max-height: calc(100dvh - 40px);
-  border: 1px solid var(--hair);
-  border-radius: 12px;
-  padding: 0;
-  font: inherit;
-  color: var(--ink);
-  background: #fff;
-  box-shadow: 0 16px 70px #191a1d1c;
+  gap: 20px;
 }
-.live-studio .studioTour::backdrop {
-  background: rgb(25 26 29 / 10%);
+.live-studio .rosterTabs .studioTab,
+.live-studio .studioScroll[aria-label="Congés et absences"] a.studioTab {
+  gap: 7px;
+  display: inline-flex;
+  align-items: center;
 }
-.live-studio .studioTour > div {
-  padding: 16px 22px 20px;
+.live-studio .rosterTabs .studioTab {
+  height: 48px;
 }
-.live-studio .studioTour :is(header, footer, h2, button, a) {
+.live-studio .studioScroll[aria-label="Congés et absences"] a.studioTab {
+  margin-left: auto;
+  height: auto;
+}
+.live-studio .rosterTabs .tool i {
+  width: 7px;
+  height: 7px;
+  border-radius: 100%;
+  background: var(--red);
+}
+.live-studio .monthModes {
+  position: relative;
+  font-size: 14px;
+  z-index: 2;
+}
+.live-studio .monthModes summary {
   display: flex;
   align-items: center;
-  gap: 8px;
+  cursor: pointer;
+  gap: 4px;
+  list-style: none;
 }
-.live-studio .studioTour :is(footer, .tourActions a) {
-  justify-content: space-between;
-}
-.live-studio .studioTour header {
-  font-size: 12px;
-  color: var(--grey);
-  font-variant-numeric: tabular-nums;
-  gap: 14px;
-}
-.live-studio .studioTour .tourTrail {
-  height: 2px;
-  flex: 1;
-  background: var(--hair);
-}
-.live-studio .studioTour .tourTrail div {
-  height: 100%;
-  background: var(--red);
-  position: relative;
-}
-.live-studio .studioTour .tourTrail div::after {
-  content: "";
+.live-studio .monthModes > div {
   position: absolute;
-  right: -3px;
-  top: -3px;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--red);
+  background: white;
+  top: calc(100% + 6px);
+  right: 0;
+  border: 1px solid var(--hair);
+  border-radius: 8px;
+  min-width: 170px;
+  padding: 5px;
+  box-shadow: 0 10px 24px #191a1d10;
 }
-.live-studio .studioTour h2 {
-  font: 500 30px/1.1 var(--serif);
-  letter-spacing: -0.04em;
-  margin: 19px 0 8px;
-  gap: 12px;
+.live-studio .monthModes a {
+  display: block;
+  padding: 7px 10px;
+  border-radius: 5px;
 }
-.live-studio .studioTour h2 .ico {
+.live-studio .monthModes a:hover,
+.live-studio .monthModes [aria-current] {
+  background: var(--wash);
   color: var(--red);
-  width: 22px;
-  height: 22px;
-  margin-top: -3px;
 }
-.live-studio .studioTour p {
-  font-size: 15px;
-  line-height: 1.55;
+.live-studio .rosterControls,
+.live-studio .inboxViews {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  align-items: center;
+  font-size: 14px;
+  margin-bottom: 14px;
 }
-.live-studio .studioTour :is(button, a) {
+.live-studio .rosterControls :is(select, input:not([type="checkbox"])) {
+  padding: 7px 9px;
+  border: 1px solid var(--hair);
+  border-radius: 6px;
+  max-width: 100%;
+  background: white;
+}
+.live-studio .rosterControls label {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.live-studio .inboxViews {
+  gap: 4px;
+  margin: 4px 0 12px;
+}
+.live-studio .inboxViews button {
+  padding: 6px 10px;
+  border-radius: 6px;
+  color: var(--grey);
   font-size: 14px;
   font-weight: 550;
-  min-height: 38px;
 }
-.live-studio .studioTour header button {
-  justify-content: center;
-  width: 32px;
-  min-height: 32px;
-  margin-right: -6px;
+.live-studio .inboxViews button[aria-pressed="true"] {
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--hair);
 }
-.live-studio .studioTour :is(button, a):hover {
-  color: var(--red);
+.live-studio .rosterSheet .offSlot span {
+  background: var(--off);
+  border-color: var(--off);
+  gap: 4px;
 }
-.live-studio .studioTour .tourOpen {
+.live-studio .rosterSheet .offSlot.wait span {
+  background: var(--tintOff);
+  color: var(--off);
+  border-color: var(--off);
+}
+.live-studio .rosterSheet .offSlot span b {
+  font:
+    650 11px/1 var(--font-dm-sans),
+    sans-serif;
+  color: inherit;
+}
+.live-studio .rosterSheet .rosterCell.freeSlot {
+  cursor: crosshair;
+}
+.live-studio .leave-PATERNITY {
+  --bar: #6045b1;
+  --pale: #eee8ff;
+  --tint: #6045b1;
+}
+.live-studio .rosterSheet .dayLabels {
+  position: sticky;
+  top: 0;
+  background: #fff;
+  z-index: 2;
+}
+.live-studio .rosterSheet .totals {
+  background: white;
+}
+.live-studio .summaryStaff + .textAction {
+  margin-top: 15px;
+}
+.live-studio .monthModes summary::-webkit-details-marker {
+  display: none;
+}
+@media (max-width: 740px) {
+  .live-studio .rosterTabs .calendarTabs {
+    gap: 12px;
+  }
+  .live-studio .rosterTabs .studioTab,
+  .live-studio .monthModes summary {
+    font-size: 13px;
+    gap: 4px;
+  }
+  .live-studio .rosterSheet .offSlot span {
+    gap: 1px;
+  }
+  .live-studio .rosterSheet .offSlot span .ico {
+    width: 13px;
+  }
+  .live-studio .rosterSheet .offSlot span b {
+    font-size: 10px;
+  }
+  .live-studio .inboxViews button {
+    font-size: 13px;
+    padding: 7px;
+  }
+}
+@media (max-width: 420px) {
+  .live-studio .rosterTabs .studioTab .ico,
+  .live-studio .rosterSheet .offSlot span .ico {
+    display: none;
+  }
+}
+
+.live-studio .stageTools {
+  font-size: 14px;
+}
+.live-studio .stageTools section + section {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--hair);
+}
+.live-studio #workspace .stageTools section h3 {
+  font:
+    650 15px/1.35 var(--font-dm-sans),
+    sans-serif;
+  letter-spacing: -0.02em;
+  margin: 0 0 9px;
+}
+.live-studio #workspace .studioModal:has(.stageTools) h2 {
+  font-size: 26px;
+  letter-spacing: -0.035em;
+  line-height: 1.16;
+}
+.live-studio .stageTools .textAction {
+  margin-top: 12px;
+}
+.live-studio .stepOrder,
+.live-studio .stageDoc {
+  gap: 8px;
+  margin-top: 12px;
+}
+.live-studio .stageDoc a {
+  margin-top: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.live-studio .stageDoc small,
+.live-studio .stepOrder span {
+  margin-right: auto;
+  white-space: nowrap;
+  color: var(--grey);
+}
+.live-studio .stepMore,
+.live-studio .stepCancelled {
+  margin-top: 16px;
+  color: var(--grey);
+  font-size: 14px;
+}
+.live-studio .stepCancelled button,
+.live-studio .stepMore button {
+  display: flex;
   margin-top: 8px;
+}
+.live-studio .stepMore summary,
+.live-studio .stepCancelled summary {
+  cursor: pointer;
+}
+.live-studio .stageTools form button:disabled {
+  opacity: 0.42;
+}
+.live-studio .stageTools .rotate-180 {
+  transform: rotate(180deg);
+}
+.live-studio .fieldGuide {
+  padding: 10px clamp(18px, 3vw, 48px) 20px;
+  background: #fff9f5;
+  border-bottom: 1px solid #efdfd6;
+  font-size: 14px;
+  min-width: 0;
+}
+.live-studio .fieldGuide.compactGuide {
+  padding-block: 11px;
+}
+.live-studio
+  :is(
+    .guideRow,
+    .guideBody,
+    .guideActions,
+    .guideStartLinks,
+    .guideReplay,
+    .fieldGuide h2,
+    .guideSteps,
+    .guideLine,
+    .guideMap button
+  ) {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.live-studio .fieldGuide .guideSteps {
+  margin: 0;
+  font-weight: 600;
+  gap: 6px;
+}
+.live-studio .guideSteps > .ico:first-child,
+.live-studio .guideSteps:hover,
+.live-studio .guidePause:hover {
   color: var(--red);
 }
-.live-studio .studioTour .tourOpen:hover {
-  text-decoration: underline;
+.live-studio .guideLine {
+  flex: 1;
+  max-width: 320px;
+  gap: 3px;
 }
-.live-studio .studioTour .tourActions {
-  margin-top: 14px;
+.live-studio .guideLine button {
+  padding: 12px 0;
+  flex: 1;
+  min-width: 0;
 }
-.live-studio .studioTour .tourActions a {
+.live-studio .guideLine button::before {
+  content: "";
+  display: block;
+  width: 100%;
+  height: 3px;
+  border-radius: 4px;
+  background: #e6dcd5;
+}
+.live-studio .guideLine button.checked::before {
+  background: #19765f;
+}
+.live-studio .guideLine button[aria-current]::before,
+.live-studio .guideLine button:hover::before {
+  background: var(--red);
+}
+.live-studio .guidePause {
+  margin-left: auto;
+  font-size: 13px;
+  color: var(--grey);
+  white-space: nowrap;
+}
+.live-studio .guideBody {
+  justify-content: space-between;
+  margin-top: 9px;
+  gap: 26px;
+}
+.live-studio #workspace .fieldGuide h2 {
+  font: 500 clamp(24px, 2.1vw, 31px) / 1.08 var(--serif);
+  letter-spacing: -0.04em;
+  margin: 0 0 5px;
+  overflow-wrap: anywhere;
+}
+.live-studio .fieldGuide h2 span {
+  color: #19765f;
+}
+.live-studio .guideBody p {
+  max-width: 75ch;
+  color: #494743;
+  line-height: 1.48;
+}
+.live-studio .guideActions {
+  justify-content: flex-end;
+  flex: none;
+  flex-wrap: wrap;
+}
+.live-studio .guideActions .add,
+.live-studio .guideActions .textAction {
+  font-size: 14px;
+  white-space: nowrap;
+}
+.live-studio .guideReplay {
+  width: 100%;
+  padding: 15px 0;
+  border-bottom: 1px solid var(--hair);
+}
+.live-studio .guideReplay .ico:last-child {
+  margin-left: auto;
+}
+.live-studio .guideStartLinks {
+  margin: 26px 0;
+  flex-wrap: wrap;
   border-top: 1px solid var(--hair);
-  padding: 6px 0;
+  padding-top: 16px;
+  gap: 20px;
+  font-size: 14px;
 }
-.live-studio .studioTour footer {
-  flex-flow: row wrap;
-  border-top: 1px solid var(--hair);
-  padding: 14px 0 0;
-  margin-top: 18px;
+.live-studio .guideStartLinks summary {
+  cursor: pointer;
 }
-.live-studio .studioTour .tourNext {
-  background: var(--ink);
-  color: #fff;
+.live-studio .guideStartLinks form {
+  padding-top: 12px;
+  max-width: 42ch;
+}
+.live-studio .guideMap {
+  padding: 8px 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(218px, 1fr));
+  border-bottom: 1px solid var(--hair);
+  margin-bottom: 20px;
+}
+.live-studio .guideMap button {
+  padding: 7px 0;
+  font-size: 14px;
+}
+.live-studio .guideMap button[aria-current],
+.live-studio .guideMap button:hover {
+  color: var(--red);
+}
+.live-studio [data-guide-target] {
+  outline: 1.5px solid var(--red);
+  outline-offset: 3px;
+  scroll-margin-block: 85px;
+}
+.live-studio .legacySurface h1 {
+  font-size: clamp(25px, 2.1vw, 32px);
+  line-height: 1.16;
+}
+@media (max-width: 1150px) {
+  .live-studio .guideBody {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+  }
+  .live-studio .guideActions {
+    gap: 9px;
+    justify-content: flex-start;
+  }
+}
+@media (max-width: 650px) {
+  .live-studio .fieldGuide {
+    padding: 7px 14px 14px;
+  }
+  .live-studio .guideBody p {
+    font-size: 13px;
+  }
+  .live-studio .guideRow {
+    gap: 8px;
+  }
+  .live-studio .guideActions .add {
+    padding: 9px;
+  }
+  .live-studio .guideActions .textAction,
+  .live-studio .guideActions .add {
+    font-size: 13px;
+  }
+  .live-studio .guideLine {
+    gap: 2px;
+  }
+}
+
+.live-studio .payroll .payTrack {
+  overflow-x: auto;
+  max-width: 100%;
+  scrollbar-width: thin;
+}
+.live-studio .payroll .payTrack button {
+  min-width: 3px;
+}
+.live-studio .payroll .quiet .textAction {
+  margin: 12px auto;
+}
+.live-studio .payroll :is(.vPerson b, .vValue, .measure) {
+  overflow-wrap: anywhere;
+}
+.live-studio .payroll .measure {
+  font-size: 14px;
+}
+.live-studio .ledgerError {
+  background: #fff0eb;
+  color: #992b18;
+  margin: 12px 0;
+  padding: 12px 14px;
+  font-size: 14px;
   border-radius: 6px;
+}
+.live-studio .variableForm select {
+  max-width: 100%;
+  min-width: 0;
+  width: 100%;
+  text-overflow: ellipsis;
+}
+.live-studio .variableForm label {
+  min-width: 0;
+}
+.live-studio .variableForm small {
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.45;
+  color: var(--grey);
+}
+.live-studio .variableForm .add {
+  margin: 0;
+}
+.live-studio
+  :is(.monthlyLinks, .monthActions, .payOpenForm, .monthRow, .monthRow > a, .payProfile summary, .payStepCaption) {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.live-studio .monthActions {
+  border-top: 1px solid var(--hair);
+  padding: 20px 0;
+}
+.live-studio .monthActions .add,
+.live-studio .monthlyLinks span,
+.live-studio .monthRow > a > span,
+.live-studio .payProfile summary > span {
+  margin-left: auto;
+}
+.live-studio .monthlyLinks {
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--grey);
+  margin-top: 24px;
+  padding-bottom: 24px;
+}
+.live-studio .monthlyLinks a:hover {
+  color: var(--red);
+}
+.live-studio .payOpenForm {
+  padding: 18px 0;
+  align-items: end;
+  gap: 12px;
+}
+.live-studio .payOpenForm label {
+  display: grid;
+  gap: 5px;
+  font-weight: 560;
+  font-size: 14px;
+}
+.live-studio .payOpenForm :is(input, select) {
+  height: 40px;
+  border: 1px solid var(--hair);
+  border-radius: 6px;
+  background: white;
   padding: 0 12px;
+  width: 152px;
 }
-.live-studio .studioTour .tourNext:hover {
-  background: #393a3d;
-  color: #fff;
+.live-studio .payOpenForm button {
+  height: 40px;
 }
-@media (prefers-reduced-motion: no-preference) {
-  .live-studio .studioTour .tourTrail div {
-    transition: width 0.32s var(--e);
+.live-studio .monthRow,
+.live-studio .payProfile {
+  border-bottom: 1px solid var(--hair);
+}
+.live-studio .monthRow > a,
+.live-studio .payProfile summary {
+  cursor: pointer;
+  flex: 1;
+  padding: 19px 0;
+  font-size: 15px;
+  list-style: none;
+  min-width: 0;
+}
+.live-studio :is(.monthRow > a, .payProfile summary) b {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.live-studio :is(.monthRow > a, .payProfile summary):hover {
+  color: var(--red);
+}
+.live-studio :is(.monthRow > a, .payProfile summary) > span:not(.portrait) {
+  color: var(--grey);
+  font-size: 14px;
+}
+.live-studio .payProfile > div {
+  padding: 0 0 15px;
+}
+.live-studio .payStepCaption {
+  justify-content: space-between;
+  font-size: 15px;
+  margin: 18px 0;
+}
+.live-studio .payStepCaption span {
+  color: var(--grey);
+  font-size: 14px;
+}
+.live-studio .monthDetail .studioTab {
+  gap: 6px;
+}
+.live-studio .monthDetail .studioTab .ico {
+  color: #19765f;
+}
+.live-studio .monthDetail .studioTab span {
+  color: var(--grey);
+}
+.live-studio .monthDetail .studioTab[aria-current] span {
+  color: var(--red);
+}
+.live-studio .monthDetail .payDetail {
+  max-width: 100%;
+  min-width: 0;
+}
+.live-studio .monthDetail .entrySheet > div:first-child {
+  padding: 0;
+}
+.live-studio #workspace .payDetail :is(h2, h3) {
+  font:
+    600 16px/1.35 var(--font-dm-sans),
+    sans-serif;
+  letter-spacing: -0.02em;
+}
+.live-studio .payDetail section > div.rounded-2xl,
+.live-studio .payDetail > details {
+  border-inline: 0;
+  border-radius: 0;
+  padding-inline: 0;
+  box-shadow: none;
+}
+.live-studio .payDetail table {
+  font-variant-numeric: tabular-nums;
+}
+.live-studio .monthDetail .entrySheet > div:first-child > nav {
+  scrollbar-width: thin;
+}
+@media (max-width: 740px) {
+  .live-studio .monthActions .add {
+    margin: 0;
+    width: 100%;
+  }
+  .live-studio .payroll .officeTitle h2 {
+    flex-wrap: wrap;
+  }
+  .live-studio .monthDetail .officeTitle {
+    align-items: flex-start;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .live-studio .payroll .officeTitle .add {
+    white-space: nowrap;
+    gap: 5px;
+  }
+  .live-studio .payroll .payLine b,
+  .live-studio .payroll .payLine button {
+    font-size: 13px;
+  }
+  .live-studio .payroll .measure {
+    max-width: 125px;
+    font-size: 13px;
+  }
+  .live-studio .payroll .payStepCaption {
+    gap: 5px;
+  }
+  .live-studio .payOpenForm label {
+    flex: 1;
+    min-width: 108px;
+  }
+  .live-studio .payOpenForm :is(input, select) {
+    width: 100%;
+    min-width: 0;
+  }
+  .live-studio .monthlyLinks span {
+    margin-left: 0;
+  }
+  .live-studio .monthDetail .payDetail tr :is(td, th):first-child {
+    min-width: 115px;
+    max-width: 122px;
+    padding-inline: 6px;
+    overflow-wrap: anywhere;
   }
 }
-@media (max-width: 680px) {
-  .live-studio .studioTour {
-    right: 12px;
-    bottom: max(12px, env(safe-area-inset-bottom));
-  }
-  .live-studio .studioTour > div {
-    padding: 12px 16px 16px;
-  }
-  .live-studio .studioTour h2 {
-    font-size: 27px;
-  }
+.live-studio #workspace h2.leaveDrawerTitle {
+  font: 500 clamp(22px, 2.1vw, 28px) / 1.14 var(--serif);
+  letter-spacing: -0.03em;
+  overflow-wrap: anywhere;
 }

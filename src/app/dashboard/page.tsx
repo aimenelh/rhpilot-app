@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Circle, CircleCheck, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import { getCurrentMemberships } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { getUserDisplayName } from "@/lib/displayName";
@@ -204,48 +204,24 @@ export default async function DashboardPage({ searchParams }: { searchParams: { 
     endDate: request.endDate.toISOString(),
     justification: request.status === "TO_REVIEW_JUSTIFICATION",
   }));
-  const steps = admin
-    ? [
-        { href: "/dashboard/configuration/organisation", label: "Créer votre organisation", done: true },
-        {
-          href: "/dashboard/configuration/organisation",
-          label: "Définir votre convention collective",
-          done: Boolean(membership.organization.conventionCollective),
-        },
-        { href: "/dashboard/employees/new", label: "Ajouter votre premier salarié", done: employeeCount > 0 },
-        { href: "/dashboard/events", label: "Déclencher un premier parcours", done: eventCount > 0 },
-        { href: "/dashboard/team", label: "Inviter un collègue", done: members.length > 1 },
-      ]
-    : [];
-  const onboarding = steps.some((step) => !step.done) ? (
-    <section className="fil-onboarding">
-      <div>
-        <h2>Mise en route</h2>
-        <p>Préparez votre espace pour suivre les prochaines échéances.</p>
-      </div>
-      <ul>
-        {steps.map((step) => (
-          <li key={step.label}>
-            {step.done ? <CircleCheck size={17} /> : <Circle size={17} />}
-            <Link href={step.href} className={step.done ? "is-done" : ""}>
-              {step.label}
-            </Link>
-          </li>
-        ))}
-      </ul>
-      {employeeCount === 0 ? (
-        <div className="fil-onboarding-actions">
-          <Link className="fil-primary" href="/dashboard/employees/new">
-            <Plus size={16} />
-            Ajouter mon premier salarié
-          </Link>
+  const onboarding =
+    admin && employeeCount === 0 ? (
+      <div className="guideStartLinks">
+        <Link className="textAction" href="/dashboard/employees/new">
+          <Plus size={16} />
+          Ajouter mon premier salarié
+        </Link>
+        <Link className="textAction" href="/dashboard/employees/import">
+          Importer une équipe
+        </Link>
+        <details>
+          <summary>Utiliser des données de démonstration</summary>
           <form action={generateDemoOrganization}>
             <DemoOrgSubmitButton />
           </form>
-        </div>
-      ) : null}
-    </section>
-  ) : null;
+        </details>
+      </div>
+    ) : null;
   return (
     <DashboardWorkspace
       firstName={user.firstName || ""}

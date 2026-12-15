@@ -1,3 +1,4 @@
+import {StageTools} from "./StageTools";
 import {JacketArt,Icon,colors,artIndex} from "@/components/atelier/Studio";
 import {dateKey} from "@/lib/pilotPlanning";
 import {FileRun,Launch} from "./FileRun";
@@ -111,7 +112,7 @@ export default async function EmployeeDetailPage({
       where: { employeeId: employee.id, organizationId: membership.organizationId, deletedAt: null, ...eventAccessWhere(membership) },
       include: {
         eventTemplate: true,
-        tasks: { where: taskAccessWhere(membership),orderBy:[{dueDate:"asc"},{stepOrder:"asc"}],include:{assignedMembership:{select:{user:{select:{firstName:true,lastName:true,email:true}}}},_count:{select:{attachments:true}}} },
+        tasks: { where: taskAccessWhere(membership),orderBy:[{stepOrder:"asc"},{id:"asc"}],include:{assignedMembership:{select:{user:{select:{firstName:true,lastName:true,email:true}}}},attachments:{select:{id:true,fileName:true,sizeBytes:true,uploadedByMembershipId:true},orderBy:{createdAt:"desc"}}} },
       },
       orderBy: { triggerDate: "desc" },
     }),
@@ -204,7 +205,7 @@ export default async function EmployeeDetailPage({
     (event) =>
       !(
         event.eventTemplate.key === "fin_periode_essai" &&
-        probationHistoricalAtEntry
+        probationHistoricalAtEntry && event.id!==searchParams.parcours
       )
   );
 
@@ -244,7 +245,9 @@ export default async function EmployeeDetailPage({
   const index=files.findIndex(f=>f.id===employee.id);
   const logs=tab==="historique"&&canManageEmployee?await prisma.auditLog.findMany({where:{organizationId:membership.organizationId,entityId:{in:[employee.id,...visibleEmployeeEvents.flatMap(e=>[e.id,...e.tasks.map(t=>t.id)])]}},select:{id:true,action:true,createdAt:true,actor:{select:{firstName:true,lastName:true,email:true}}},orderBy:{createdAt:"desc"},take:100}):[];
   const historyLabels:Record<string,string>={"employee.updated":"Fiche mise à jour","employee.created":"Création de la fiche","task.status_updated":"Statut d’une étape modifié","task.assigned_manually":"Responsable modifié","task.added_manually":"Étape ajoutée","task.edited_manually":"Étape modifiée","task.deleted_manually":"Étape supprimée","employee_event.created":"Parcours lancé","employee_event.rescheduled":"Planning modifié"};
-  const tracks=visibleEmployeeEvents.map(e=>({id:e.id,title:e.eventTemplate.label,key:e.eventTemplate.key,start:dateKey(e.triggerDate),person:employee.id,name:employee.firstName+" "+employee.lastName,stages:e.tasks.map(t=>({id:t.id,label:t.label,date:dateKey(t.dueDate),updated:t.updatedAt.toISOString(),status:t.status,deadlineType:t.deadlineType,proof:t.proofRequired,attached:t._count.attachments>0,owner:t.assignedMembershipId,assigned:t.assignedMembership?getUserDisplayName(t.assignedMembership.user):null}))}));
+  const options=canManageEmployee?memberships.map(({id,user:{firstName,lastName,email}})=>({id,user:{firstName,lastName,email}})):[];
+  const tools=tab==="apercu"?Object.fromEntries(visibleEmployeeEvents.flatMap(event=>event.tasks.map((task,index)=>[task.id,<StageTools key={task.id} task={task} admin={canManageEmployee} memberId={membership.id} members={options} position={index} total={event.tasks.length}/>]))):{};
+  const tracks=visibleEmployeeEvents.map(e=>({id:e.id,title:e.eventTemplate.label,key:e.eventTemplate.key,start:dateKey(e.triggerDate),person:employee.id,name:employee.firstName+" "+employee.lastName,stages:e.tasks.map(t=>({id:t.id,label:t.label,date:dateKey(t.dueDate),updated:t.updatedAt.toISOString(),status:t.status,deadlineType:t.deadlineType,proof:t.proofRequired,attached:t.attachments.length>0,owner:t.assignedMembershipId,assigned:t.assignedMembership?getUserDisplayName(t.assignedMembership.user):null}))}));
   return (<>
     <div id="tools"><div className="pageTop dossierTop row between">
     <div className="row"><Link className="fileBack" href="/dashboard/employees"><Icon name="left"/> Salariés</Link><span className="divider">/</span><span className="fileLabel">Fiche salarié</span></div>
@@ -265,7 +268,7 @@ export default async function EmployeeDetailPage({
             </div>
           )}
 
-          {tracks.length?<FileRun key={[employee.id,searchParams.parcours,searchParams.etape].join("-")} rows={tracks} today={dateKey(new Date())} taskId={searchParams.etape} initial={searchParams.parcours} admin={canManageEmployee} members={canManageEmployee?memberships.map(m=>({id:m.id,name:getUserDisplayName(m.user)})):[]}/>:<p className="quiet">Aucun parcours en cours.</p>}
+          {tracks.length?<FileRun tools={tools} key={[employee.id,searchParams.parcours,searchParams.etape].join("-")} rows={tracks} today={dateKey(new Date())} taskId={searchParams.etape} initial={searchParams.parcours} admin={canManageEmployee} members={canManageEmployee?memberships.map(m=>({id:m.id,name:getUserDisplayName(m.user)})):[]}/>:<p className="quiet">Aucun parcours en cours.</p>}
             {canManageEmployee && (
               <Launch expanded={!tracks.length||searchParams.welcome==="1"}>
                 <TriggerEventForm

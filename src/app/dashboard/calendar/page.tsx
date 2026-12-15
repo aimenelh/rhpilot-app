@@ -11,6 +11,8 @@ import { parisDayWindow } from "@/lib/parisDate";
 import { getUserDisplayName } from "@/lib/displayName";
 import { isAiEnabled } from "@/lib/ai";
 import { PageTop, Icon, Face, theme, symbol, longDay, dateText } from "@/components/atelier/Studio";
+import { CalendarTabs } from "./CalendarTabs";
+import { paletteFor } from "@/lib/presence";
 import { MonthSummaryButton } from "./MonthSummaryButton";
 export const metadata = { title: "Calendrier" };
 export const dynamic = "force-dynamic";
@@ -78,6 +80,7 @@ export default async function CalendarPage({ searchParams: q }: { searchParams: 
           },
           select: {
             id: true,
+            type: true,
             employeeId: true,
             employee: { select: { firstName: true, lastName: true } },
             startDate: true,
@@ -135,9 +138,9 @@ export default async function CalendarPage({ searchParams: q }: { searchParams: 
         employee: l.employeeId,
         name: l.employee.firstName + " " + l.employee.lastName,
         first: l.employee.firstName,
-        label: `Absence · ${dateText(dateKey(l.startDate))} – ${dateText(dateKey(l.endDate))} · ${l.status === "VALIDATED" ? "Validée" : "En attente"}`,
+        label: `${paletteFor(l.type).label} · ${dateText(dateKey(l.startDate))} – ${dateText(dateKey(l.endDate))} · ${l.status === "VALIDATED" ? "Validée" : "En attente"}`,
         icon: "sun" as const,
-        tint: "pine",
+        tint: "pine leave-" + l.type,
         state: l.status === "VALIDATED" ? "" : "waiting",
         href: "/dashboard/absences?demande=" + l.id,
       })),
@@ -206,23 +209,25 @@ export default async function CalendarPage({ searchParams: q }: { searchParams: 
               ) : null}
             </div>
           </div>
-          <div className="tabs sixTabs studioScroll">
-            {modes.map(([id, label]) => (
-              <Link
-                className="studioTab"
-                key={id}
-                href={url(selected, id, "")}
-                scroll={false}
-                aria-current={id === view ? "page" : undefined}
-              >
-                {label}
-              </Link>
-            ))}
-            {admin ? (
-              <Link className="studioTab" href={"/dashboard/absences?vue=planning&date=" + selected}>
-                Présences
-              </Link>
-            ) : null}
+          <div className="row between rosterTabs">
+            {admin ? <CalendarTabs active="month" day={selected} /> : <span />}
+            <details className="monthModes">
+              <summary>
+                {modes.find(([key]) => key === view)?.[1]} <Icon name="down" />
+              </summary>
+              <div>
+                {modes.map(([id, label]) => (
+                  <Link
+                    key={id}
+                    href={url(selected, id, "")}
+                    scroll={false}
+                    aria-current={id === view ? "page" : undefined}
+                  >
+                    {label}
+                  </Link>
+                ))}
+              </div>
+            </details>
           </div>
           <div className="calendarBody">
             <div className="calList">
@@ -263,6 +268,12 @@ export default async function CalendarPage({ searchParams: q }: { searchParams: 
                 })}
               </div>
               <div className="legend">
+                {leaves.some((l) => l.type === "PATERNITY") ? (
+                  <span className="leave-PATERNITY">
+                    <i />
+                    Congé paternité
+                  </span>
+                ) : null}
                 {["Embauche", "Contrat", "Absence", "Visite médicale", "Autre"].map((label) => (
                   <span className={theme(label)} key={label}>
                     <i />

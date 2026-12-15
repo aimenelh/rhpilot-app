@@ -93,6 +93,7 @@ export async function uploadTaskAttachment(
     return { error: "La pièce n'a pas pu être enregistrée. Réessayez dans un instant." };
   }
 
+  revalidatePath("/dashboard/employees/[id]","page");
   revalidatePath(`/dashboard/events/${task.employeeEventId}`);
   return { success: "Pièce ajoutée." };
 }
@@ -143,5 +144,6 @@ export async function deleteTaskAttachment(attachmentId: string) {
     }),
   ]);
 
+  revalidatePath("/dashboard/employees/[id]","page");
   revalidatePath(`/dashboard/events/${attachment.task.employeeEventId}`);
 }
