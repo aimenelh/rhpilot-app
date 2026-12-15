@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { CalendarDays, Check, CheckCheck, Clock3, Route, Users, X } from "lucide-react";
+import { Check, CheckCheck, Clock3, Route, ChevronRight, X } from "lucide-react";
 import { daysUntil, formatRelativeDueDate } from "@/lib/urgency";
 import { upcomingEvents, taskMatchesFilter, type DashboardTask, type DashboardRequest, type DashboardActivity, type DashboardFilter } from "./dashboardModel";
 import { useRouter } from "next/navigation";
@@ -112,7 +112,7 @@ export function DashboardWorkspace(props: DashboardWorkspaceProps) {
   const events = upcomingEvents(assigned, horizon, today);
   const selected = tasks.find(task => task.id === selectedId);
   const filteredTasks = assigned.filter(task => (!picked||dateKey(new Date(task.dueDate))===picked)&&taskMatchesFilter(task, filter, today));
-  const filteredRequests = !picked && !owner && (filter === "all" || filter === "requests") ? requests : [];
+  const filteredRequests = !picked && (!owner||!owners.includes(owner)) && (filter === "all" || filter === "requests") ? requests : [];
   const rows = [
     ...filteredTasks.map(task => ({ kind: "task" as const, task, order: daysUntil(new Date(task.dueDate), today) < 0 ? 0 : task.assignedName === null ? 1 : 3 })),
     ...filteredRequests.map(request => ({ kind: "request" as const, request, order: 2 })),
@@ -132,9 +132,19 @@ export function DashboardWorkspace(props: DashboardWorkspaceProps) {
     {!review&&notice&&<p role="status">{notice}</p>}
     {employeeCount === 0 ? onboarding : null}
     <div className="fil-body-grid"><section className="fil-panel fil-journeys"><div className="fil-panel-head"><div><h2>Prochaines étapes</h2></div><div className="fil-segment" aria-label="Période des prochaines étapes">{[7, 30].map(days => <button key={days} type="button" className={horizon === days ? "active" : ""} onClick={() => setHorizon(days)} aria-pressed={horizon === days}>{days === 7 ? "7 jours" : "30 jours"}</button>)}</div></div>
-      <div className="fil-timeline"><div className="fil-timeline-caption"><span>Du {dateLabel(props.today, { day: "numeric", month: "short" })} au {dateLabel(new Date(today.getTime() + (horizon - 1) * 86400000).toISOString(), { day: "numeric", month: "short" })}</span><span className="fil-live-pill">{events.length} événements à suivre</span></div>{events.length ? <><svg className="fil-thread" viewBox="0 0 600 45" preserveAspectRatio="none" aria-hidden="true"><path d="M-10 18C70 18 70 30 140 30S215 9 280 9S390 25 450 25S530 2 615 6"/></svg><ol className="fil-event-columns">{events.slice(0, 3).map(task => <li key={task.eventId} className="fil-event-column"><p className="fil-event-date">{dateLabel(task.dueDate, { day: "2-digit" })}<span>{dateLabel(task.dueDate, { month: "short" })}</span></p><button type="button" className="fil-event-card" onClick={() => setSelectedId(task.id)} aria-label={`Ouvrir le parcours de ${task.employeeName}`}><span className="fil-event-kind">{task.eventLabel.toLowerCase().includes("visite") ? <CalendarDays size={13}/> : task.eventLabel.toLowerCase().includes("essai") ? <Clock3 size={13}/> : <Users size={13}/>}<span>{task.eventLabel.toLowerCase().includes("essai") ? "Fin d’essai" : task.eventLabel.toLowerCase().includes("embauche") ? "Arrivée" : task.eventLabel}</span></span><span className="fil-event-person"><span className="fil-avatar">{initials(task.employeeName)}</span><strong>{task.employeeName}</strong></span><p className="fil-event-action">{task.label}</p></button><span className="fil-thread-dot"/><p className="fil-event-owner"><Clock3 size={12}/>{task.previewStatus || `${tasks.filter(item => item.eventId === task.eventId).length} étape${tasks.filter(item => item.eventId === task.eventId).length === 1 ? "" : "s"} à suivre`}</p></li>)}</ol></> : <div className="fil-timeline-empty"><CalendarDays size={30}/><h3>Aucune étape prévue</h3><p>Aucune étape ouverte sur cette période dans vos parcours enregistrés.</p><Link href={employeeCount === 0 && admin ? "/dashboard/employees/new" : "/dashboard/events"}>{employeeCount === 0 && admin ? "Ajouter un salarié" : "Voir les parcours"}</Link></div>}</div>
-      <div className="fil-panel-foot"><span>{events.length > 3 ? `${events.length - 3} autre${events.length > 4 ? "s" : ""} parcours dans le calendrier.` : "Toutes les étapes de la période sont affichées."}</span><Link href="/dashboard/calendar">Ouvrir le calendrier</Link></div></section>
-    <section className="fil-panel fil-priorities"><div className="fil-panel-head"><div><h2>{picked?shortDate(picked):"À traiter"}</h2></div><span className="fil-counter">{rows.length} action{rows.length === 1 ? "" : "s"}</span></div>
+      <ul className="rhp-upcoming">
+       {events.slice(0,5).map(task=><li key={task.eventId}>
+        <button type="button" onClick={()=>setSelectedId(task.id)}>
+          <time dateTime={task.dueDate}>{shortDate(dateKey(new Date(task.dueDate)))}</time>
+          <span className="fil-avatar">{initials(task.employeeName)}</span>
+          <span><strong>{task.employeeName}</strong><small>{task.eventLabel} · {task.label}</small></span>
+          <ChevronRight size={15}/>
+        </button>
+       </li>)}
+       {!events.length&&<li className="py-6 text-sm text-ink-soft">Aucune étape prévue sur cette période.</li>}
+      </ul>
+      <div className="fil-panel-foot"><span>{events.length} parcours</span><Link href="/dashboard/calendar">Ouvrir le calendrier</Link></div></section>
+    <section className="fil-panel fil-priorities"><div className="fil-panel-head"><div><h2>{picked?shortDate(picked):"À traiter"}</h2></div><Link className="rhp-to-plan" href={picked?`/dashboard/events?jour=${picked}`:"/dashboard/events"}><Route size={15}/> Voir le planning</Link></div>
       <div className="fil-task-filters" role="group" aria-label="Filtrer les priorités">
         {overdueCount>0&&<button type="button" className={filter==="overdue"?"active":""} aria-pressed={filter==="overdue"} onClick={()=>changeFilter("overdue")}>En retard <span>{overdueCount}</span></button>}
         <button type="button" className={filter==="soon"?"active":""} aria-pressed={filter==="soon"} onClick={()=>changeFilter("soon")}>Sous 7 jours <span>{soonCount}</span></button>{(["all", "mine", ...(admin ? ["requests"] : [])] as DashboardFilter[]).map(item => <button type="button" key={item} className={filter === item && !picked && !owner ? "active" : ""} aria-pressed={filter === item && !picked && !owner} onClick={() => changeFilter(item)}>{item === "all" ? "Priorités" : item === "mine" ? "Mes actions" : `Demandes (${requests.length})`}</button>)}{unassigned > 0 ? <button type="button" className={filter === "unassigned" ? "active" : ""} aria-pressed={filter === "unassigned"} onClick={() => changeFilter("unassigned")}>À assigner <span>{unassigned}</span></button> : null}</div>

@@ -501,8 +501,7 @@ tr:nth-child(4n) .rhp-colleague > span {
   }
   .rhp-loop path,
   .rhp-week-days path {
-    stroke-dasharray: 1;
-    animation: rhp-draw 1.05s cubic-bezier(0.22, 0.8, 0.3, 1) both;
+    animation: rhp-draw 1.05s cubic-bezier(0.22, 0.8, 0.3, 1);
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -513,10 +512,10 @@ tr:nth-child(4n) .rhp-colleague > span {
 }
 @keyframes rhp-draw {
   from {
-    stroke-dashoffset: 1;
+    clip-path: inset(0 100% 0 0);
   }
   to {
-    stroke-dashoffset: 0;
+    clip-path: inset(0 0 0 0);
   }
 }
 @keyframes rhp-tram {
@@ -527,5 +526,158 @@ tr:nth-child(4n) .rhp-colleague > span {
 @keyframes rhp-rise {
   from {
     transform: translateY(50px) scale(0.8);
+  }
+}
+
+.rhp-week-days .rhp-initials {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+.rhp-week-days .rhp-initials span {
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border: 2px solid white;
+  margin-left: -6px;
+  border-radius: 50%;
+  font-weight: 650;
+  font-size: 10px;
+  color: #312e2c;
+  background: #ffdcd0;
+}
+.rhp-week-days .rhp-initials span:first-child {
+  margin-left: 0;
+}
+.rhp-week-days button:nth-of-type(3n + 2) .rhp-initials span:first-child,
+.rhp-week-days .rhp-initials span:nth-child(3) {
+  background: #e5ddfa;
+}
+.rhp-week-days button:nth-of-type(3n) .rhp-initials span:first-child,
+.rhp-week-days .rhp-initials span:nth-child(2) {
+  background: #cbede3;
+}
+.rhp-week-days button[data-now="true"] b {
+  color: #fff;
+  background: var(--red);
+  font:
+    600 16px/1 var(--font-dm-sans),
+    sans-serif;
+  border-radius: 50%;
+  display: inline-grid;
+  place-items: center;
+  width: 29px;
+  height: 29px;
+}
+.rhp-week-days button[data-now="true"] {
+  padding-top: 0;
+}
+.rhp-week-days button[aria-pressed="true"]:after {
+  content: "";
+  position: absolute;
+  inset: auto 16% -11px;
+  height: 2px;
+  background: var(--red);
+}
+.app-workspace .dashboard-fil .fil-task-title {
+  font-size: 14px;
+}
+.app-workspace .dashboard-fil .fil-task-meta,
+.app-workspace .dashboard-fil .fil-assignee {
+  font-size: 12px;
+}
+.app-workspace .dashboard-fil .fil-task-filters {
+  gap: 4px 14px;
+}
+.rhp-to-plan {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #bd321b;
+  font-size: 13px;
+  font-weight: 550;
+  white-space: nowrap;
+}
+.rhp-upcoming li {
+  border-bottom: 1px solid var(--line);
+}
+.rhp-upcoming li button {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  width: 100%;
+  text-align: left;
+  padding: 19px 0;
+}
+.rhp-upcoming li button:hover strong,
+.rhp-to-plan:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.rhp-upcoming time {
+  width: 55px;
+  flex: none;
+  font-size: 13px;
+  font-weight: 550;
+  font-variant-numeric: tabular-nums;
+}
+.rhp-upcoming strong {
+  font-size: 14px;
+  font-weight: 600;
+}
+.rhp-upcoming button > span:nth-child(3) {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.rhp-upcoming small {
+  color: #686560;
+  display: block;
+  font-size: 12px;
+  margin-top: 3px;
+}
+.app-workspace.dashboard-fil-shell .rhp-upcoming .fil-avatar {
+  height: 33px;
+  width: 33px;
+  flex: none;
+  font-size: 11px;
+}
+.app-workspace.dashboard-fil-shell .rhp-upcoming li:nth-child(3n + 2) .fil-avatar {
+  background: #e5ddfa;
+  color: #573b7c;
+}
+.app-workspace.dashboard-fil-shell .rhp-upcoming li:nth-child(3n + 3) .fil-avatar {
+  background: #d7f0e5;
+  color: #165649;
+}
+@media (max-width: 650px) {
+  .rhp-week-days .rhp-initials {
+    margin-top: 13px;
+  }
+  .rhp-week-days .rhp-initials span {
+    width: 25px;
+    height: 25px;
+    font-size: 9px;
+  }
+  .rhp-week-days .rhp-initials span:not(:first-child) {
+    display: none;
+  }
+  .rhp-week-days button[data-now="true"] {
+    padding-top: 4px;
+  }
+  .rhp-week-days button[data-now="true"] b {
+    width: 22px;
+    height: 22px;
+    font-size: 14px;
+  }
+  .rhp-week-days button[data-over="true"] {
+    outline-width: 1px;
+  }
+  .rhp-to-plan {
+    font-size: 12px;
   }
 }

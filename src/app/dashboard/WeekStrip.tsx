@@ -77,9 +77,11 @@ export function WeekStrip({
         </svg>
         {week.map((day, i) => {
           const list = grouped.get(day) ?? [];
+          const names = Array.from(new Map(list.map((t) => [t.employeeId, t.employeeName])).values());
           return (
             <button
               key={day}
+              aria-label={`${shortDate(day)}, ${list.length} étape${list.length === 1 ? "" : "s"}`}
               data-now={day === today}
               aria-pressed={picked === day}
               data-over={!!task && over === day}
@@ -103,7 +105,22 @@ export function WeekStrip({
                 {asDay(day).toLocaleDateString("fr-FR", { weekday: "short", timeZone: "UTC" }).slice(0, 3)}{" "}
                 <b>{Number(day.slice(-2))}</b>
               </span>
-              <i style={{ top: y[i] + 30 }} />
+              {names.length ? (
+                <span className="rhp-initials" aria-hidden="true" style={{ top: y[i] + 30 }}>
+                  {names.slice(0, 3).map((name, index) => (
+                    <span key={index}>
+                      {name
+                        .split(/\s+/)
+                        .slice(0, 2)
+                        .map((n) => n.charAt(0))
+                        .join("")
+                        .toUpperCase()}
+                    </span>
+                  ))}
+                </span>
+              ) : (
+                <i style={{ top: y[i] + 30 }} />
+              )}
               <small>
                 {list.length}
                 <span> étape{list.length !== 1 ? "s" : ""}</span>

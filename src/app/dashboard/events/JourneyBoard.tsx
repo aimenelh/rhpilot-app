@@ -20,7 +20,7 @@ import { scheduleStages } from "./schedule";
 
 type Move = { event: string; changes: DateEdit[]; receipt: string };
 type Focus = { event: string; id: string; to: string };
-type Props = { rows: Journey[]; canEdit: boolean; today: string };
+type Props = { day?: string; rows: Journey[]; canEdit: boolean; today: string };
 const weekday = (day: string) =>
   asDay(day).toLocaleDateString("fr-FR", { weekday: "short", timeZone: "UTC" }).slice(0, 3);
 function nextStage(row: Journey) {
@@ -40,9 +40,9 @@ function relink(history: Move[], edits: DateEdit[], saved: DateEdit[]) {
   }));
 }
 
-export function JourneyBoard({ rows, canEdit, today }: Props) {
+export function JourneyBoard({ day, rows, canEdit, today }: Props) {
   const router = useRouter();
-  const [start, setStart] = useState(addDays(today, -2));
+  const [start, setStart] = useState(addDays(day || today, -2));
   const dates = Array.from({ length: 9 }, (_, i) => addDays(start, i));
   const [table, setTable] = useState(false);
   const [view, setView] = useState("all");
@@ -124,7 +124,7 @@ export function JourneyBoard({ rows, canEdit, today }: Props) {
     <>
       <div className="jb-tools">
         <div className="jb-tabs">
-          {["Planning", "Tableau"].map((label, i) => (
+          {["Chronologie", "Tableau"].map((label, i) => (
             <button key={label} aria-pressed={table === !!i} onClick={() => setTable(!!i)}>
               {label}
             </button>
@@ -250,7 +250,15 @@ export function JourneyBoard({ rows, canEdit, today }: Props) {
                 const here = r.stages.filter((s) => dates.includes(s.date));
                 return (
                   <div key={r.id} className="jb-lane" data-tint={tint(r.key)}>
-                    <div className="jb-person">
+                    <div className="jb-person jb-id">
+                      <span className="jb-monogram" aria-hidden="true">
+                        {r.name
+                          .split(/\s+/)
+                          .slice(0, 2)
+                          .map((n) => n.charAt(0))
+                          .join("")
+                          .toUpperCase()}
+                      </span>
                       <Link href={`/dashboard/employees/${r.person}`}>{r.name}</Link>
                       <Link className="jb-title" href={`/dashboard/events/${r.id}`}>
                         {r.title} <ArrowRight size={12} />
@@ -509,5 +517,82 @@ export function StageReview({
         </Link>
       </article>
     </dialog>
+  );
+}
+
+export function NewJourney({
+  people,
+}: {
+  people: { id: string; firstName: string; lastName: string; position: string | null }[];
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [search, setSearch] = useState("");
+  const fold = (s: string) =>
+    s
+      .toLocaleLowerCase("fr")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "");
+  const terms = fold(search.trim()).split(/\s+/);
+  const matches = people.filter((p) =>
+    terms.every((t) => fold([p.firstName, p.lastName, p.position].join(" ")).includes(t)),
+  );
+  return (
+    <>
+      <button
+        className="jb-create"
+        onClick={() => {
+          setSearch("");
+          dialog.current?.showModal();
+        }}
+      >
+        + Nouveau parcours
+      </button>
+      <dialog
+        ref={dialog}
+        className="jb-drawer jb-new"
+        aria-labelledby="create-title"
+        onClick={(e) => {
+          if (e.target === dialog.current) dialog.current?.close();
+        }}
+      >
+        <article>
+          <button aria-label="Fermer" className="jb-exit" onClick={() => dialog.current?.close()}>
+            <X size={20} />
+          </button>
+          <h2 id="create-title">Nouveau parcours</h2>
+          <input
+            type="search"
+            autoFocus
+            aria-label="Choisir un salarié"
+            placeholder="Nom, prénom ou poste"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+          <div>
+            {matches.map((p) => (
+              <Link
+                key={p.id}
+                href={`/dashboard/employees/${p.id}#lancer-parcours`}
+                prefetch={false}
+                onClick={() => dialog.current?.close()}
+              >
+                <span>
+                  {p.firstName} {p.lastName}
+                  <small>{p.position}</small>
+                </span>
+                <ArrowRight size={15} />
+              </Link>
+            ))}
+            {!matches.length && <p className="py-5">Aucun salarié trouvé.</p>}
+          </div>
+          <Link className="jb-more" href="/dashboard/employees/new">
+            Ajouter un salarié
+          </Link>
+          <Link className="jb-more" href="/dashboard/events/bulk-trigger">
+            Déclencher en masse
+          </Link>
+        </article>
+      </dialog>
+    </>
   );
 }

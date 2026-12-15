@@ -2,25 +2,36 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getCurrentMembership } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { Button } from "@/components/ui/Button";
+import { parseIsoDateOnly } from "@/lib/dateOnly";
 import { Input } from "@/components/ui/Field";
 import { getUserDisplayName } from "@/lib/displayName";
 import { isProbationHistoricalAtEntry } from "@/lib/probationTracking";
 import { eventAccessWhere, taskAccessWhere, isOrganizationAdmin } from "@/lib/accessPolicy";
 import { dateKey } from "@/lib/pilotPlanning";
-import { JourneyBoard } from "./JourneyBoard";
+import { JourneyBoard, NewJourney } from "./JourneyBoard";
 import "./planning.css";
 
 export const metadata = { title: "Parcours" };
 
 export const dynamic = "force-dynamic";
 
-export default async function EventsPage({ searchParams }: { searchParams: { q?: string } }) {
+export default async function EventsPage({ searchParams }: { searchParams: { q?: string; jour?: string } }) {
   const membership = await getCurrentMembership();
   if (!membership) redirect("/dashboard");
 
   const query = typeof searchParams.q === "string" ? searchParams.q.trim() : "";
   const canBulkTrigger = isOrganizationAdmin(membership);
+  const day =
+    typeof searchParams.jour === "string" && searchParams.jour.length === 10 && parseIsoDateOnly(searchParams.jour)
+      ? searchParams.jour
+      : undefined;
+  const employees = canBulkTrigger
+    ? await prisma.employee.findMany({
+        where: { organizationId: membership.organizationId, deletedAt: null },
+        select: { id: true, firstName: true, lastName: true, position: true },
+        orderBy: [{ lastName: "asc" }, { firstName: "asc" }, { id: "asc" }],
+      })
+    : [];
 
   const fetchedEvents = await prisma.employeeEvent.findMany({
     where: {
@@ -84,6 +95,7 @@ export default async function EventsPage({ searchParams }: { searchParams: { q?:
       <div className="rhp-heading">
         <h1>Parcours RH</h1>
         <form method="get" role="search">
+          {day && <input type="hidden" name="jour" value={day} />}
           <Input
             type="search"
             name="q"
@@ -93,14 +105,16 @@ export default async function EventsPage({ searchParams }: { searchParams: { q?:
           />
           {query && <Link href="/dashboard/events">Effacer</Link>}
         </form>
-        {canBulkTrigger && (
-          <Link href="/dashboard/events/bulk-trigger">
-            <Button variant="secondary">Déclencher en masse</Button>
-          </Link>
-        )}
+        {canBulkTrigger && <NewJourney people={employees} />}
       </div>
       {rows.length ? (
-        <JourneyBoard key={query} rows={rows} today={dateKey(new Date())} canEdit={canBulkTrigger} />
+        <JourneyBoard
+          key={JSON.stringify([query, day])}
+          day={day}
+          rows={rows}
+          today={dateKey(new Date())}
+          canEdit={canBulkTrigger}
+        />
       ) : (
         <p className="py-10 text-ink-soft">
           {query ? "Aucun parcours trouvé pour cette recherche." : "Aucun parcours actif."}{" "}

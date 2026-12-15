@@ -2105,12 +2105,10 @@ export function pilotExperience(host, section, template = "") {
     const item = $('.taskFlow [data-slide="' + p.id + ":" + index + '"]');
     if (!item) return;
     if (motionOK())
-      item
-        .closest(".dayTask")
-        .animate([{ backgroundColor: "#ffede1" }, { backgroundColor: "transparent" }], {
-          duration: 1060,
-          easing: "ease-out",
-        });
+      item.closest(".dayTask").animate([{ backgroundColor: "#ffede1" }, { backgroundColor: "transparent" }], {
+        duration: 1060,
+        easing: "ease-out",
+      });
     item.focus({ preventScroll: true });
   }
   function chooseDueDate(key) {
