@@ -1,6 +1,7 @@
 "use client";
 
-import { FormEvent, ReactNode, useEffect, useMemo, useState, useTransition } from "react";
+import { dateKey as parisDay } from "@/lib/pilotPlanning";
+import { FormEvent, useRef, ReactNode, useEffect, useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -131,8 +132,7 @@ function toUtcDate(value: string) {
 }
 
 function currentUtcDay() {
-  const now = new Date();
-  return new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
+  return toUtcDate(parisDay(new Date()));
 }
 
 function addDays(date: Date, amount: number) {
@@ -213,7 +213,7 @@ export default function AbsencesWorkspace({ employees, absences, isAdmin, initia
   const [statusFilter, setStatusFilter] = useState("ACTIVE");
   const [onlyOccupied, setOnlyOccupied] = useState(false);
   const [anchor, setAnchor] = useState(() => mondayOfWeek(currentUtcDay()));
-  const [editor, setEditor] = useState<{ mode: "create" | "edit"; absence: AbsenceWorkspaceItem | null } | null>(null);
+  const [editor, setEditor] = useState<{ mode: "create" | "edit"; preset?:DayRange; absence: AbsenceWorkspaceItem | null } | null>(null);
   const [notice, setNotice] = useState<{ tone: "success" | "error"; text: string } | null>(null);
   const [isPending, startTransition] = useTransition();
 
@@ -350,6 +350,7 @@ export default function AbsencesWorkspace({ employees, absences, isAdmin, initia
 
         {tab === "planning" && (
           <TeamPlanner
+            onRange={isAdmin? (preset)=>setEditor({mode:"create",absence:null,preset}) : undefined}
             employees={filteredEmployees}
             absences={filteredAbsences}
             days={days}
@@ -387,6 +388,7 @@ export default function AbsencesWorkspace({ employees, absences, isAdmin, initia
       {editor && (
         <AbsenceDrawer
           mode={editor.mode}
+          preset={editor.preset}
           absence={editor.absence}
           employees={employees}
           isAdmin={isAdmin}
@@ -416,7 +418,9 @@ function TabButton({ active, onClick, icon, children, badge = 0 }: { active: boo
   );
 }
 
-function TeamPlanner({ employees, absences, days, onPrevious, onNext, onToday, onOpen }: {
+type DayRange={employeeId:string;start:string;end:string};
+function TeamPlanner({ onRange, employees, absences, days, onPrevious, onNext, onToday, onOpen }: {
+  onRange?:(range:DayRange)=>void;
   employees: Employee[];
   absences: AbsenceWorkspaceItem[];
   days: Date[];
@@ -426,6 +430,22 @@ function TeamPlanner({ employees, absences, days, onPrevious, onNext, onToday, o
   onOpen: (absence: AbsenceWorkspaceItem) => void;
 }) {
   const today = currentUtcDay();
+  const origin=useRef<{employeeId:string;start:string}|null>(null);
+  const [picked,setPicked]=useState<DayRange|null>(null);
+  function clear(){origin.current=null;setPicked(null)}
+  useEffect(()=>{
+    function escape(e:KeyboardEvent){if(e.key==="Escape") clear()}
+    document.addEventListener("keydown",escape);
+    return ()=>document.removeEventListener("keydown",escape);
+  },[]);
+  function rangeAt(x:number,y:number,occupied:AbsenceWorkspaceItem[]):DayRange|null {
+    const cell=document.elementFromPoint(x,y)?.closest<HTMLElement>("[data-absence-day]")?.dataset;
+    const first=origin.current;
+    if(!first||!cell?.absenceDay||first.employeeId!==cell.person)return null;
+    const [start,end]=[first.start,cell.absenceDay].sort();
+    if(occupied.some(a=>a.startDate.slice(0,10)<=end&&a.endDate.slice(0,10)>=start))return null;
+    return {employeeId:first.employeeId,start,end};
+  }
   const byEmployee = useMemo(() => {
     const map = new Map<string, AbsenceWorkspaceItem[]>();
     for (const absence of absences) map.set(absence.employeeId, [...(map.get(absence.employeeId) ?? []), absence]);
@@ -477,6 +497,16 @@ function TeamPlanner({ employees, absences, days, onPrevious, onNext, onToday, o
                   const isToday = key === dateKey(today);
                   return (
                     <div key={key} className={`relative min-h-[58px] border-r border-surface-border p-1 last:border-r-0 ${isToday ? "bg-brand-primary/[0.025]" : weekend ? "bg-surface-subtle/50" : "bg-white"}`}>
+                      {!absence&&onRange&&<button type="button" className="rhp-range"
+                        data-absence-day={key} data-person={employee.id}
+                        data-selected={picked?.employeeId===employee.id&&picked.start<=key&&picked.end>=key}
+                        aria-label={`Ajouter une absence pour ${employee.firstName} ${employee.lastName}, le ${day.toLocaleDateString("fr-FR",{timeZone:"UTC"})}`}
+                        onClick={e=>{if(e.detail===0)onRange({employeeId:employee.id,start:key,end:key})}}
+                        onPointerDown={e=>{if(!e.isPrimary||e.button!==0)return;e.currentTarget.setPointerCapture(e.pointerId);origin.current={employeeId:employee.id,start:key};setPicked({...origin.current,end:key})}}
+                        onPointerMove={e=>{if(origin.current&&e.isPrimary)setPicked(rangeAt(e.clientX,e.clientY,employeeAbsences))}}
+                        onPointerUp={e=>{if(!e.isPrimary)return;const preset=rangeAt(e.clientX,e.clientY,employeeAbsences);clear();if(preset)onRange(preset)}}
+                        onPointerCancel={clear} onLostPointerCapture={clear}
+                      >+</button>}
                       {absence && meta && (
                         <button type="button" onClick={() => onOpen(absence)} title={`${absence.employeeName} · ${meta.label}`} className={`absolute inset-y-2 left-0 right-0 z-[2] border-y px-1 text-left text-[10px] font-semibold leading-5 ${meta.bar} ${isStart ? "ml-1 rounded-l-md border-l" : "border-l-0"} ${isEnd ? "mr-1 rounded-r-md border-r" : "border-r-0"} hover:brightness-[0.98]`}>
                           {isStart ? <span className="block truncate">{meta.short}</span> : <span className="sr-only">{meta.label}</span>}
@@ -622,7 +652,8 @@ function justificationRank(absence: AbsenceWorkspaceItem) {
   return 3;
 }
 
-function AbsenceDrawer({ mode, absence, employees, isAdmin, isPending, onClose, onSubmit, onDelete, onValidate, onReject, runAction, askReason, closeOnEscape }: {
+function AbsenceDrawer({ preset, mode, absence, employees, isAdmin, isPending, onClose, onSubmit, onDelete, onValidate, onReject, runAction, askReason, closeOnEscape }: {
+  preset?:DayRange;
   askReason: (options: AskOptions) => Promise<string | null>;
   closeOnEscape: boolean;
   mode: "create" | "edit";
@@ -677,9 +708,9 @@ function AbsenceDrawer({ mode, absence, employees, isAdmin, isPending, onClose, 
           <form id="absence-editor-form" onSubmit={submit} className="px-5 py-5">
             {integrated && <div className="mb-4 rounded-xl border border-surface-border bg-surface-subtle px-4 py-3 text-xs leading-relaxed text-ink-soft">Les données utilisées dans la paie sont figées et le dossier est conservé. Pour un arrêt de travail, une nouvelle reprise réelle peut être enregistrée dans la section dédiée ci-dessous.</div>}
             <div className="space-y-4">
-              <label className="block"><span className="mb-1.5 block text-xs font-medium text-ink">Salarié</span><select name="employeeId" defaultValue={absence?.employeeId ?? ""} required disabled={!isAdmin || integrated} className="h-11 w-full rounded-lg border border-surface-border bg-white px-3 text-sm text-ink outline-none focus:border-brand-primary disabled:bg-surface-subtle"><option value="">Sélectionner...</option>{employees.map((employee) => <option key={employee.id} value={employee.id}>{employee.firstName} {employee.lastName}</option>)}</select></label>
+              <label className="block"><span className="mb-1.5 block text-xs font-medium text-ink">Salarié</span><select name="employeeId" defaultValue={absence?.employeeId ?? preset?.employeeId ?? ""} required disabled={!isAdmin || integrated} className="h-11 w-full rounded-lg border border-surface-border bg-white px-3 text-sm text-ink outline-none focus:border-brand-primary disabled:bg-surface-subtle"><option value="">Sélectionner...</option>{employees.map((employee) => <option key={employee.id} value={employee.id}>{employee.firstName} {employee.lastName}</option>)}</select></label>
               <label className="block"><span className="mb-1.5 block text-xs font-medium text-ink">Type d'absence</span><select name="type" value={selectedType} onChange={(event) => setSelectedType(event.target.value)} required disabled={!isAdmin || integrated} className="h-11 w-full rounded-lg border border-surface-border bg-white px-3 text-sm text-ink outline-none focus:border-brand-primary disabled:bg-surface-subtle"><option value="">Sélectionner...</option>{Object.entries(TYPE_META).map(([value, meta]) => <option key={value} value={value}>{meta.label}</option>)}</select></label>
-              <div className="grid grid-cols-2 gap-3"><label className="block"><span className="mb-1.5 block text-xs font-medium text-ink">Du</span><input name="startDate" type="date" defaultValue={absence?.startDate.slice(0, 10) ?? dateKey(currentUtcDay())} required disabled={!isAdmin || integrated} className="h-11 w-full rounded-lg border border-surface-border bg-white px-3 text-sm text-ink outline-none focus:border-brand-primary disabled:bg-surface-subtle" /></label><label className="block"><span className="mb-1.5 block text-xs font-medium text-ink">Au</span><input name="endDate" type="date" defaultValue={absence?.endDate.slice(0, 10) ?? dateKey(currentUtcDay())} required disabled={!isAdmin || integrated} className="h-11 w-full rounded-lg border border-surface-border bg-white px-3 text-sm text-ink outline-none focus:border-brand-primary disabled:bg-surface-subtle" /></label></div>
+              <div className="grid grid-cols-2 gap-3"><label className="block"><span className="mb-1.5 block text-xs font-medium text-ink">Du</span><input name="startDate" type="date" defaultValue={absence?.startDate.slice(0, 10) ?? preset?.start ?? dateKey(currentUtcDay())} required disabled={!isAdmin || integrated} className="h-11 w-full rounded-lg border border-surface-border bg-white px-3 text-sm text-ink outline-none focus:border-brand-primary disabled:bg-surface-subtle" /></label><label className="block"><span className="mb-1.5 block text-xs font-medium text-ink">Au</span><input name="endDate" type="date" defaultValue={absence?.endDate.slice(0, 10) ?? preset?.end ?? dateKey(currentUtcDay())} required disabled={!isAdmin || integrated} className="h-11 w-full rounded-lg border border-surface-border bg-white px-3 text-sm text-ink outline-none focus:border-brand-primary disabled:bg-surface-subtle" /></label></div>
               {isWorkStoppage && (
                 <div className="rounded-xl border border-surface-border bg-surface-subtle/40 p-3">
                   <p className="text-sm font-medium text-ink">Informations DSN de l'arrêt</p>

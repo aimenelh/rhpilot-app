@@ -1,3 +1,4 @@
+import { Montpellier } from "@/components/pilot/Montpellier";
 import Link from "next/link";
 import { requireEmployeeSession } from "@/lib/employee-space/session";
 import { lastEmployeeDownloads, listVaultDocuments } from "@/lib/employee-space/vault";
@@ -24,9 +25,10 @@ export default async function EspacePayslipsPage({ searchParams }: { searchParam
 
   return (
     <div className="space-y-5">
+      <div className="rhp-welcome"><p>Bonjour {account.firstName}<span>.</span></p><Montpellier/></div>
       {searchParams.bienvenue ? (
         <div className="rounded-2xl border border-accent-teal/30 bg-accent-teal/5 px-4 py-3.5 text-[15px] leading-6 text-ink">
-          Bienvenue {account.firstName}. Vos bulletins arriveront ici chaque mois, et vous recevrez un e-mail à chaque nouveau document.
+          Vos bulletins arriveront ici chaque mois, et vous recevrez un e-mail à chaque nouveau document.
         </div>
       ) : null}
 

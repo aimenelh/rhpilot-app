@@ -1,3 +1,4 @@
+import { FileThread } from "@/components/pilot/Montpellier";
 import { canUsePayroll } from "@/lib/payrollAccess";
 import { weeklyHoursFromMonthly } from "@/lib/contractWorkTime";
 import { resolveWeeklySchedule } from "@/lib/payroll/bulletin/inputs";
@@ -240,15 +241,15 @@ export default async function EmployeeDetailPage({
   const iconClass = { alert: "text-accent-rose", info: "text-brand-primary", muted: "text-ink-faint" };
 
   return (
-    <div className="max-w-4xl">
+    <div className="pilot-record max-w-6xl">
       <Link href="/dashboard/employees" className="text-sm text-ink-soft hover:text-ink">
         ← Retour aux salariés
       </Link>
 
-      <header className="mt-3 rounded-2xl border border-surface-border bg-white">
+      <header className="rhp-identity mt-3 bg-white">
         <div className="flex flex-wrap items-start justify-between gap-4 px-6 pb-4 pt-5">
           <div className="flex items-center gap-4">
-            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-ink text-base font-semibold text-white" aria-hidden="true">
+            <span className="rhp-monogram" aria-hidden="true">
               {`${employee.firstName.charAt(0)}${employee.lastName.charAt(0)}`.toUpperCase()}
             </span>
             <div>
@@ -260,6 +261,7 @@ export default async function EmployeeDetailPage({
           </div>
           <span className={`mt-1 rounded-full px-3 py-1 text-xs font-semibold ${contractEnded ? "bg-surface-subtle text-ink-soft" : "bg-accent-teal/10 text-accent-teal"}`}>{statusLabel}</span>
         </div>
+        <FileThread/>
         {canManageEmployee ? (
           <nav aria-label="Rubriques de la fiche" className="flex gap-1 overflow-x-auto border-t border-surface-border px-4">
             {visibleTabs.map((item) => {
@@ -284,7 +286,7 @@ export default async function EmployeeDetailPage({
           )}
 
           {highlights.length > 0 ? (
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="rhp-highlights grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
               {highlights.map((item) => {
                 const Icon = item.icon;
                 const content = (
@@ -316,6 +318,7 @@ export default async function EmployeeDetailPage({
                 {visibleEmployeeEvents.map((event) => {
                   const doneCount = event.tasks.filter((task) => task.status === "DONE").length;
                   const summary = summarizeParcours(event.tasks);
+                  const next = event.tasks.filter(t=>t.status!=="DONE"&&t.status!=="CANCELLED").sort((a,b)=>a.dueDate.getTime()-b.dueDate.getTime())[0];
                   return (
                     <Link key={event.id} href={`/dashboard/events/${event.id}`} className="flex items-center justify-between gap-4 px-4 py-3 transition hover:bg-surface-subtle/60">
                       <span className="flex min-w-0 items-center gap-2.5">
@@ -323,12 +326,12 @@ export default async function EmployeeDetailPage({
                         <span className="min-w-0">
                           <span className="block truncate text-sm font-semibold text-ink">{event.eventTemplate.label}</span>
                           <span className="block text-xs text-ink-soft">
-                            Depuis le {formatDate(event.triggerDate)}
+                            {next?`${next.label} · ${formatDate(next.dueDate)}`:`Depuis le ${formatDate(event.triggerDate)}`}
                             {summary.overdueCount > 0 ? <span className="text-accent-rose"> · {summary.overdueCount} en retard</span> : null}
                           </span>
                         </span>
                       </span>
-                      <span className="flex w-40 shrink-0 items-center gap-3">
+                      <span className="hidden sm:flex w-40 shrink-0 items-center gap-3">
                         <span className="flex-1"><ProgressBar value={doneCount} max={event.tasks.length} /></span>
                         <span className="text-xs tabular-nums text-ink-faint">{doneCount}/{event.tasks.length}</span>
                       </span>

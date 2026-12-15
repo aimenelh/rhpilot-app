@@ -14,12 +14,15 @@ import { DemoOrgSubmitButton } from "./employees/DemoOrgSubmitButton";
 import { DashboardWorkspace } from "./DashboardWorkspace";
 import { AskAboutOrganization } from "@/components/AskAboutOrganization";
 import { taskPriority, type DashboardTask } from "./dashboardModel";
+import { dateKey } from "@/lib/pilotPlanning";
 import "./dashboard-fil.css";
+import "./events/planning.css";
 
 export const metadata = { title: "Tableau de bord" };
 export const dynamic = "force-dynamic";
 
 const AUDIT_LABELS: Record<string, (metadata: unknown) => string> = {
+  "employee_event.rescheduled": () => "Planning du parcours mis à jour",
   "organization.created": () => "Organisation créée",
   "organization.demo_generated": () => "Entreprise de démonstration générée",
   "employee.created": () => "Nouveau salarié ajouté",
@@ -56,9 +59,9 @@ export default async function DashboardPage({ searchParams }: { searchParams: { 
     prisma.task.findMany({
       where: { organizationId, status: { notIn: ["DONE", "CANCELLED"] }, AND: [ACTIVE_TASK_SCOPE, taskAccessWhere(membership)] },
       select: {
-        id: true, label: true, dueDate: true, assignedMembershipId: true, proofRequired: true,
+        id: true, label: true, dueDate: true, updatedAt:true, status:true, deadlineType:true, _count:{select:{attachments:true}}, assignedMembershipId: true, proofRequired: true,
         assignedMembership: { select: { user: { select: { firstName: true, lastName: true, email: true } } } },
-        employeeEvent: { select: { id: true, eventTemplate: { select: { key: true, label: true } }, employee: { select: { id: true, firstName: true, lastName: true, managerMembershipId: true, hireDate: true, createdAt: true, probationDuration: true, probationDurationUnit: true } } } },
+        employeeEvent: { select: { id: true, triggerDate:true, eventTemplate: { select: { key: true, label: true } }, employee: { select: { id: true, firstName: true, lastName: true, managerMembershipId: true, hireDate: true, createdAt: true, probationDuration: true, probationDurationUnit: true } } } },
       },
       orderBy: [{ dueDate: "asc" }, { id: "asc" }],
     }),
@@ -76,9 +79,10 @@ export default async function DashboardPage({ searchParams }: { searchParams: { 
     .filter(task => !(task.employeeEvent.eventTemplate.key === "fin_periode_essai" && isProbationHistoricalAtEntry(task.employeeEvent.employee)))
     .map(task => ({
       id: task.id, label: task.label, dueDate: task.dueDate.toISOString(), eventId: task.employeeEvent.id,
-      eventLabel: task.employeeEvent.eventTemplate.label, employeeId: task.employeeEvent.employee.id,
+      eventLabel: task.employeeEvent.eventTemplate.label, eventStart:dateKey(task.employeeEvent.triggerDate), employeeId: task.employeeEvent.employee.id,
       employeeName: `${task.employeeEvent.employee.firstName} ${task.employeeEvent.employee.lastName}`,
       assignedName: task.assignedMembership ? getUserDisplayName(task.assignedMembership.user) : null,
+      schedule:admin ? { id:task.id,label:task.label,date:dateKey(task.dueDate),updated:task.updatedAt.toISOString(),status:task.status,deadlineType:task.deadlineType,proof:task.proofRequired,attached:task._count.attachments>0,assigned:task.assignedMembership?getUserDisplayName(task.assignedMembership.user):null } : undefined,
       isMine: task.assignedMembershipId === membership.id, canComplete: canUpdateTask(membership, task), proofRequired: task.proofRequired,
     }))
     .sort((a,b) => taskPriority(a,today)-taskPriority(b,today) || a.dueDate.localeCompare(b.dueDate));

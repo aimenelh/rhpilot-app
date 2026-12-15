@@ -1,7 +1,6 @@
+import { PilotSite } from "@/components/pilot/PilotSite";
 import Image from "next/image";
 import Link from "next/link";
-import { MarketingCTA, MarketingPage } from "@/components/landing/MarketingPage";
-import { BandThread } from "@/components/landing/BandThread";
 import s from "@/components/landing/MarketingV2.module.css";
 import p from "@/components/landing/InnerPages.module.css";
 import e from "./espace-salarie.module.css";
@@ -12,7 +11,6 @@ export const metadata = {
     "Chaque salarié retrouve ses bulletins de paie, ses congés, ses demandes d’absence et ses documents de fin de contrat sur son téléphone. Inclus dans RH Pilot, sans coût par compte.",
   alternates: { canonical: "/espace-salarie" },
 };
-
 const SCREENS = [
   {
     image: "/marketing/espace-bulletins.webp",
@@ -57,44 +55,9 @@ const LAW = [
   },
 ];
 
-export default function EmployeeSpaceMarketingPage() {
+export default function Page() {
   return (
-    <MarketingPage>
-      <section className={`${e.hero} ${s.band}`}>
-        <BandThread />
-        <div className={`${s.wrap} ${e.heroGrid}`}>
-          <div className={e.heroCopy}>
-            <h1 className={e.heroTitle}>
-              L’espace salarié
-            </h1>
-            <p className={s.lead}>
-              Chaque salarié a son espace, sur téléphone ou ordinateur : ses bulletins, ses congés, ses demandes d’absence
-              et ses documents de fin de contrat. Il les garde après son départ. L’espace est inclus sans coût par compte ;
-              les bulletins y arrivent avec le module paie de l’offre Pro.
-            </p>
-            <div className={s.actions}>
-              <Link href="/sign-up" className={s.primary}>
-                Créer mon espace
-              </Link>
-              <Link href="/espace/connexion" className={s.secondary}>
-                Accéder à mon espace salarié
-              </Link>
-              <Link href="/tarifs" className={s.secondary}>
-                Voir les tarifs
-              </Link>
-            </div>
-          </div>
-          <div className={e.heroPhones} aria-hidden="true">
-            <div className={e.phone}>
-              <Image src="/marketing/espace-bulletins.webp" alt="" width={600} height={1200} sizes="250px" priority />
-            </div>
-            <div className={e.phone}>
-              <Image src="/marketing/espace-conges.webp" alt="" width={600} height={1200} sizes="250px" priority />
-            </div>
-          </div>
-        </div>
-      </section>
-
+    <PilotSite section="espace-salarie">
       <section className={p.section}>
         <div className={s.wrap}>
           <h2 className={s.title}>Ce que voit le salarié.</h2>
@@ -106,7 +69,13 @@ export default function EmployeeSpaceMarketingPage() {
             {SCREENS.map((screen) => (
               <figure key={screen.title} className={e.screen}>
                 <div className={e.phone}>
-                  <Image src={screen.image} alt={screen.alt} width={600} height={1200} sizes="(max-width: 700px) 70vw, 260px" />
+                  <Image
+                    src={screen.image}
+                    alt={screen.alt}
+                    width={600}
+                    height={1200}
+                    sizes="(max-width: 700px) 70vw, 260px"
+                  />
                 </div>
                 <h3>{screen.title}</h3>
                 <p>{screen.text}</p>
@@ -121,21 +90,29 @@ export default function EmployeeSpaceMarketingPage() {
           <div>
             <h2 className={s.title}>Côté employeur</h2>
             <p className={s.body}>
-              Une fois la paie du mois validée, « Mettre à disposition » dépose chaque bulletin dans l’espace du salarié.
-              Il reçoit un e-mail, sans le PDF en pièce jointe, et vous voyez qui l’a ouvert.
+              Une fois la paie du mois validée, « Mettre à disposition » dépose chaque bulletin dans l’espace du
+              salarié. Il reçoit un e-mail, sans le PDF en pièce jointe, et vous voyez qui l’a ouvert.
             </p>
             <ul className={p.rows}>
               <li>
                 <h3>Une invitation depuis la fiche</h3>
-                <p>Vous saisissez l’adresse personnelle du salarié et l’invitez. Son compte ne donne aucun accès au reste de RH Pilot.</p>
+                <p>
+                  Vous saisissez l’adresse personnelle du salarié et l’invitez. Son compte ne donne aucun accès au reste
+                  de RH Pilot.
+                </p>
               </li>
               <li>
                 <h3>Les documents de fin de contrat</h3>
-                <p>Le certificat de travail et le reçu pour solde de tout compte sont produits par RH Pilot ; l’attestation France Travail se dépose en PDF.</p>
+                <p>
+                  Le certificat de travail et le reçu pour solde de tout compte sont produits par RH Pilot ;
+                  l’attestation France Travail se dépose en PDF.
+                </p>
               </li>
               <li>
                 <h3>Le papier pour ceux qui le demandent</h3>
-                <p>Les salariés qui refusent le format électronique sont listés à part, avec le PDF du mois à imprimer.</p>
+                <p>
+                  Les salariés qui refusent le format électronique sont listés à part, avec le PDF du mois à imprimer.
+                </p>
               </li>
             </ul>
           </div>
@@ -180,15 +157,15 @@ export default function EmployeeSpaceMarketingPage() {
             <details>
               <summary>Combien coûte l’espace salarié ?</summary>
               <p>
-                Il est inclus dans RH Pilot, sans supplément. Votre abonnement dépend du nombre de salariés suivis, pas du
-                nombre de comptes ouverts.
+                Il est inclus dans RH Pilot, sans supplément. Votre abonnement dépend du nombre de salariés suivis, pas
+                du nombre de comptes ouverts.
               </p>
             </details>
             <details>
               <summary>Que se passe-t-il quand un salarié quitte l’entreprise ?</summary>
               <p>
-                Il garde l’accès à ses bulletins et à ses documents de sortie. Vous pouvez aussi lui remettre une archive de
-                tous ses documents depuis sa fiche.
+                Il garde l’accès à ses bulletins et à ses documents de sortie. Vous pouvez aussi lui remettre une
+                archive de tous ses documents depuis sa fiche.
               </p>
             </details>
             <details>
@@ -201,18 +178,13 @@ export default function EmployeeSpaceMarketingPage() {
             <details>
               <summary>Mes salariés peuvent-ils voir les données des autres ?</summary>
               <p>
-                Non. Chaque salarié ne voit que ses propres documents et demandes. Le compte salarié ne donne aucun accès au
-                tableau de bord RH.
+                Non. Chaque salarié ne voit que ses propres documents et demandes. Le compte salarié ne donne aucun
+                accès au tableau de bord RH.
               </p>
             </details>
           </div>
         </div>
       </section>
-
-      <MarketingCTA
-        title="Ouvrir l’espace salarié à votre équipe"
-        text="Créez votre espace RH Pilot, puis invitez vos salariés depuis leur fiche."
-      />
-    </MarketingPage>
+    </PilotSite>
   );
 }

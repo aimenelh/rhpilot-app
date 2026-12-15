@@ -16,17 +16,17 @@ describe("accès au répertoire des documents salariés", () => {
   afterAll(() => vi.unstubAllGlobals());
   it("refuse une session absente avant toute lecture de document", async () => {
     mock.membership.mockResolvedValue(null);
-    await expect(DocumentsPage()).rejects.toThrow("NEXT_REDIRECT");
+    await expect(DocumentsPage({})).rejects.toThrow("NEXT_REDIRECT");
     expect(mock.documents).not.toHaveBeenCalled();
   });
   it("refuse un membre même s’il gère un salarié", async () => {
     mock.membership.mockResolvedValue({ organizationId: "org", accessRole: "MEMBER" });
-    await expect(DocumentsPage()).rejects.toThrow("NEXT_REDIRECT");
+    await expect(DocumentsPage({})).rejects.toThrow("NEXT_REDIRECT");
     expect(mock.documents).not.toHaveBeenCalled();
   });
   it("limite un administrateur à son organisation sans exposer les clés de stockage", async () => {
     mock.membership.mockResolvedValue({ organizationId: "org", accessRole: "ADMIN" });
-    await DocumentsPage();
+    await DocumentsPage({});
     const query = mock.documents.mock.calls[0][0];
     expect(query.where).toMatchObject({ organizationId: "org", replacedAt: null, employees: { organizationId: "org", deletedAt: null } });
     expect(query.select).not.toHaveProperty("storageKey");

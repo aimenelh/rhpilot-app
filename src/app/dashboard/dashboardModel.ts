@@ -6,12 +6,14 @@ export type DashboardTask = {
   dueDate: string;
   eventId: string;
   eventLabel: string;
+  eventStart?: string;
   employeeId: string;
   employeeName: string;
   assignedName: string | null;
   isMine: boolean;
   canComplete: boolean;
   proofRequired: boolean;
+  schedule?: import("@/lib/pilotPlanning").Stage;
   /** Libellé fictif réservé à la maquette, jamais utilisé pour décider d’un état métier. */
   previewStatus?: string;
 };

@@ -13,6 +13,7 @@ import { RhNewsToast } from "./RhNewsToast";
 import type { RhNewsItem } from "@/lib/rhNews";
 import { IosInstallHint } from "./IosInstallHint";
 import "./AppWorkspace.css";
+import "./pilot/workspace.css";
 import { NavigationProgress } from "@/components/app/NavigationProgress";
 
 // Chargés après l'affichage de la page : ni la visite ni le Copilote ne doivent retarder le premier rendu.
@@ -23,8 +24,8 @@ type NavItem = { href: string; label: string; icon: LucideIcon; section?: string
 
 const NAV_ITEMS: NavItem[] = [
   { href: "/dashboard", label: "Tableau de bord", icon: LayoutGrid, section: "Votre espace" },
-  { href: "/dashboard/employees", label: "Salariés", icon: Users },
   { href: "/dashboard/events", label: "Parcours RH", icon: Route },
+  { href: "/dashboard/employees", label: "Salariés", icon: Users },
   { href: "/dashboard/calendar", label: "Calendrier", icon: CalendarDays },
   { href: "/dashboard/absences", label: "Congés & absences", icon: Leaf, adminOnly: true },
   { href: "/dashboard/regles", label: "Règles de congés", icon: ScrollText, adminOnly: true },
@@ -129,7 +130,7 @@ export function AppShell({
         return <div key={item.href}>{item.section ? <p className="workspace-nav-label">{item.section}</p> : null}<Link href={preview && item.href === "/dashboard#copilote" ? "#copilote" : item.href} aria-current={isActive ? "page" : undefined} onClick={() => setMobileNavOpen(false)}><item.icon size={20} strokeWidth={1.6}/><span>{item.label}</span>{count > 0 ? <span className="workspace-nav-badge">{count}</span> : null}</Link></div>;
       })}
     </nav>
-    <div className="workspace-side-bottom"><div className="workspace-support"><MessageCircle size={17}/><strong>Besoin d’aide ?</strong><p>Une question sur le logiciel ou votre suivi RH : écrivez-nous.</p><Link href="/dashboard/help" onClick={() => setMobileNavOpen(false)}>Contacter l’équipe</Link></div><div className="workspace-profile"><span className="workspace-preview-user">{userInitials}</span><div><strong>{assistantSummary.userDisplayName}</strong><small>{roleLabel}</small></div><Link href="/dashboard/configuration" aria-label="Configurer mon espace"><Settings size={17}/></Link></div></div>
+    <div className="workspace-side-bottom"><div className="workspace-support"><MessageCircle size={17}/><Link href="/dashboard/help" onClick={() => setMobileNavOpen(false)}>Contacter l’équipe</Link></div><div className="workspace-profile"><span className="workspace-preview-user">{userInitials}</span><div><strong>{assistantSummary.userDisplayName}</strong><small>{roleLabel}</small></div><Link href="/dashboard/configuration" aria-label="Configurer mon espace"><Settings size={17}/></Link></div></div>
   </>;
 
   return (
@@ -185,7 +186,7 @@ export function AppShell({
 
           <div className="workspace-crumb"><LayoutGrid size={20}/><span>/</span><span>{filDashboard ? "Tableau de bord" : NAV_ITEMS.find(item => !item.href.includes("#") && item.href !== "/dashboard" && pathname.startsWith(item.href))?.label || organizationName}</span></div>
           <div className="workspace-top-actions">
-            {preview ? <span className="workspace-preview-label">Proposition · données fictives</span> : !filDashboard ? <div className="workspace-search"><GlobalSearch/></div> : null}
+            {preview ? <span className="workspace-preview-label">Proposition · données fictives</span> : <div className="workspace-search"><GlobalSearch/></div>}
             <Link href="/dashboard/notifications" className="workspace-bell" aria-label="Voir les notifications"><Bell size={20}/></Link>
             {preview ? <span className="workspace-preview-user">{userInitials}</span> : <UserButton afterSignOutUrl="/sign-in" />}
           </div>

@@ -1,3 +1,4 @@
+import "@/components/pilot/workspace.css";
 import type { Metadata, Viewport } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -58,7 +59,7 @@ export default async function EspaceLayout({ children }: { children: React.React
 
   const { account, accounts } = session;
   return (
-    <div className="min-h-[100dvh] bg-surface-subtle pb-[calc(76px+env(safe-area-inset-bottom))] sm:pb-10">
+    <div className="pilot-portal min-h-[100dvh] bg-surface-subtle pb-[calc(76px+env(safe-area-inset-bottom))] sm:pb-10">
       <header className="sticky top-0 z-20 border-b border-surface-border bg-white/95 backdrop-blur sm:static">
         <div className="mx-auto flex h-14 max-w-3xl items-center gap-3 px-4 sm:px-6">
           <Link href="/espace" className="flex min-w-0 items-center gap-2.5" aria-label="Accueil de l'espace salarié">

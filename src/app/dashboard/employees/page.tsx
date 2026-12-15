@@ -202,8 +202,9 @@ export default async function EmployeesPage({
                         ) : (
                           <Link
                             href={`/dashboard/employees/${employee.id}`}
-                            className="font-medium text-ink hover:text-brand-primary"
+                            className="rhp-colleague font-medium text-ink hover:text-brand-primary"
                           >
+                            <span aria-hidden="true">{employee.firstName.charAt(0)}{employee.lastName.charAt(0)}</span>
                             {employee.firstName} {employee.lastName}
                           </Link>
                         )}
