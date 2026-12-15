@@ -1,3 +1,5 @@
+import { dateKey, asDay } from "@/lib/pilotPlanning";
+import { absenceCount, type LeaveSpan } from "@/lib/absenceCoverage";
 import { redirect } from "next/navigation";
 import { getCurrentMembership } from "@/lib/auth";
 import { isOrganizationAdmin } from "@/lib/accessPolicy";
@@ -13,38 +15,84 @@ function isAdmin(role: string) {
   return role === "OWNER" || role === "ADMIN";
 }
 
-export default async function AbsencesPage() {
+export default async function AbsencesPage({ searchParams }: { searchParams: { demande?: string } }) {
   const membership = await getCurrentMembership();
   if (!membership) redirect("/dashboard");
   if (!isOrganizationAdmin(membership)) redirect("/dashboard");
 
-  const [employees, absences] = await Promise.all([
+  const selected =
+    typeof searchParams.demande === "string" && searchParams.demande.length <= 120 ? searchParams.demande : "";
+  const scope = { organizationId: membership.organizationId, employee: { deletedAt: null } };
+  const detail = {
+    employee: { select: { firstName: true, lastName: true, position: true } },
+    // Jamais le fichier lui-même (stocké en base, jusqu'à plusieurs Mo) : la page n'a besoin
+    // que de savoir s'il existe. Il s'ouvre via /api/absences/justifications/[id].
+    justifications: {
+      orderBy: { createdAt: "desc" as const },
+      take: 1,
+      select: { id: true, status: true, fileName: true, mimeType: true, sizeBytes: true, rejectionReason: true },
+    },
+  };
+  const [staff, recent, requested] = await Promise.all([
     prisma.employee.findMany({
       where: { organizationId: membership.organizationId, deletedAt: null },
-      select: { id: true, firstName: true, lastName: true, position: true },
+      select: { id: true, firstName: true, lastName: true, position: true, hireDate: true, contractEndDate: true },
       orderBy: [{ lastName: "asc" }, { firstName: "asc" }],
     }),
     prisma.absence.findMany({
-      where: { organizationId: membership.organizationId },
-      include: {
-        employee: { select: { firstName: true, lastName: true, position: true } },
-        // Jamais le fichier lui-même (stocké en base, jusqu'à plusieurs Mo) : la page n'a besoin
-        // que de savoir s'il existe. Il s'ouvre via /api/absences/justifications/[id].
-        justifications: {
-          orderBy: { createdAt: "desc" },
-          take: 1,
-          select: { id: true, status: true, fileName: true, mimeType: true, sizeBytes: true, rejectionReason: true },
-        },
-      },
+      where: scope,
+      include: detail,
       orderBy: [{ startDate: "desc" }, { createdAt: "desc" }],
       take: 500,
     }),
+    selected ? prisma.absence.findFirst({ where: { ...scope, id: selected }, include: detail }) : Promise.resolve(null),
   ]);
+  const employees = staff.map(({ hireDate, contractEndDate, ...person }) => ({
+    ...person,
+    from: dateKey(hireDate),
+    until: contractEndDate ? dateKey(contractEndDate) : null,
+  }));
+  const absences = requested && !recent.some((a) => a.id === requested.id) ? [requested, ...recent] : recent;
+  // The detailed table keeps its existing 500-row limit. Only the dates are
+  // needed for overlaps outside that window. Never load justification files.
+  const entries =
+    recent.length < 500
+      ? recent
+      : await prisma.absence.findMany({
+          where: { ...scope, status: { not: "REJECTED" } },
+          select: {
+            employeeId: true,
+            startDate: true,
+            endDate: true,
+            returnDate: true,
+            returnReasonCode: true,
+            status: true,
+          },
+        });
+  const coverage: LeaveSpan[] = entries
+    .filter((item) => item.status !== "REJECTED")
+    .map((item) => {
+      const returned =
+        item.returnDate &&
+        item.returnReasonCode !== "02" &&
+        item.returnDate > item.startDate &&
+        item.returnDate <= item.endDate;
+      const last = returned ? new Date(item.returnDate!.getTime() - 86400000) : item.endDate;
+      return {
+        employeeId: item.employeeId,
+        start: item.startDate.toISOString().slice(0, 10),
+        end: last.toISOString().slice(0, 10),
+        approved: item.status === "VALIDATED",
+      };
+    });
 
   // Les règles de congés ne doivent jamais empêcher la page de s'afficher.
   const [verdicts, decisions] = await Promise.all([
     pendingVerdicts(membership.organizationId).catch(() => ({})),
-    latestRuleDecisions(membership.organizationId, absences.map((absence) => absence.id)).catch(() => new Map()),
+    latestRuleDecisions(
+      membership.organizationId,
+      absences.map((absence) => absence.id),
+    ).catch(() => new Map()),
   ]);
 
   const normalized: AbsenceWorkspaceItem[] = absences.map((absence) => {
@@ -71,7 +119,13 @@ export default async function AbsencesPage() {
       returnReasonCode: absence.returnReasonCode,
       ruleVerdict: (verdicts as Record<string, AbsenceWorkspaceItem["ruleVerdict"]>)[absence.id] ?? null,
       ruleDecision: decision
-        ? { decision: decision.decision, decidedBy: decision.decidedBy, followedRules: decision.followedRules, hrExplanation: decision.hrExplanation, createdAt: decision.createdAt.toISOString() }
+        ? {
+            decision: decision.decision,
+            decidedBy: decision.decidedBy,
+            followedRules: decision.followedRules,
+            hrExplanation: decision.hrExplanation,
+            createdAt: decision.createdAt.toISOString(),
+          }
         : null,
       justification: justification
         ? {
@@ -88,39 +142,43 @@ export default async function AbsencesPage() {
     };
   });
 
-  const now = new Date();
-  const todayStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
-  const todayEnd = new Date(todayStart);
-  todayEnd.setUTCHours(23, 59, 59, 999);
+  const now = asDay(dateKey(new Date()));
   const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
   const monthEnd = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 0, 23, 59, 59, 999));
 
   const initialStats = {
-    today: absences.filter((absence) => absence.status !== "REJECTED" && absence.startDate <= todayEnd && absence.endDate >= todayStart).length,
-    pending: absences.filter((absence) => !["VALIDATED", "REJECTED"].includes(absence.status)).length,
+    today: absenceCount(employees, coverage, dateKey(now)).absent,
+    pending: coverage.filter((entry) => !entry.approved).length,
     justificationAttention: absences.filter((absence) => {
       if (!absence.justificationRequired) return false;
       const latest = absence.justifications[0];
       return !latest || latest.status !== "VALIDATED";
     }).length,
-    validatedThisMonth: absences.filter((absence) => absence.status === "VALIDATED" && absence.startDate <= monthEnd && absence.endDate >= monthStart).length,
+    validatedThisMonth: coverage.filter(
+      (entry) =>
+        entry.approved &&
+        entry.start <= monthEnd.toISOString().slice(0, 10) &&
+        entry.end >= monthStart.toISOString().slice(0, 10),
+    ).length,
   };
 
   return (
     <div className="max-w-none">
       <div className="flex flex-col gap-2 lg:flex-row lg:items-end lg:justify-between">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-wider text-brand-primary">Gestion RH</p>
-          <h1 className="mt-1 text-2xl font-semibold text-ink">Absences</h1>
-          <p className="mt-1 max-w-3xl text-sm text-ink-soft">
-            Planning des absences de l’équipe, demandes à traiter et suivi des justificatifs.
-          </p>
+          <h1 className="mt-1 text-2xl font-semibold text-ink">Congés et absences</h1>
         </div>
-        <p className="text-xs text-ink-faint">{employees.length} salarié{employees.length > 1 ? "s" : ""} actif{employees.length > 1 ? "s" : ""} · {absences.length} absence{absences.length > 1 ? "s" : ""} enregistrée{absences.length > 1 ? "s" : ""}</p>
+        <p className="text-xs text-ink-faint">
+          {employees.length} salarié{employees.length > 1 ? "s" : ""} actif{employees.length > 1 ? "s" : ""} ·{" "}
+          {absences.length} absence{absences.length > 1 ? "s" : ""} enregistrée{absences.length > 1 ? "s" : ""}
+        </p>
       </div>
 
       <AbsencesWorkspace
+        key={selected}
         employees={employees}
+        initialId={requested?.id}
+        coverage={coverage}
         absences={normalized}
         isAdmin={isAdmin(membership.accessRole)}
         initialStats={initialStats}

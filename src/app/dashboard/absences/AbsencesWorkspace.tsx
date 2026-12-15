@@ -1,5 +1,6 @@
 "use client";
 
+import {absenceCount,busiestDay,employed,type LeaveSpan} from "@/lib/absenceCoverage";
 import { dateKey as parisDay } from "@/lib/pilotPlanning";
 import { FormEvent, useRef, ReactNode, useEffect, useMemo, useState, useTransition } from "react";
 import Link from "next/link";
@@ -37,6 +38,8 @@ import {
 } from "./actions";
 
 type Employee = {
+  from:string;
+  until:string|null;
   id: string;
   firstName: string;
   lastName: string;
@@ -83,6 +86,8 @@ type ActionResult = { error?: string; success?: string } | undefined;
 type Tab = "planning" | "list" | "justifications";
 
 type Props = {
+  initialId?:string;
+  coverage:LeaveSpan[];
   employees: Employee[];
   absences: AbsenceWorkspaceItem[];
   isAdmin: boolean;
@@ -204,7 +209,7 @@ function Metric({ icon, value, label, tone }: { icon: ReactNode; value: number; 
   );
 }
 
-export default function AbsencesWorkspace({ employees, absences, isAdmin, initialStats }: Props) {
+export default function AbsencesWorkspace({ employees, absences, isAdmin, initialStats, initialId, coverage }: Props) {
   const { ask, dialog, isOpen: dialogOpen } = useAskDialog();
   const router = useRouter();
   const [tab, setTab] = useState<Tab>("planning");
@@ -213,7 +218,9 @@ export default function AbsencesWorkspace({ employees, absences, isAdmin, initia
   const [statusFilter, setStatusFilter] = useState("ACTIVE");
   const [onlyOccupied, setOnlyOccupied] = useState(false);
   const [anchor, setAnchor] = useState(() => mondayOfWeek(currentUtcDay()));
-  const [editor, setEditor] = useState<{ mode: "create" | "edit"; preset?:DayRange; absence: AbsenceWorkspaceItem | null } | null>(null);
+  const initial=absences.find(a=>a.id===initialId);
+  const [editor, setEditor] = useState<{ mode: "create" | "edit"; preset?:DayRange; absence: AbsenceWorkspaceItem | null } | null>(initial?{mode:"edit",absence:initial}:null);
+  const currentAbsence=absences.find(a=>a.id===editor?.absence?.id)??null;
   const [notice, setNotice] = useState<{ tone: "success" | "error"; text: string } | null>(null);
   const [isPending, startTransition] = useTransition();
 
@@ -301,8 +308,8 @@ export default function AbsencesWorkspace({ employees, absences, isAdmin, initia
         </div>
       )}
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <Metric icon={<Users size={18} />} value={initialStats.today} label="Absents aujourd'hui" tone="bg-surface-subtle text-ink-soft" />
+      <div className="rhp-highlights grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <Metric icon={<Users size={18} />} value={initialStats.today} label="Absents confirmés ce jour" tone="bg-surface-subtle text-ink-soft" />
         <Metric icon={<FileClock size={18} />} value={initialStats.pending} label="Dossiers à traiter" tone="bg-amber-50 text-amber-700" />
         <Metric icon={<FileCheck2 size={18} />} value={initialStats.justificationAttention} label="Justificatifs à traiter" tone="bg-brand-primary/10 text-brand-primary-dark" />
         <Metric icon={<Check size={18} />} value={initialStats.validatedThisMonth} label="Validées ce mois" tone="bg-accent-teal/10 text-accent-teal" />
@@ -350,6 +357,7 @@ export default function AbsencesWorkspace({ employees, absences, isAdmin, initia
 
         {tab === "planning" && (
           <TeamPlanner
+            coverage={coverage}
             onRange={isAdmin? (preset)=>setEditor({mode:"create",absence:null,preset}) : undefined}
             employees={filteredEmployees}
             absences={filteredAbsences}
@@ -385,11 +393,12 @@ export default function AbsencesWorkspace({ employees, absences, isAdmin, initia
         )}
       </section>
 
-      {editor && (
+      {editor && (editor.mode==="create"||currentAbsence) && (
         <AbsenceDrawer
+          coverage={coverage}
           mode={editor.mode}
           preset={editor.preset}
-          absence={editor.absence}
+          absence={currentAbsence}
           employees={employees}
           isAdmin={isAdmin}
           isPending={isPending}
@@ -419,7 +428,8 @@ function TabButton({ active, onClick, icon, children, badge = 0 }: { active: boo
 }
 
 type DayRange={employeeId:string;start:string;end:string};
-function TeamPlanner({ onRange, employees, absences, days, onPrevious, onNext, onToday, onOpen }: {
+function TeamPlanner({ coverage, onRange, employees, absences, days, onPrevious, onNext, onToday, onOpen }: {
+  coverage:LeaveSpan[];
   onRange?:(range:DayRange)=>void;
   employees: Employee[];
   absences: AbsenceWorkspaceItem[];
@@ -438,14 +448,24 @@ function TeamPlanner({ onRange, employees, absences, days, onPrevious, onNext, o
     document.addEventListener("keydown",escape);
     return ()=>document.removeEventListener("keydown",escape);
   },[]);
-  function rangeAt(x:number,y:number,occupied:AbsenceWorkspaceItem[]):DayRange|null {
+  function rangeAt(x:number,y:number,person:Employee,occupied:LeaveSpan[]):DayRange|null {
     const cell=document.elementFromPoint(x,y)?.closest<HTMLElement>("[data-absence-day]")?.dataset;
     const first=origin.current;
     if(!first||!cell?.absenceDay||first.employeeId!==cell.person)return null;
     const [start,end]=[first.start,cell.absenceDay].sort();
-    if(occupied.some(a=>a.startDate.slice(0,10)<=end&&a.endDate.slice(0,10)>=start))return null;
+    if(!employed(person,start)||!employed(person,end)||occupied.some(a=>a.start<=end&&a.end>=start))return null;
     return {employeeId:first.employeeId,start,end};
   }
+  const occupiedByPerson=useMemo(()=>{
+    const map=new Map<string,LeaveSpan[]>();
+    const first=dateKey(days[0]),last=dateKey(days[days.length-1]);
+    for(const period of coverage){
+     if(period.end<first||period.start>last)continue;
+     if(!map.has(period.employeeId))map.set(period.employeeId,[]);
+     map.get(period.employeeId)!.push(period);
+    }
+    return map;
+  },[coverage,days]);
   const byEmployee = useMemo(() => {
     const map = new Map<string, AbsenceWorkspaceItem[]>();
     for (const absence of absences) map.set(absence.employeeId, [...(map.get(absence.employeeId) ?? []), absence]);
@@ -466,13 +486,15 @@ function TeamPlanner({ onRange, employees, absences, days, onPrevious, onNext, o
       <div className="max-h-[64vh] overflow-auto">
         <div className="min-w-[1120px]">
           <div className="sticky top-0 z-20 grid grid-cols-[220px_repeat(14,minmax(58px,1fr))] border-b border-surface-border bg-surface-subtle/95 backdrop-blur">
-            <div className="sticky left-0 z-30 flex items-center border-r border-surface-border bg-surface-subtle px-4 py-2.5 text-xs font-semibold uppercase tracking-wide text-ink-faint">Équipe</div>
+            <div className="sticky left-0 z-30 flex items-center border-r border-surface-border bg-surface-subtle px-4 py-2.5 text-xs font-semibold uppercase tracking-wide text-ink-faint">Équipe · absents confirmés</div>
             {days.map((day) => {
+              const counts=absenceCount(employees,coverage,dateKey(day));
               const isToday = dateKey(day) === dateKey(today);
               return (
                 <div key={dateKey(day)} className={`border-r border-surface-border px-1 py-2 text-center last:border-r-0 ${isToday ? "bg-brand-primary/[0.06]" : ""}`}>
                   <p className="text-[10px] font-medium uppercase text-ink-faint">{new Intl.DateTimeFormat("fr-FR", { weekday: "short", timeZone: "UTC" }).format(day).replace(".", "")}</p>
                   <p className={`mt-0.5 text-sm font-semibold ${isToday ? "mx-auto flex h-7 w-7 items-center justify-center rounded-full bg-brand-primary text-white" : "text-ink"}`}>{day.getUTCDate()}</p>
+                  <small className="text-[11px] font-medium text-ink-soft" title="Absences validées parmi les salariés sous contrat, dans la sélection">{counts.absent} / {counts.total}</small>
                 </div>
               );
             })}
@@ -482,6 +504,7 @@ function TeamPlanner({ onRange, employees, absences, days, onPrevious, onNext, o
             <div className="flex min-h-44 items-center justify-center text-sm text-ink-faint">Aucun salarié ne correspond aux filtres.</div>
           ) : employees.map((employee) => {
             const employeeAbsences = byEmployee.get(employee.id) ?? [];
+            const occupied=occupiedByPerson.get(employee.id)??[];
             return (
               <div key={employee.id} className="grid min-h-[58px] grid-cols-[220px_repeat(14,minmax(58px,1fr))] border-b border-surface-border last:border-b-0">
                 <div className="sticky left-0 z-10 flex min-w-0 items-center border-r border-surface-border bg-white px-4 py-2.5">
@@ -497,14 +520,16 @@ function TeamPlanner({ onRange, employees, absences, days, onPrevious, onNext, o
                   const isToday = key === dateKey(today);
                   return (
                     <div key={key} className={`relative min-h-[58px] border-r border-surface-border p-1 last:border-r-0 ${isToday ? "bg-brand-primary/[0.025]" : weekend ? "bg-surface-subtle/50" : "bg-white"}`}>
-                      {!absence&&onRange&&<button type="button" className="rhp-range"
+                      {!absence&&!employed(employee,key)&&<span className="absolute inset-0 grid place-items-center bg-surface-subtle text-ink-faint" title="Hors contrat">–</span>}
+                      {!absence&&employed(employee,key)&&occupied.some(a=>a.start<=key&&a.end>=key)&&<span className="absolute inset-0 grid place-items-center text-ink-faint" title="Absence hors de cette sélection">·</span>}
+                      {!absence&&employed(employee,key)&&!occupied.some(a=>a.start<=key&&a.end>=key)&&onRange&&<button type="button" className="rhp-range"
                         data-absence-day={key} data-person={employee.id}
                         data-selected={picked?.employeeId===employee.id&&picked.start<=key&&picked.end>=key}
                         aria-label={`Ajouter une absence pour ${employee.firstName} ${employee.lastName}, le ${day.toLocaleDateString("fr-FR",{timeZone:"UTC"})}`}
                         onClick={e=>{if(e.detail===0)onRange({employeeId:employee.id,start:key,end:key})}}
                         onPointerDown={e=>{if(!e.isPrimary||e.button!==0)return;e.currentTarget.setPointerCapture(e.pointerId);origin.current={employeeId:employee.id,start:key};setPicked({...origin.current,end:key})}}
-                        onPointerMove={e=>{if(origin.current&&e.isPrimary)setPicked(rangeAt(e.clientX,e.clientY,employeeAbsences))}}
-                        onPointerUp={e=>{if(!e.isPrimary)return;const preset=rangeAt(e.clientX,e.clientY,employeeAbsences);clear();if(preset)onRange(preset)}}
+                        onPointerMove={e=>{if(origin.current&&e.isPrimary)setPicked(rangeAt(e.clientX,e.clientY,employee,occupied))}}
+                        onPointerUp={e=>{if(!e.isPrimary)return;const preset=rangeAt(e.clientX,e.clientY,employee,occupied);clear();if(preset)onRange(preset)}}
                         onPointerCancel={clear} onLostPointerCapture={clear}
                       >+</button>}
                       {absence && meta && (
@@ -652,7 +677,8 @@ function justificationRank(absence: AbsenceWorkspaceItem) {
   return 3;
 }
 
-function AbsenceDrawer({ preset, mode, absence, employees, isAdmin, isPending, onClose, onSubmit, onDelete, onValidate, onReject, runAction, askReason, closeOnEscape }: {
+function AbsenceDrawer({ coverage, preset, mode, absence, employees, isAdmin, isPending, onClose, onSubmit, onDelete, onValidate, onReject, runAction, askReason, closeOnEscape }: {
+  coverage:LeaveSpan[];
   preset?:DayRange;
   askReason: (options: AskOptions) => Promise<string | null>;
   closeOnEscape: boolean;
@@ -668,6 +694,7 @@ function AbsenceDrawer({ preset, mode, absence, employees, isAdmin, isPending, o
   onReject: (absence: AbsenceWorkspaceItem) => void;
   runAction: (action: () => Promise<ActionResult>, fallback?: string, afterSuccess?: () => void) => void;
 }) {
+  const peak=useMemo(()=>absence&&absence.status==="TO_VALIDATE"?busiestDay(employees,coverage,{employeeId:absence.employeeId,start:absence.startDate.slice(0,10),end:absence.endDate.slice(0,10),approved:false}):null,[employees,absence,coverage]);
   const integrated = absence?.payrollImpactStatus === "INTEGRATED";
   const [selectedType, setSelectedType] = useState(absence?.type ?? "");
   useEffect(() => { setSelectedType(absence?.type ?? ""); }, [absence?.id, absence?.type, mode]);
@@ -704,6 +731,10 @@ function AbsenceDrawer({ preset, mode, absence, employees, isAdmin, isPending, o
         </div>
 
         <div className="flex-1 overflow-y-auto">
+          {peak&&<div className="mx-5 border-b border-surface-border py-5"><h3 className="text-base font-semibold">Si vous validez cette demande</h3>
+             <p className="mt-1 text-sm text-ink-soft">Le {formatDate(peak.day)}, {peak.absent} salarié{peak.absent===1?"":"s"} sur {peak.total} {peak.absent===1?"aurait":"auraient"} une absence validée.</p>
+             <p className="mt-1 text-xs text-ink-faint">C’est le maximum sur la période, hors autres demandes en attente.</p>
+          </div>}
           {absence && (absence.ruleVerdict || absence.ruleDecision) && <HouseRulePanel absence={absence} />}
           <form id="absence-editor-form" onSubmit={submit} className="px-5 py-5">
             {integrated && <div className="mb-4 rounded-xl border border-surface-border bg-surface-subtle px-4 py-3 text-xs leading-relaxed text-ink-soft">Les données utilisées dans la paie sont figées et le dossier est conservé. Pour un arrêt de travail, une nouvelle reprise réelle peut être enregistrée dans la section dédiée ci-dessous.</div>}
