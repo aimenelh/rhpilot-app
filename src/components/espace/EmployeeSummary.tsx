@@ -32,7 +32,22 @@ export function EmployeeSummary({
   upcoming: Request[];
   latest: { year: number; month: number; balances: Balance } | null;
 }) {
-  const day = (d: string) => asDay(d);
+  const week = Array.from({ length: 7 }, (_, i) => {
+    const d = addDays(today, i),
+      date = asDay(d);
+    const available = d >= from && (!until || d <= until);
+    const q = available
+      ? upcoming.find(
+          (a) =>
+            a.startDate <= date &&
+            a.endDate >= date &&
+            !(a.returnDate && a.returnReasonCode !== "02" && a.returnDate > a.startDate && a.returnDate <= date),
+        )
+      : undefined;
+    return { d, q, available };
+  });
+  const detail = (id: string) =>
+    "/espace/absences?demande=" + encodeURIComponent(id) + "#demande-" + encodeURIComponent(id);
   const end = addDays(today, 6);
   const range =
     dateText(today, { day: "numeric", month: today.slice(0, 7) === end.slice(0, 7) ? undefined : "short" }) +
@@ -64,22 +79,14 @@ export function EmployeeSummary({
             <span>Choisir une date</span>
           </div>
           <div className="staffStrip">
-            {Array.from({ length: 7 }, (_, i) => {
-              const d = addDays(today, i),
-                date = day(d);
-              const q = upcoming.find(
-                (a) =>
-                  a.startDate <= date &&
-                  a.endDate >= date &&
-                  !(a.returnDate && a.returnReasonCode !== "02" && a.returnDate > a.startDate && a.returnDate <= date),
-              );
+            {week.map(({ d, q, available }, i) => {
               const info = (
                 <>
                   <small>{weekName(d)}</small>
                   <b>{Number(d.slice(8))}</b>
                 </>
               );
-              if (d < from || (until && d > until))
+              if (!available)
                 return (
                   <span key={d} aria-label={longDay(d) + " hors contrat"}>
                     {info}
@@ -94,17 +101,17 @@ export function EmployeeSummary({
                     longDay(d) + (q ? " · " + (ABSENCE_STATUS_LABELS[q.status] || q.status) : " · Demander un congé")
                   }
                   className={q ? (q.status === "VALIDATED" ? "yes" : "wait") : ""}
-                  href={q ? "/espace/absences#demande-" + q.id : "/espace/absences?jour=" + d}
+                  href={q ? detail(q.id) : "/espace/absences?jour=" + d}
                 >
                   {info}
                 </Link>
               );
             })}
           </div>
-          {upcoming.length ? (
+          {week.some(({ q }) => q) ? (
             <p className="staffLegend">
-              {upcoming.some((q) => q.status === "VALIDATED") ? <span>Validé</span> : null}
-              {upcoming.some((q) => q.status !== "VALIDATED") ? <span className="wait">En attente</span> : null}
+              {week.some(({ q }) => q?.status === "VALIDATED") ? <span>Validé</span> : null}
+              {week.some(({ q }) => q && q.status !== "VALIDATED") ? <span className="wait">En attente</span> : null}
             </p>
           ) : null}
         </section>
@@ -165,7 +172,7 @@ export function EmployeeSummary({
             </Link>
           </div>
           {requests.map((q) => (
-            <Link className="staffRequest" key={q.id} href={"/espace/absences#demande-" + q.id}>
+            <Link className="staffRequest" key={q.id} href={detail(q.id)}>
               <span>
                 <b>{ABSENCE_TYPE_LABELS[q.type] || q.type}</b>
                 <small>{formatDateRange(q.startDate, q.endDate)}</small>

@@ -36,8 +36,6 @@ export function AccessFrame({
         <Almanac create={create} />
         <svg className="accessFlight" viewBox="0 0 640 224" fill="none" strokeLinecap="round" strokeLinejoin="round">
           <path
-            pathLength="1"
-            className="flightLine"
             stroke="currentColor"
             strokeWidth="2.4"
             d="M-9 135 C80 132 79 174 211 161 C393 143 378 78 342 91 C307 103 358 187 516 48"

@@ -11,12 +11,7 @@ export default function EspaceSignInPage({ searchParams }: { searchParams: { red
   return (
     <EspaceAuthFrame
       mode="login"
-      note={
-        <>
-          Vous n&apos;avez pas encore d&apos;accès ? Il s&apos;ouvre depuis l&apos;invitation envoyée par votre
-          employeur.
-        </>
-      }
+      note="Pour votre première connexion, ouvrez le lien d’invitation envoyé par votre employeur."
     >
       <SignIn
         path="/espace/connexion"

@@ -147,25 +147,19 @@
   top: 45%;
   max-height: 24%;
 }
-.flightLine {
-  stroke-dasharray: 1;
-  animation: drawPost 1.35s cubic-bezier(0.33, 0.75, 0.45, 1) both;
-}
-@keyframes drawPost {
-  from {
-    stroke-dashoffset: 1;
-  }
-  to {
-    stroke-dashoffset: 0;
-  }
-}
-.envelope {
-  animation: postArrives 0.55s 0.85s both;
+/* Le courrier et son trajet restent visibles dès la première image. */
+.accessFlight .envelope {
+  animation: postArrives 1.15s cubic-bezier(0.27, 0.75, 0.22, 1) both;
 }
 @keyframes postArrives {
   from {
-    opacity: 0;
-    translate: -32px 22px;
+    translate: -21px 16px;
+  }
+  76% {
+    translate: 3px -2px;
+  }
+  to {
+    translate: 0 0;
   }
 }
 .accessMain {
@@ -273,9 +267,11 @@
   text-align: left !important;
 }
 .accessPage
-  .entryBox:has(input[name="identifier"], input[autocomplete="given-name"], input[name="emailAddress"]):not(
-    :has(.cl-identityPreview, .cl-otpCodeFieldInput)
-  )
+  .entryBox:is(.cl-signIn-start, .cl-signUp-start):has(
+    input[name="identifier"],
+    input[autocomplete="given-name"],
+    input[name="emailAddress"]
+  ):not(:has(.cl-identityPreview, .cl-otpCodeFieldInput))
   .entryHeader:has(.entryTitle) {
   display: none !important;
 }
@@ -324,12 +320,12 @@
 }
 .accessPage .entryFooter {
   background: transparent !important;
-  padding: 9px 0 0 !important;
+  padding: 14px 0 0 !important;
 }
 .accessPage .cl-footerAction {
   justify-content: flex-start !important;
   flex-wrap: wrap;
-  padding: 6px 0 !important;
+  padding: 9px 0 14px !important;
   font-size: 15px !important;
 }
 .accessPage .entryLink {
@@ -506,5 +502,45 @@
   .accessPage .cl-formFieldRow:has(.cl-formField + .cl-formField) {
     flex-direction: column;
     align-items: stretch;
+  }
+}
+
+.accessPage .entryBox {
+  overflow: visible !important;
+}
+.accessPage .cl-footerAction,
+.accessPage .cl-footerActionText {
+  width: auto;
+  font-size: 14px !important;
+}
+.accessPage .cl-formFieldRow__name > .cl-formField {
+  flex: 1 1 152px;
+  min-width: 0;
+}
+.accessPage
+  .entryInput:is(
+    [name="identifier"],
+    [name="firstName"],
+    [name="lastName"],
+    [name="emailAddress"],
+    [name="password"]
+  )::placeholder {
+  color: transparent;
+}
+.accessPage .entryInput:not(:focus) {
+  border-color: #bdbdb7 !important;
+}
+.accessPage.forCreation .accessHeading {
+  font-size: clamp(39px, 3.8vw, 50px);
+}
+@media (max-width: 860px) {
+  .accessPage.forCreation .accessBody .accessHeading {
+    font-size: clamp(32px, 9vw, 49px);
+  }
+}
+@media (max-width: 440px) {
+  .accessPage .cl-formFieldRow__name > .cl-formField {
+    flex: 0 1 auto;
+    width: 100%;
   }
 }

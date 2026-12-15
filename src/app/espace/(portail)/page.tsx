@@ -12,13 +12,15 @@ import { employeeArchiveParts } from "@/lib/employee-space/archive-server";
 import { Download } from "lucide-react";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Mes bulletins" };
+export const metadata = { title: "Accueil" };
 
 const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 export default async function EspacePayslipsPage({ searchParams }: { searchParams: { bienvenue?: string } }) {
   const { account } = await requireEmployeeSession();
   const today = dateKey(new Date());
+  const since = asDay(today);
+  since.setUTCMonth(since.getUTCMonth() - 12);
   const scope = { organizationId: account.organizationId, employeeId: account.employeeId };
   const [documents, downloads, archiveParts, latest, requests, upcoming] = await Promise.all([
     listVaultDocuments(account.organizationId, account.employeeId),
@@ -26,7 +28,7 @@ export default async function EspacePayslipsPage({ searchParams }: { searchParam
     employeeArchiveParts(account.organizationId, account.employeeId),
     latestBalances(account.organizationId, account.employeeId),
     prisma.absence.findMany({
-      where: scope,
+      where: { ...scope, endDate: { gte: since } },
       select: { id: true, startDate: true, endDate: true, type: true, status: true },
       orderBy: { createdAt: "desc" },
       take: 3,

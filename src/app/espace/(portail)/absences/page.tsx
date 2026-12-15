@@ -1,4 +1,4 @@
-import { dateKey } from "@/lib/pilotPlanning";
+import { dateKey, asDay } from "@/lib/pilotPlanning";
 import { parseIsoDateOnly } from "@/lib/dateOnly";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
@@ -24,24 +24,37 @@ const STATUS_TONE: Record<string, string> = {
   REJECTED: "text-accent-rose",
 };
 
-export default async function EspaceAbsencesPage({ searchParams }: { searchParams: { jour?: string } }) {
+export default async function EspaceAbsencesPage({
+  searchParams,
+}: {
+  searchParams: { jour?: string; demande?: string };
+}) {
   const { account, user } = await requireEmployeeSession();
-  const since = new Date();
+  const todayIso = dateKey(new Date());
+  const since = asDay(todayIso);
   since.setUTCMonth(since.getUTCMonth() - 12);
-  const absences = await prisma.absence.findMany({
-    where: { organizationId: account.organizationId, employeeId: account.employeeId, endDate: { gte: since } },
-    select: {
-      id: true,
-      type: true,
-      startDate: true,
-      endDate: true,
-      status: true,
-      payrollImpactStatus: true,
-      rejectedReason: true,
-    },
-    orderBy: { startDate: "desc" },
-    take: 60,
-  });
+  const scope = { organizationId: account.organizationId, employeeId: account.employeeId, endDate: { gte: since } };
+  const select = {
+    id: true,
+    type: true,
+    startDate: true,
+    endDate: true,
+    status: true,
+    payrollImpactStatus: true,
+    rejectedReason: true,
+  } as const;
+  const absences = await prisma.absence.findMany({ where: scope, select, orderBy: { startDate: "desc" }, take: 60 });
+  // Un lien depuis l’accueil peut viser une demande au-delà des 60 premières lignes.
+  const target = searchParams.demande;
+  if (
+    typeof target === "string" &&
+    target.length > 0 &&
+    target.length <= 128 &&
+    !absences.some((a) => a.id === target)
+  ) {
+    const selected = await prisma.absence.findFirst({ where: { ...scope, id: target }, select });
+    if (selected) absences.unshift(selected);
+  }
   const ownRequests = new Set(
     (
       await prisma.auditLog.findMany({
@@ -64,7 +77,6 @@ export default async function EspaceAbsencesPage({ searchParams }: { searchParam
     ).catch(() => new Map()),
     prisma.hr_rules.count({ where: { organizationId: account.organizationId, status: "ACTIVE" } }).catch(() => 0),
   ]);
-  const todayIso = dateKey(new Date());
   const day = searchParams.jour;
   const preset = typeof day === "string" && day.length === 10 && day >= todayIso && parseIsoDateOnly(day) ? day : "";
   const closed = requestsClosedReason(account);

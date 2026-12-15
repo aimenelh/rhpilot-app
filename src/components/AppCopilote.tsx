@@ -103,9 +103,9 @@ export function Chat({ compact = false, onClose }: { compact?: boolean; onClose?
   const limit = ask ? 500 : 100;
   return (
     <section className={"pilotChat" + (compact ? " smallChat" : "")} aria-label="Conversation avec le Copilote RH">
-      <header>
-        <Icon name="chat" />
-        <strong>Copilote RH</strong>
+      <header className={!compact && !entries.length ? "chatEmptyTitle" : undefined}>
+        {compact ? <Icon name="chat" /> : null}
+        <strong>{compact ? "Copilote RH" : "Vos échanges"}</strong>
         <div>
           {entries.length ? (
             <button

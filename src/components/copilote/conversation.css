@@ -366,3 +366,26 @@
     display: none;
   }
 }
+
+.live-studio .chatLayout .pilotChat > header {
+  min-height: 44px;
+  font: 500 30px/1.1 var(--serif);
+  letter-spacing: -0.03em;
+}
+.live-studio .chatLayout .pilotChat > header strong {
+  font-weight: 500;
+}
+@media (max-width: 740px) {
+  .live-studio .chatLayout .pilotChat > header {
+    padding: 18px 0 13px;
+    font-size: 26px;
+  }
+  .live-studio .chatLayout .pilotChat > header.chatEmptyTitle {
+    visibility: hidden;
+    height: 6px;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    overflow: hidden;
+  }
+}
