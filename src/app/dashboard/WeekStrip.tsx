@@ -1,130 +1,198 @@
 "use client";
+import type { CSSProperties } from "react";
 import { useState } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
-import { dateKey, asDay, addDays, shortDate } from "@/lib/pilotPlanning";
+import { Face, Icon, longDay, dateText, weekName } from "@/components/atelier/Studio";
+import { addDays, asDay, dateKey } from "@/lib/pilotPlanning";
 import type { DashboardTask } from "./dashboardModel";
-
-const heights = [31, 22, 42, 29, 39, 23, 32];
-export function weekday(day: string) {
-  return (asDay(day).getUTCDay() + 6) % 7;
+export type Choice = { id: string; name: string };
+export function monday(day: string) {
+  return addDays(day, -((asDay(day).getUTCDay() + 6) % 7));
+}
+const dateNumber = (day: string) => Number(day.slice(8));
+export function WeekOff({ from, to }: { from: string; to: string }) {
+  const start = monday(from),
+    end = addDays(monday(to), 6);
+  const weeks = (+asDay(end) - +asDay(start) + 86400000) / 604800000;
+  return (
+    <div className="weekOff wait">
+      {Array.from({ length: Math.min(weeks, 4) * 7 }, (_, i) => {
+        const d = addDays(start, i);
+        return (
+          <span key={d} className={d >= from && d <= to ? "off" : ""} title={longDay(d)}>
+            <small>{weekName(d)[0]}</small>
+            <b>{dateNumber(d)}</b>
+          </span>
+        );
+      })}
+    </div>
+  );
+}
+function Wave({ heights: h }: { heights: number[] }) {
+  const w = 200 * h.length;
+  let path = "M-10 45";
+  h.forEach((v, i) => {
+    path +=
+      i === 0 ? ` C35 45 45 ${v} 100 ${v}` : ` C${i * 200 - 17} ${h[i - 1]} ${i * 200 + 17} ${v} ${i * 200 + 100} ${v}`;
+  });
+  path += ` C${w - 26} ${h[h.length - 1]} ${w - 33} 23 ${w - 50} 22 C${w - 67} 21 ${w - 55} 57 ${w + 8} 41`;
+  return (
+    <svg
+      className="weekLine"
+      viewBox={`0 0 ${w} 80`}
+      preserveAspectRatio="none"
+      fill="none"
+      stroke="#d83c23"
+      strokeWidth="2.4"
+      aria-hidden="true"
+    >
+      <path vectorEffect="non-scaling-stroke" pathLength="1" d={path} />
+    </svg>
+  );
 }
 export function WeekStrip({
+  day,
   today,
-  task,
-  items,
-  picked,
-  onSelect,
-  drop,
+  choose,
   owner,
-  onOwner,
+  setOwner,
   owners,
+  tasks,
+  drop,
+  dragging,
 }: {
+  day: string;
   today: string;
-  task?: DashboardTask;
-  items: DashboardTask[];
-  picked: string | null;
-  onSelect: (day: string | null) => void;
-  drop: (task: DashboardTask, day: string) => void;
+  choose: (day: string) => void;
   owner: string;
-  onOwner: (owner: string) => void;
-  owners: string[];
+  setOwner: (id: string) => void;
+  owners: Choice[];
+  tasks: DashboardTask[];
+  drop: (day: string) => void;
+  dragging: boolean;
 }) {
-  const [over, setOver] = useState("");
-  const current = picked || today;
-  const monday = addDays(current, -weekday(current));
-  const week = heights.map((_, i) => addDays(monday, i));
-  const grouped = new Map<string, DashboardTask[]>();
-  for (const action of items) {
-    const key = dateKey(new Date(action.dueDate));
-    if (!grouped.has(key)) grouped.set(key, []);
-    grouped.get(key)!.push(action);
-  }
-  const y = heights.map((v, i) => (week[i] === picked ? v - 6 : v));
-  const d = y.map((v, i) => "C" + [i * 100 + 10, y[i - 1] ?? v, i * 100 + 20, v, i * 100 + 50, v].join(" ")).join(" ");
+  const start = monday(day),
+    sat = addDays(start, 5),
+    sun = addDays(start, 6);
+  const [full, toggle] = useState(false);
+  const seven =
+    full ||
+    day >= sat ||
+    tasks.some((t) => {
+      const d = t.day || dateKey(new Date(t.dueDate));
+      return d === sat || d === sun;
+    });
+  const days = Array.from({ length: seven ? 7 : 5 }, (_, i) => addDays(start, i)),
+    end = days[days.length - 1];
+  const heights = days.map((d, i) => [42, 30, 49, 33, 45, 29, 39][i] - (day === d ? 4 : 0));
+  const chosen = owner ? owners.filter((o) => o.id === owner) : owners.slice(0, 3);
   return (
-    <section className="rhp-week" aria-label="Semaine de travail">
-      <div className="rhp-week-tools">
-        <button aria-label="Semaine précédente" onClick={() => onSelect(addDays(current, -7))}>
-          <ChevronLeft size={17} />
-        </button>
-        <strong>
-          {shortDate(monday)} – {shortDate(week[6])} {week[6].slice(0, 4)}
-        </strong>
-        <button aria-label="Semaine suivante" onClick={() => onSelect(addDays(current, 7))}>
-          <ChevronRight size={17} />
-        </button>
-        {picked && <button onClick={() => onSelect(null)}>Toutes les dates</button>}
-        {owners.length > 0 && (
-          <select aria-label="Responsable des actions" value={owner} onChange={(e) => onOwner(e.target.value)}>
+    <section className="weekPicker" aria-label="Semaine de travail">
+      <div className="weekTools row between">
+        <div className="row">
+          <button className="tool" aria-label="Semaine précédente" onClick={() => choose(addDays(day, -7))}>
+            <Icon name="left" />
+          </button>
+          <b>
+            {start.slice(0, 7) === end.slice(0, 7)
+              ? dateNumber(start)
+              : dateText(start, { month: "short", day: "numeric" })}{" "}
+            – {dateText(end)}
+            {end.slice(0, 4) !== today.slice(0, 4) ? " " + end.slice(0, 4) : ""}
+          </b>
+          <button className="tool" aria-label="Semaine suivante" onClick={() => choose(addDays(day, 7))}>
+            <Icon name="right" />
+          </button>
+          {day !== today ? (
+            <button className="backToday" onClick={() => choose(today)}>
+              Aujourd’hui
+            </button>
+          ) : null}
+          <button
+            className="studioWeekend"
+            onClick={() => {
+              toggle(!seven);
+              if (day >= sat) choose(addDays(start, 4));
+            }}
+            aria-pressed={seven}
+            hidden={seven && tasks.some((t) => [sat, sun].includes(t.day || dateKey(new Date(t.dueDate))))}
+          >
+            {seven ? "5 j" : "7 j"}
+          </button>
+        </div>
+        <label className="teamSelect">
+          <span className="overlap">
+            {chosen.map((o) => (
+              <Face key={o.id} id={o.id} size={26} />
+            ))}
+          </span>
+          <span className="shortTeam" aria-hidden="true">
+            {owner ? chosen[0]?.name.split(" ")[0] || "À assigner" : "Équipe"}
+            <Icon name="down" />
+          </span>
+          <select
+            id="teamSelect"
+            aria-label="Filtrer par responsable"
+            value={owner}
+            onChange={(e) => setOwner(e.target.value)}
+          >
             <option value="">Toute l’équipe</option>
-            {owners.map((value) => (
-              <option key={value} value={value}>
-                {value}
+            {owners.map((o) => (
+              <option key={o.id} value={o.id}>
+                {o.name}
               </option>
             ))}
+            <option value="unassigned">À assigner</option>
           </select>
-        )}
+        </label>
       </div>
-      <div className="rhp-week-days">
-        <svg viewBox="0 0 700 64" preserveAspectRatio="none" fill="none" aria-hidden="true">
-          <path
-            pathLength="1"
-            vectorEffect="non-scaling-stroke"
-            stroke="#e74830"
-            strokeWidth="2.1"
-            d={`M-5 38 ${d} C694 ${y[6]} 693 16 681 18 C666 21 681 49 706 33`}
-          />
-        </svg>
-        {week.map((day, i) => {
-          const list = grouped.get(day) ?? [];
-          const names = Array.from(new Map(list.map((t) => [t.employeeId, t.employeeName])).values());
+      <div className={"weekDays" + (seven ? " fullWeek" : "")}>
+        <Wave heights={heights} />
+        {days.map((d, i) => {
+          const list = tasks.filter((t) => (t.day || dateKey(new Date(t.dueDate))) === d),
+            people = [...new Set(list.map((t) => t.employeeId))],
+            pending = list.filter((t) => !t.done);
           return (
             <button
-              key={day}
-              aria-label={`${shortDate(day)}, ${list.length} étape${list.length === 1 ? "" : "s"}`}
-              data-now={day === today}
-              aria-pressed={picked === day}
-              data-over={!!task && over === day}
-              title={list.map((t) => t.employeeName + " · " + t.label).join("\n")}
-              onClick={() => onSelect(day === picked ? null : day)}
+              key={d}
+              className="pickDay"
+              style={{ "--lift": heights[i] + "px" } as CSSProperties}
+              aria-pressed={day === d}
+              aria-current={d === today ? "date" : undefined}
+              aria-label={`${longDay(d)}, ${pending.length} à faire`}
+              title={list.map((t) => t.employeeName + " · " + t.label).join("\n") || "Aucune échéance"}
+              onClick={() => choose(d)}
               onDragOver={(e) => {
-                if (task) {
+                if (dragging) {
                   e.preventDefault();
-                  setOver(day);
+                  e.currentTarget.classList.add("dropHere");
                 }
               }}
-              onDragLeave={() => setOver("")}
+              onDragLeave={(e) => e.currentTarget.classList.remove("dropHere")}
               onDrop={(e) => {
-                if (!task) return;
                 e.preventDefault();
-                setOver("");
-                drop(task, day);
+                e.currentTarget.classList.remove("dropHere");
+                if (dragging) drop(d);
               }}
             >
-              <span>
-                {asDay(day).toLocaleDateString("fr-FR", { weekday: "short", timeZone: "UTC" }).slice(0, 3)}{" "}
-                <b>{Number(day.slice(-2))}</b>
+              <span className="dayStamp">
+                <span>{weekName(d)}</span> <b>{dateNumber(d)}</b>
               </span>
-              {names.length ? (
-                <span className="rhp-initials" aria-hidden="true" style={{ top: y[i] + 30 }}>
-                  {names.slice(0, 3).map((name, index) => (
-                    <span key={index}>
-                      {name
-                        .split(/\s+/)
-                        .slice(0, 2)
-                        .map((n) => n.charAt(0))
-                        .join("")
-                        .toUpperCase()}
+              <span className={"faceGroup" + (!people.length ? " restDay" : "")}>
+                {people.slice(0, 3).map((id) => {
+                  const done = !pending.some((t) => t.employeeId === id);
+                  return (
+                    <span className={done ? "face taskDone" : "face"} key={id}>
+                      <Face id={id} size={44} />
+                      {done ? (
+                        <i>
+                          <Icon name="check" />
+                        </i>
+                      ) : null}
                     </span>
-                  ))}
-                </span>
-              ) : (
-                <i style={{ top: y[i] + 30 }} />
-              )}
-              <small>
-                {list.length}
-                <span> étape{list.length !== 1 ? "s" : ""}</span>
-              </small>
+                  );
+                })}
+                {people.length > 3 ? <span className="overflowCount">+{people.length - 3}</span> : null}
+              </span>
             </button>
           );
         })}

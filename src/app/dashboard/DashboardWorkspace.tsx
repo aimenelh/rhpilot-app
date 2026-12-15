@@ -1,160 +1,487 @@
 "use client";
-
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useState, type ReactNode, type CSSProperties } from "react";
 import Link from "next/link";
-import { Check, CheckCheck, Clock3, Route, ChevronRight, X } from "lucide-react";
-import { daysUntil, formatRelativeDueDate } from "@/lib/urgency";
-import { upcomingEvents, taskMatchesFilter, type DashboardTask, type DashboardRequest, type DashboardActivity, type DashboardFilter } from "./dashboardModel";
 import { useRouter } from "next/navigation";
-import { Montpellier } from "@/components/pilot/Montpellier";
-import { dateKey, restriction, shortDate, type DateEdit } from "@/lib/pilotPlanning";
-import { WeekStrip, weekday } from "./WeekStrip";
+import { Skyline } from "@/components/pilot/Montpellier";
+import { Face, Icon, PageTop, theme, longDay, dateText } from "@/components/atelier/Studio";
+import { Panel } from "@/components/atelier/Panel";
+import { dateKey, asDay, restriction, shortDate, type DateEdit } from "@/lib/pilotPlanning";
+import {
+  taskMatchesFilter,
+  type DashboardTask,
+  type DashboardRequest,
+  type DashboardActivity,
+  type DashboardFilter,
+} from "./dashboardModel";
+import { WeekStrip, WeekOff, type Choice } from "./WeekStrip";
 import { StageReview } from "./events/JourneyBoard";
 import { scheduleStages } from "./events/schedule";
 import { CompleteDashboardTask } from "./CompleteDashboardTask";
-
-const FILTERS: DashboardFilter[] = ["all", "mine", "overdue", "soon", "requests", "unassigned"];
-const dateLabel = (date: string, options: Intl.DateTimeFormatOptions) => new Date(date).toLocaleDateString("fr-FR", { timeZone: "Europe/Paris", ...options });
-const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]).join("").toUpperCase();
-
+import { TaskEditor } from "./TaskEditor";
 export type DashboardWorkspaceProps = {
-  firstName: string; today: string; admin: boolean; employeeCount: number;
-  tasks: DashboardTask[]; requests: DashboardRequest[]; activity: DashboardActivity[];
-  overdueCount: number; soonCount: number; initialFilter?: string; onboarding?: ReactNode; copilot: ReactNode;
-  preview?: boolean; teamNames?: string[]; organizationName?: string; nextArrival?: { name: string; date: string };
+  firstName: string;
+  today: string;
+  admin: boolean;
+  employeeCount: number;
+  tasks: DashboardTask[];
+  requests: DashboardRequest[];
+  activity: DashboardActivity[];
+  overdueCount: number;
+  soonCount: number;
+  initialFilter?: string;
+  onboarding?: ReactNode;
+  copilot?: ReactNode;
+  preview?: boolean;
+  teamNames?: string[];
+  organizationName?: string;
+  nextArrival?: { name: string; date: string };
+  members?: Choice[];
+  journeys?: Choice[];
+  currentId?: string;
 };
-
-function EventDrawer({ task, tasks, today, onClose, preview }: { task: DashboardTask; tasks: DashboardTask[]; today: Date; onClose: () => void; preview?: boolean }) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const element = dialog.current;
-    const opener = document.activeElement as HTMLElement | null;
-    element?.showModal();
-    return () => { element?.close(); opener?.focus(); };
-  }, []);
-  return <dialog ref={dialog} className="fil-drawer" aria-labelledby="fil-drawer-title" onCancel={event => { event.preventDefault(); onClose(); }} onClick={event => { if (event.target === dialog.current) onClose(); }}>
-    <div className="fil-drawer-inner"><button autoFocus type="button" className="fil-drawer-close" aria-label="Fermer le parcours" onClick={onClose}><X size={20}/></button>
-      <p className="fil-eyebrow">{task.eventLabel}</p><h2 id="fil-drawer-title">{task.employeeName}</h2>
-      <p className="fil-drawer-intro">Prochaine étape : {task.label}</p>
-      <dl><div><dt>Échéance</dt><dd>{dateLabel(task.dueDate, { day: "numeric", month: "long", year: "numeric" })}</dd></div><div><dt>Responsable</dt><dd>{task.assignedName || "À assigner"}</dd></div></dl>
-      <h3>Étapes ouvertes</h3><ul className="fil-drawer-steps">{tasks.filter(item => item.eventId === task.eventId).slice(0, 8).map(item => <li key={item.id}><Clock3 size={17}/><div><p>{item.label}</p><small>{formatRelativeDueDate(new Date(item.dueDate), today)}</small></div></li>)}</ul>
-      {preview ? <><p className="fil-drawer-intro">Données fictives. Dans votre espace connecté, ce panneau ouvre le parcours et la fiche du salarié.</p><button type="button" className="fil-primary" onClick={onClose}>Revenir au tableau de bord</button></> : <><Link href={`/dashboard/events/${task.eventId}`} className="fil-primary">Ouvrir le parcours complet</Link><Link href={`/dashboard/employees/${task.employeeId}`} className="fil-drawer-link">Voir la fiche salarié</Link></>}
-    </div>
-  </dialog>;
+const taskDay = (task: DashboardTask) => task.day || dateKey(new Date(task.dueDate));
+const labels: Record<DashboardFilter, string> = {
+  all: "Toutes les tâches",
+  mine: "Mes tâches",
+  soon: "Sous 7 jours",
+  overdue: "En retard",
+  unassigned: "À assigner",
+  requests: "Demandes en attente",
+};
+function Inbox({ requests }: { requests: DashboardRequest[] }) {
+  const q = requests[0],
+    href = q ? "/dashboard/absences?demande=" + encodeURIComponent(q.id) : "/dashboard/absences";
+  const start = q ? dateKey(new Date(q.startDate)) : "",
+    end = q ? dateKey(new Date(q.endDate)) : "";
+  return (
+    <aside className="requestReview pine">
+      <div className="row between">
+        <h3>Congés</h3>
+        <Link href="/dashboard/absences" aria-label="Ouvrir les congés et absences" className="tool">
+          <Icon name="expand" />
+        </Link>
+      </div>
+      {q ? (
+        <>
+          <Link className="requestWho" href={href}>
+            <Face id={q.employeeId || q.id} size={43} />
+            <span>
+              <b>{q.employeeName}</b>
+              <small>{q.justification ? "Justificatif à examiner" : "En attente"}</small>
+            </span>
+          </Link>
+          <p>{start === end ? longDay(start) : `Du ${dateText(start)} au ${dateText(end)}`}</p>
+          <WeekOff from={start} to={end} />
+          <p className="explain">
+            {requests.length === 1 ? "Une demande à examiner." : `${requests.length} demandes à examiner.`}
+          </p>
+          <div className="requestButtons">
+            <Link className="approval" href={href}>
+              {q.justification ? "Vérifier la pièce" : "Examiner la demande"}
+            </Link>
+            <Link href="/dashboard/absences">Tout voir</Link>
+          </div>
+        </>
+      ) : (
+        <>
+          <p className="quiet">
+            <Icon name="tickAll" /> Aucune demande en attente.
+          </p>
+          <div className="requestButtons">
+            <Link href={href}>Voir les absences</Link>
+          </div>
+        </>
+      )}
+    </aside>
+  );
 }
-
-function ActivityDrawer({ activity, onClose }: { activity: DashboardActivity[]; onClose: () => void }) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  useEffect(() => { const opener = document.activeElement as HTMLElement | null; const element = dialog.current; element?.showModal(); return () => { element?.close(); opener?.focus(); }; }, []);
-  return <dialog ref={dialog} className="fil-drawer" aria-labelledby="fil-activity-title" onCancel={event => { event.preventDefault(); onClose(); }} onClick={event => { if (event.target === dialog.current) onClose(); }}><div className="fil-drawer-inner"><button autoFocus type="button" className="fil-drawer-close" aria-label="Fermer l’activité" onClick={onClose}><X size={20}/></button><p className="fil-eyebrow">Activité récente</p><h2 id="fil-activity-title">Dernières actions</h2><ul className="fil-drawer-steps">{activity.map(entry => <li key={entry.id}><CheckCheck size={17}/><div><p>{entry.label}</p><small>{dateLabel(entry.date, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}{entry.actor ? ` · ${entry.actor}` : ""}</small></div></li>)}</ul>{!activity.length ? <p className="fil-drawer-intro">Les premières actions apparaîtront ici.</p> : null}</div></dialog>;
-}
-
-function RequestDrawer({ request, onClose }: { request: DashboardRequest; onClose: () => void }) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  useEffect(() => { const element = dialog.current; const opener = document.activeElement as HTMLElement | null; element?.showModal(); return () => { element?.close(); opener?.focus(); }; }, []);
-  return <dialog ref={dialog} className="fil-drawer" aria-labelledby="fil-request-title" onCancel={event => { event.preventDefault(); onClose(); }} onClick={event => { if (event.target === dialog.current) onClose(); }}><div className="fil-drawer-inner"><button autoFocus className="fil-drawer-close" type="button" aria-label="Fermer la demande" onClick={onClose}><X size={20}/></button><p className="fil-eyebrow">Congés & absences · Démonstration</p><h2 id="fil-request-title">{request.employeeName}</h2><p className="fil-drawer-intro">Du {dateLabel(request.startDate, { day: "numeric", month: "long" })} au {dateLabel(request.endDate, { day: "numeric", month: "long" })}. Dans votre espace connecté, la demande s’ouvre dans Congés & absences pour examiner le dossier avant de décider.</p><button type="button" className="fil-primary" onClick={onClose}>Revenir au tableau de bord</button></div></dialog>;
-}
-
-function TaskRow({ task, today, onOpen, preview, onComplete,changeDate,drag }: { changeDate:()=>void;drag:(s?:DashboardTask)=>void; task: DashboardTask; today: Date; onOpen: () => void; preview?: boolean; onComplete: () => void }) {
-  const days = daysUntil(new Date(task.dueDate), today);
-  const deadline = days < 0 ? days === -1 ? "Hier" : `Il y a ${Math.abs(days)} jours` : days === 0 ? "Aujourd’hui" : days === 1 ? "Demain" : dateLabel(task.dueDate, { day: "numeric", month: "short" });
-  const movable=!!task.schedule&&!restriction(task.schedule);
-  return <li className="fil-task" draggable={movable} onDragStart={e=>{if(!movable)return;e.dataTransfer.setData("text/plain",task.label);e.dataTransfer.effectAllowed="move";drag(task)}} onDragEnd={()=>drag()}>
-    {preview ? <button type="button" className="fil-task-check" onClick={onComplete} aria-label={`Marquer comme fait dans la démonstration : ${task.label}`}><Check size={13}/></button> : task.canComplete && !task.proofRequired ? <CompleteDashboardTask id={task.id} label={task.label}/> : <Link href={`/dashboard/events/${task.eventId}`} className="fil-task-open" aria-label={`Ouvrir : ${task.label}`}><Route size={17}/></Link>}
-    <div className="fil-task-body"><button type="button" onClick={onOpen} className="fil-task-title">{task.label}</button><p className="fil-task-meta">{preview ? <span>{task.employeeName}</span> : <Link href={`/dashboard/employees/${task.employeeId}`}>{task.employeeName}</Link>}<span>·</span><span>{task.eventLabel}</span></p><p className="fil-assignee"><span className="fil-avatar">{task.assignedName ? initials(task.assignedName) : "?"}</span>{task.isMine ? "Vous" : task.assignedName?.split(" ")[0] || "Responsable à assigner"}{task.proofRequired ? <span>· Pièce attendue</span> : null}</p></div>
-    {movable?<button onClick={changeDate} aria-label={`Changer l’échéance de ${task.label}, ${deadline}`} className={`fil-deadline ${days < 0 ? "is-late" : "is-soon"}`}>{deadline}</button>:
-    <span className={`fil-deadline ${days < 0 ? "is-late" : "is-soon"}`}>{deadline}</span>}
-  </li>;
-}
-
-function RequestRow({ request, preview, onOpen }: { request: DashboardRequest; preview?: boolean; onOpen: () => void }) {
-  const label = request.justification ? "Examiner un justificatif" : preview ? "Valider une demande de congés" : "Examiner une demande d’absence";
-  return <li className="fil-task">{preview ? <button type="button" className="fil-task-check" onClick={onOpen} aria-label={`Examiner la demande de ${request.employeeName}`}><Check size={13}/></button> : <Link href={`/dashboard/absences?demande=${encodeURIComponent(request.id)}`} className="fil-task-check" aria-label={`Examiner la demande de ${request.employeeName}`}><Check size={13}/></Link>}<div className="fil-task-body">{preview ? <button type="button" onClick={onOpen} className="fil-task-title">{label}</button> : <Link href={`/dashboard/absences?demande=${encodeURIComponent(request.id)}`} className="fil-task-title">{label}</Link>}<p className="fil-task-meta"><span>{request.employeeName}</span><span>·</span><span>Du {dateLabel(request.startDate, { day: "numeric" })} au {dateLabel(request.endDate, { day: "numeric", month: "long" })}</span></p><p className="fil-assignee"><span className="fil-avatar">{preview ? "AE" : "RH"}</span>{preview ? "Vous" : "À examiner par un administrateur"}</p></div><span className="fil-deadline is-request">{preview ? "À valider" : "À examiner"}</span></li>;
-}
-
 export function DashboardWorkspace(props: DashboardWorkspaceProps) {
-  const { firstName, admin, requests, employeeCount, activity, onboarding, copilot } = props;
-  const [completedIds, setCompletedIds] = useState<string[]>([]);
-  const [selectedRequest, setSelectedRequest] = useState<DashboardRequest | null>(null);
-  const [showActivity, setShowActivity] = useState(false);
-  const tasks = props.tasks.filter(task => !completedIds.includes(task.id));
-  const today = new Date(props.today);
-  const overdueCount = props.preview ? tasks.filter(task => daysUntil(new Date(task.dueDate), today) < 0).length : props.overdueCount;
-  const soonCount = props.preview ? tasks.filter(task => { const days = daysUntil(new Date(task.dueDate), today); return days >= 0 && days <= 7; }).length : props.soonCount;
-  const activeEventCount = new Set(tasks.map(task => task.eventId)).size;
-  const [filter, setFilter] = useState<DashboardFilter>(FILTERS.includes(props.initialFilter as DashboardFilter) ? props.initialFilter as DashboardFilter : "all");
-  const [expanded, setExpanded] = useState(false);
-  const [horizon, setHorizon] = useState(7);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const router=useRouter();
-  const [picked,setPicked]=useState<string|null>(null);
-  const [owner,setOwner]=useState("");
-  const [moving,drag]=useState<DashboardTask>();
-  const [review,setReview]=useState<{task:DashboardTask;to:string}>();
-  const [busy,setBusy]=useState(false);
-  const [notice,setNotice]=useState("");
-  const day=dateKey(today);
-  const owners=Array.from(new Set(tasks.flatMap(t=>t.assignedName?[t.assignedName]:[]))).sort();
-  const assigned=owner&&owners.includes(owner)?tasks.filter(t=>t.assignedName===owner):tasks;
-  const chooseDay=(value:string|null)=>{setPicked(value);setFilter("all");setExpanded(true)};
-  const openDate=(task:DashboardTask,to:string)=>{drag(undefined);setReview({task,to});setNotice("")};
-  const saveDate=async(edits:DateEdit[])=>{
-    if(!review||busy)return;
-    setBusy(true);
-    try{
-      const result=await scheduleStages(review.task.eventId,edits);
-      if("error" in result){setNotice(result.error);return}
-      setReview(undefined);setNotice("Planning mis à jour.");router.refresh();
-    }catch{setNotice("Vérifiez votre connexion et actualisez le planning.")}
-    finally{setBusy(false)}
+  const { firstName, admin, requests, activity, onboarding, members = [], journeys = [], currentId, preview } = props;
+  const router = useRouter(),
+    today = dateKey(new Date(props.today));
+  const [picked, pick] = useState(today),
+    [owner, setOwner] = useState(""),
+    [tab, select] = useState(0);
+  const [scope, setScope] = useState<DashboardFilter | null>(
+    Object.prototype.hasOwnProperty.call(labels, props.initialFilter || "")
+      ? (props.initialFilter as DashboardFilter)
+      : null,
+  );
+  const [panel, setPanel] = useState<"new" | "history" | DashboardTask | null>(null);
+  const [moving, drag] = useState<DashboardTask>(),
+    [review, setReview] = useState<{ task: DashboardTask; to: string }>();
+  const [busy, setBusy] = useState(false),
+    [notice, setNotice] = useState("");
+  const [completed, toggle] = useState<string[]>([]);
+  const tasks = props.tasks
+    .map((t) => (completed.includes(t.id) ? { ...t, done: true } : t))
+    .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+  const owners = members.length
+    ? members
+    : Array.from(
+        new Map(
+          tasks
+            .filter((t) => t.assignedName)
+            .map((t) => [t.ownerId || t.assignedName!, { id: t.ownerId || t.assignedName!, name: t.assignedName! }]),
+        ).values(),
+      );
+  const assigned = owner ? tasks.filter((t) => (t.ownerId || t.assignedName || "unassigned") === owner) : tasks;
+  const list = assigned
+    .filter((t) => (scope ? !t.done && taskMatchesFilter(t, scope, new Date(props.today)) : taskDay(t) === picked))
+    .sort((a, b) => Number(!!a.done) - Number(!!b.done));
+  const pending = list.filter((t) => !t.done);
+  const ahead = assigned.filter((t) => !t.done && taskDay(t) > picked);
+  const choose = (day: string) => {
+    pick(day);
+    setScope(null);
+    select(0);
   };
-  const siblingTasks=tasks.filter(t=>t.eventId===review?.task.eventId&&t.schedule);
-  const events = upcomingEvents(assigned, horizon, today);
-  const selected = tasks.find(task => task.id === selectedId);
-  const filteredTasks = assigned.filter(task => (!picked||dateKey(new Date(task.dueDate))===picked)&&taskMatchesFilter(task, filter, today));
-  const filteredRequests = !picked && (!owner||!owners.includes(owner)) && (filter === "all" || filter === "requests") ? requests : [];
-  const rows = [
-    ...filteredTasks.map(task => ({ kind: "task" as const, task, order: daysUntil(new Date(task.dueDate), today) < 0 ? 0 : task.assignedName === null ? 1 : 3 })),
-    ...filteredRequests.map(request => ({ kind: "request" as const, request, order: 2 })),
-  ].sort((a, b) => a.order - b.order);
-  const visible = expanded ? rows : rows.slice(0, 5);
-  const unassigned = tasks.filter(task => task.assignedName === null).length;
-  const changeFilter = (next: DashboardFilter) => { setFilter(next);setPicked(null);setOwner("");setExpanded(false); };
-  const filterLabel = ({ all: "Priorités", mine: "Mes actions", overdue: "Actions en retard", soon: "Échéances proches", requests: "Demandes", unassigned: "À assigner" } as const)[filter];
-  return <div className="dashboard-fil">
-    <section className="fil-greeting"><div><h1 data-tour="dashboard-attention">Bonjour{firstName ? ` ${firstName}` : ""}<span>.</span></h1>
-      <p className="fil-today">{dateLabel(props.today, {weekday:"long",day:"numeric",month:"long",year:"numeric"})}</p></div>
-      <Montpellier day={weekday(picked||day)}/></section>
-    <WeekStrip today={day} items={assigned} picked={picked} onSelect={chooseDay} task={moving} drop={openDate} owner={owners.includes(owner)?owner:""} owners={owners} onOwner={value=>{setOwner(value);setFilter("all");setExpanded(true)}}/>
-    {review?.task.schedule&&<StageReview key={review.task.id} stage={review.task.schedule} initial={review.to} today={day} message={notice} pending={busy} canEdit={admin}
-      row={{id:review.task.eventId,name:review.task.employeeName,person:review.task.employeeId,key:"",title:review.task.eventLabel,start:review.task.eventStart||day,stages:siblingTasks.map(t=>t.schedule!)}}
-      select={s=>openDate(siblingTasks.find(t=>t.id===s.id)!,s.date)} close={()=>{if(!busy){setReview(undefined);setNotice("")}}} save={saveDate}/>}
-    {!review&&notice&&<p role="status">{notice}</p>}
-    {employeeCount === 0 ? onboarding : null}
-    <div className="fil-body-grid"><section className="fil-panel fil-journeys"><div className="fil-panel-head"><div><h2>Prochaines étapes</h2></div><div className="fil-segment" aria-label="Période des prochaines étapes">{[7, 30].map(days => <button key={days} type="button" className={horizon === days ? "active" : ""} onClick={() => setHorizon(days)} aria-pressed={horizon === days}>{days === 7 ? "7 jours" : "30 jours"}</button>)}</div></div>
-      <ul className="rhp-upcoming">
-       {events.slice(0,5).map(task=><li key={task.eventId}>
-        <button type="button" onClick={()=>setSelectedId(task.id)}>
-          <time dateTime={task.dueDate}>{shortDate(dateKey(new Date(task.dueDate)))}</time>
-          <span className="fil-avatar">{initials(task.employeeName)}</span>
-          <span><strong>{task.employeeName}</strong><small>{task.eventLabel} · {task.label}</small></span>
-          <ChevronRight size={15}/>
-        </button>
-       </li>)}
-       {!events.length&&<li className="py-6 text-sm text-ink-soft">Aucune étape prévue sur cette période.</li>}
-      </ul>
-      <div className="fil-panel-foot"><span>{events.length} parcours</span><Link href="/dashboard/calendar">Ouvrir le calendrier</Link></div></section>
-    <section className="fil-panel fil-priorities"><div className="fil-panel-head"><div><h2>{picked?shortDate(picked):"À traiter"}</h2></div><Link className="rhp-to-plan" href={picked?`/dashboard/events?jour=${picked}`:"/dashboard/events"}><Route size={15}/> Voir le planning</Link></div>
-      <div className="fil-task-filters" role="group" aria-label="Filtrer les priorités">
-        {overdueCount>0&&<button type="button" className={filter==="overdue"?"active":""} aria-pressed={filter==="overdue"} onClick={()=>changeFilter("overdue")}>En retard <span>{overdueCount}</span></button>}
-        <button type="button" className={filter==="soon"?"active":""} aria-pressed={filter==="soon"} onClick={()=>changeFilter("soon")}>Sous 7 jours <span>{soonCount}</span></button>{(["all", "mine", ...(admin ? ["requests"] : [])] as DashboardFilter[]).map(item => <button type="button" key={item} className={filter === item && !picked && !owner ? "active" : ""} aria-pressed={filter === item && !picked && !owner} onClick={() => changeFilter(item)}>{item === "all" ? "Priorités" : item === "mine" ? "Mes actions" : `Demandes (${requests.length})`}</button>)}{unassigned > 0 ? <button type="button" className={filter === "unassigned" ? "active" : ""} aria-pressed={filter === "unassigned"} onClick={() => changeFilter("unassigned")}>À assigner <span>{unassigned}</span></button> : null}</div>
-      <div className="sr-only" aria-live="polite">{filterLabel} · {rows.length} résultat{rows.length === 1 ? "" : "s"}</div><ul className="fil-tasks">{visible.map(row => row.kind === "task" ? <TaskRow drag={drag} changeDate={()=>openDate(row.task,dateKey(new Date(row.task.dueDate)))} key={row.task.id} task={row.task} today={today} preview={props.preview} onComplete={() => setCompletedIds(ids => [...ids, row.task.id])} onOpen={() => setSelectedId(row.task.id)}/> : <RequestRow key={`absence-${row.request.id}`} request={row.request} preview={props.preview} onOpen={() => setSelectedRequest(row.request)}/>)}{rows.length === 0 ? <li className="fil-tasks-empty"><CheckCheck size={22}/><p>{filter === "requests" ? "Aucune demande à examiner." : "Aucune étape à traiter."}</p></li> : null}</ul>
-      <div className="fil-panel-foot"><span>{expanded ? `${visible.length} points affichés` : `${visible.length} sur ${rows.length}`}</span>{rows.length > 5 ? <button type="button" onClick={() => setExpanded(!expanded)}>{expanded ? "Réduire la liste" : "Voir toutes les actions"}</button> : <Link href={filter === "requests" ? "/dashboard/absences" : "/dashboard/events"}>Ouvrir les dossiers</Link>}</div></section></div>
-    <div className="fil-copilot" id="copilote">{copilot}</div>
-    <section className="fil-bottom-grid">{admin ? <div className="fil-activity"><div className="fil-section-header"><h2>Activité récente</h2><button type="button" onClick={() => setShowActivity(true)}>Voir l’activité</button></div>{activity.length ? <ul>{activity.slice(0, 1).map(entry => <li key={entry.id}><span className="fil-activity-icon"><Check size={15}/></span><div><p>{entry.label}</p><small>{dateLabel(entry.date, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}{entry.actor ? ` · ${entry.actor}` : ""}</small></div></li>)}</ul> : <p className="fil-bottom-empty">Les premières actions de votre organisation apparaîtront ici.</p>}</div> : null}<div className="fil-team"><div className="fil-section-header"><h2>Votre équipe</h2><Link href="/dashboard/employees">Voir les salariés</Link></div><div className="fil-team-pulse"><div className="fil-team-avatars" aria-label="Aperçu des salariés">{(props.teamNames || []).slice(0, 3).map((name, index) => <span key={`${index}-${name}`} className="fil-avatar" title={name}>{initials(name)}</span>)}{employeeCount > (props.teamNames || []).slice(0, 3).length ? <span className="fil-avatar">+{employeeCount - (props.teamNames || []).slice(0, 3).length}</span> : null}</div><div><p>{employeeCount} salarié{employeeCount === 1 ? "" : "s"} · {activeEventCount} parcours en cours</p><small>{props.nextArrival ? `Une arrivée prévue le ${dateLabel(props.nextArrival.date, { day: "numeric", month: "long" })}.` : "Aucune arrivée prévue dans les 30 jours."}</small></div></div></div></section>
-    <p className="fil-bottom-note">RH Pilot · {props.organizationName}</p>
-    {selectedRequest ? <RequestDrawer request={selectedRequest} onClose={() => setSelectedRequest(null)}/> : null}
-    {showActivity ? <ActivityDrawer activity={activity} onClose={() => setShowActivity(false)}/> : null}
-    {selected ? <EventDrawer key={selected.id} task={selected} tasks={tasks} today={today} preview={props.preview} onClose={() => setSelectedId(null)}/> : null}
-  </div>;
+  const openDate = (task: DashboardTask, to: string) => {
+    drag(undefined);
+    setReview({ task, to });
+    setNotice("");
+  };
+  const saveDate = async (edits: DateEdit[]) => {
+    if (!review || busy) return;
+    setBusy(true);
+    try {
+      const result = await scheduleStages(review.task.eventId, edits);
+      if ("error" in result) {
+        setNotice(result.error);
+        return;
+      }
+      choose(edits.find((e) => e.id === review.task.id)?.to || edits[0].to);
+      setReview(undefined);
+      setNotice("Planning mis à jour.");
+      router.refresh();
+    } catch {
+      setNotice("Vérifiez votre connexion et actualisez le planning.");
+    } finally {
+      setBusy(false);
+    }
+  };
+  const siblings = tasks.filter((t) => t.eventId === review?.task.eventId && t.schedule);
+  const renderTask = (t: DashboardTask, future = false) => {
+    const movable = !!t.schedule && !restriction(t.schedule),
+      href = `/dashboard/employees/${t.employeeId}?parcours=${t.eventId}&etape=${t.id}`;
+    const person = (
+      <>
+        {t.assignedName ? <Face id={t.ownerId || t.assignedName} size={25} /> : <Icon name="person" />}
+        <span>{t.assignedName?.split(" ")[0] || "À assigner"}</span>
+      </>
+    );
+    return (
+      <div key={t.id} className={`dayTask ${theme(t.eventLabel)} ${t.done ? "isDone" : ""}`}>
+        {future ? (
+          <button className="taskDate" onClick={() => choose(taskDay(t))}>
+            {shortDate(taskDay(t))}
+          </button>
+        ) : preview ? (
+          <button
+            className={"check" + (t.done ? " checked" : "")}
+            onClick={() => toggle((s) => (s.includes(t.id) ? s.filter((id) => id !== t.id) : [...s, t.id]))}
+            aria-label={t.label}
+          >
+            <Icon name="tick" />
+          </button>
+        ) : t.done ? (
+          <Link className="check checked" aria-label={"Terminée · " + t.label} href={href}>
+            <Icon name="tick" />
+          </Link>
+        ) : t.canComplete && !t.proofRequired ? (
+          <CompleteDashboardTask id={t.id} label={t.label} />
+        ) : (
+          <Link
+            href={"/dashboard/events/" + t.eventId + "#task-" + t.id}
+            aria-label={"Ouvrir le parcours · " + t.label}
+            className="studioProof"
+          >
+            <Icon name={t.proofRequired ? "file" : "route"} />
+          </Link>
+        )}
+        <Link
+          href={preview ? "/#journee" : href}
+          className="taskLink"
+          draggable={movable}
+          onDragStart={(e) => {
+            if (!movable) return;
+            e.dataTransfer.setData("text/plain", t.id);
+            drag(t);
+          }}
+          onDragEnd={() => drag(undefined)}
+        >
+          <Face id={t.employeeId} size={40} />
+          <span>
+            <strong>{t.label}</strong>
+            <small>
+              {t.employeeName}
+              <i />
+              <span>
+                {scope ? shortDate(taskDay(t)) + " · " : ""}
+                {t.eventLabel}
+                {t.proofRequired && !t.done ? " · Pièce requise" : ""}
+              </span>
+            </small>
+          </span>
+        </Link>
+        {admin && !preview && !t.done ? (
+          <button className="ownerPick" onClick={() => setPanel(t)} aria-label={"Changer de responsable · " + t.label}>
+            {person}
+            <Icon name="down" />
+          </button>
+        ) : (
+          <span className="ownerPick">{person}</span>
+        )}
+        {movable ? (
+          <button
+            className="grabTask"
+            draggable
+            onDragStart={(e) => {
+              e.dataTransfer.setData("text/plain", t.id);
+              drag(t);
+            }}
+            onDragEnd={() => drag(undefined)}
+            onClick={() => openDate(t, taskDay(t))}
+            aria-label={"Déplacer la tâche " + t.label}
+            title="Changer la date"
+          >
+            <Icon name="drag" />
+          </button>
+        ) : (
+          <span className="grabSpace" />
+        )}
+      </div>
+    );
+  };
+  return (
+    <>
+      <PageTop title="Tableau de bord" icon="overview">
+        {admin ? (
+          <>
+            <button className="add" aria-label="Ajouter une tâche" onClick={() => setPanel("new")}>
+              <Icon name="plus" />
+              <span>Ajouter une tâche</span>
+            </button>
+            <button className="tool" aria-label="Activité récente" onClick={() => setPanel("history")}>
+              <Icon name="history" />
+            </button>
+          </>
+        ) : null}
+      </PageTop>
+      <div id="board">
+        <div
+          className="morning arrive"
+          style={
+            {
+              "--tram": Math.max(-180, Math.min(190, ((+asDay(picked) - +asDay(today)) / 86400000) * 6)) + "px",
+            } as CSSProperties
+          }
+        >
+          <div className="greeting">
+            <div className="greetingType">
+              <h2>
+                Bonjour{firstName ? " " + firstName : ""}
+                <span>.</span>
+              </h2>
+              <p>
+                {longDay(today)} {today.slice(0, 4)}
+              </p>
+            </div>
+            <Skyline />
+          </div>
+          <WeekStrip
+            day={picked}
+            today={today}
+            choose={choose}
+            owner={owner}
+            setOwner={(v) => {
+              setOwner(v);
+              select(0);
+            }}
+            owners={owners}
+            tasks={assigned}
+            dragging={!!moving}
+            drop={(d) => {
+              if (moving && taskDay(moving) !== d) openDate(moving, d);
+            }}
+          />
+          {notice && !review ? <p role="status">{notice}</p> : null}
+          <div className="dayLayout">
+            <div className="todayList">
+              <div className="row between dayHead">
+                <h3>{scope ? labels[scope] : longDay(picked)}</h3>
+                {scope ? (
+                  <button className="inPlan" onClick={() => choose(today)}>
+                    Aujourd’hui
+                  </button>
+                ) : (
+                  <Link className="inPlan" aria-label="Voir le planning" href={"/dashboard/events?jour=" + picked}>
+                    <Icon name="timeline" />
+                    <span>Voir le planning</span>
+                  </Link>
+                )}
+              </div>
+              {scope === "requests" && admin ? (
+                <div className="studioLinks">
+                  {requests.map((q) => (
+                    <Link key={q.id} href={"/dashboard/absences?demande=" + q.id}>
+                      {q.employeeName} · {dateText(q.startDate)}
+                      <Icon name="right" />
+                    </Link>
+                  ))}
+                  {!requests.length ? "Aucune demande en attente." : null}
+                </div>
+              ) : (
+                <>
+                  {list.length && !scope ? (
+                    <div className="tabs dayTabs">
+                      {["Toutes", "À faire", "Terminées"].map((l, i) => (
+                        <button key={l} aria-pressed={tab === i} onClick={() => select(i)}>
+                          {l}
+                          <span>{[list.length, pending.length, list.length - pending.length][i]}</span>
+                        </button>
+                      ))}
+                    </div>
+                  ) : null}
+                  <div className="taskFlow">
+                    {list.some((t) => tab === 0 || !!t.done === (tab === 2)) ? (
+                      list.filter((t) => tab === 0 || !!t.done === (tab === 2)).map((t) => renderTask(t))
+                    ) : (
+                      <div className="quiet">
+                        <Icon name={tab === 2 ? "clock" : "tickAll"} />
+                        {scope
+                          ? "Aucune tâche pour ce filtre."
+                          : !list.length
+                            ? "Aucune échéance ce jour-là."
+                            : tab === 2
+                              ? "Aucune étape terminée."
+                              : "Tout est fait pour cette journée."}
+                      </div>
+                    )}
+                  </div>
+                  {!scope && ahead.length ? (
+                    <div className="upNext">
+                      <h4>À suivre</h4>
+                      {ahead.slice(0, 3).map((t) => renderTask(t, true))}
+                    </div>
+                  ) : null}
+                </>
+              )}
+              <div className="studioFilters">
+                {(["overdue", "soon", "mine", "all"] as const).map((f) => (
+                  <button
+                    key={f}
+                    onClick={() => {
+                      setScope(f);
+                      select(0);
+                    }}
+                    aria-pressed={scope === f}
+                  >
+                    {f === "soon" ? "Sous 7 jours" : labels[f]}
+                    {f === "overdue" ? " · " + props.overdueCount : f === "soon" ? " · " + props.soonCount : ""}
+                  </button>
+                ))}
+              </div>
+            </div>
+            {admin ? (
+              <Inbox requests={requests} />
+            ) : (
+              <aside className="requestReview">
+                <h3>Mes échéances</h3>
+                <p>{tasks.filter((t) => t.isMine && !t.done).length} à traiter</p>
+                <Link className="inPlan" href="/dashboard/calendar">
+                  Voir le calendrier <Icon name="arrow" />
+                </Link>
+              </aside>
+            )}
+          </div>
+          {onboarding ? (
+            <details className="studioSetup" open={!props.employeeCount}>
+              <summary>Configuration de l’espace</summary>
+              {onboarding}
+            </details>
+          ) : null}
+        </div>
+      </div>
+      {panel ? (
+        <Panel
+          title={
+            panel === "new" ? "Ajouter une tâche" : panel === "history" ? "Activité récente" : "Changer de responsable"
+          }
+          onClose={() => setPanel(null)}
+        >
+          {panel === "history" ? (
+            <div className="studioLinks">
+              {activity.map((a) => (
+                <p key={a.id}>
+                  {a.label}
+                  <small>
+                    {a.actor} ·{" "}
+                    {new Date(a.date).toLocaleString("fr-FR", {
+                      dateStyle: "short",
+                      timeStyle: "short",
+                      timeZone: "Europe/Paris",
+                    })}
+                  </small>
+                </p>
+              ))}
+              {!activity.length ? "Aucune activité récente." : null}
+            </div>
+          ) : panel === "new" && !journeys.length ? (
+            <div className="studioLinks">
+              <p>Les tâches sont rattachées à un parcours salarié.</p>
+              <Link href={props.employeeCount ? "/dashboard/events" : "/dashboard/employees/new"}>
+                {props.employeeCount ? "Créer un parcours" : "Ajouter un salarié"}
+                <Icon name="right" />
+              </Link>
+            </div>
+          ) : (
+            <TaskEditor
+              task={panel === "new" ? undefined : { id: panel.id, label: panel.employeeName + " · " + panel.label }}
+              owner={panel === "new" ? currentId : panel.ownerId}
+              journeys={journeys}
+              day={picked}
+              members={members}
+              onSaved={(date) => {
+                setPanel(null);
+                if (date) {
+                  setOwner("");
+                  choose(date);
+                }
+                router.refresh();
+              }}
+            />
+          )}
+        </Panel>
+      ) : null}
+      {review?.task.schedule ? (
+        <StageReview
+          key={review.task.id}
+          stage={review.task.schedule}
+          initial={review.to}
+          today={today}
+          message={notice}
+          pending={busy}
+          canEdit={admin}
+          row={{
+            id: review.task.eventId,
+            name: review.task.employeeName,
+            person: review.task.employeeId,
+            key: "",
+            title: review.task.eventLabel,
+            start: review.task.eventStart || today,
+            stages: siblings.map((t) => t.schedule!),
+          }}
+          select={(s) => openDate(siblings.find((t) => t.id === s.id)!, s.date)}
+          close={() => {
+            if (!busy) {
+              setReview(undefined);
+              setNotice("");
+            }
+          }}
+          save={saveDate}
+        />
+      ) : null}
+    </>
+  );
 }

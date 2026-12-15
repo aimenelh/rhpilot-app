@@ -2,10 +2,14 @@ import { randomUUID } from "node:crypto";
 import { describe, expect, it, beforeAll, afterAll, vi } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { dateKey, asDay, addDays, shiftPreview, validateShift, type Stage } from "@/lib/pilotPlanning";
+import { saveWorkspaceTask, completeDashboardTask, reopenWorkspaceTask } from "./actions";
 import { scheduleStages } from "./schedule";
 
 const auth = vi.hoisted(() => vi.fn());
-vi.mock("@/lib/auth", () => ({ getCurrentMembership: auth }));
+vi.mock("@/lib/auth", () => ({
+  getCurrentMembership: auth,
+  getCurrentUser: async () => ({ id: (await auth())?.userId }),
+}));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 
 describe("Planning des parcours", () => {
@@ -82,6 +86,41 @@ describe.skipIf(!process.env.DATABASE_URL)("Écriture des échéances dans Postg
       data: { id: event, employeeId, organizationId, eventTemplateId: template, triggerDate: asDay(today) },
     });
     auth.mockResolvedValue(member);
+  });
+  it("crée, affecte, termine et rouvre une étape en conservant la trace des opérations", async () => {
+    const form = new FormData();
+    form.set("label", "Préparer les accès");
+    form.set("event", event);
+    form.set("dueDate", target);
+    form.set("assignedMembershipId", id);
+    expect(await saveWorkspaceTask(undefined, form)).toEqual({ ok: true, day: target });
+    const task = await prisma.task.findFirstOrThrow({
+      where: { organizationId, employeeEventId: event, label: "Préparer les accès" },
+    });
+    expect(task.assignedMembershipId).toBe(id);
+    expect(task.dueDate).toEqual(asDay(target));
+    form.set("task", task.id);
+    expect(await saveWorkspaceTask(undefined, form)).toEqual({ ok: true });
+    expect(await completeDashboardTask(task.id, undefined, form)).toBeUndefined();
+    expect((await prisma.task.findUniqueOrThrow({ where: { id: task.id } })).status).toBe("DONE");
+    expect(await reopenWorkspaceTask(task.id)).toEqual({ ok: true });
+    expect((await prisma.task.findUniqueOrThrow({ where: { id: task.id } })).status).toBe("TODO");
+    expect((await reopenWorkspaceTask(task.id)).error).toBeTruthy();
+    expect(
+      await prisma.auditLog.count({ where: { organizationId, entityId: task.id, action: "task.status_updated" } }),
+    ).toBe(2);
+  });
+  it("refuse l’ajout sans droits et l’affectation à un responsable extérieur", async () => {
+    const form = new FormData();
+    form.set("label", "Étape refusée");
+    form.set("event", event);
+    form.set("dueDate", target);
+    form.set("assignedMembershipId", id);
+    auth.mockResolvedValueOnce({ ...member, accessRole: "MEMBER" });
+    expect((await saveWorkspaceTask(undefined, form))?.ok).toBe(false);
+    form.set("assignedMembershipId", randomUUID());
+    expect((await saveWorkspaceTask(undefined, form))?.ok).toBe(false);
+    expect(await prisma.task.count({ where: { organizationId, label: "Étape refusée" } })).toBe(0);
   });
   afterAll(async () => {
     await prisma.auditLog.deleteMany({ where: { organizationId } });

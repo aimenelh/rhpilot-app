@@ -23,3 +23,5 @@ export function FileThread() {
     />
   );
 }
+
+export function Skyline(){return <div className="studioSky" dangerouslySetInnerHTML={{__html:city}}/>}

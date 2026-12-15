@@ -4,16 +4,13 @@ import { UserButton } from "@clerk/nextjs";
 import { NEW_ORGANIZATION_COOKIE, hasEmployeeSpace } from "@/lib/employee-space/session";
 import { getCurrentMemberships } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { getAnomalies } from "@/lib/anomalies";
 import { getUserDisplayName } from "@/lib/displayName";
 import { getRhNews } from "@/lib/rhNews";
-import { isAiEnabled } from "@/lib/ai";
 import { AppShell } from "@/components/AppShell";
 import { canUsePayroll } from "@/lib/payrollAccess";
 import { Signature } from "@/components/Brand";
 import { InitializingScreen } from "@/components/InitializingScreen";
-import { ACTIVE_TASK_SCOPE } from "@/lib/activeTaskScope";
-import { employeeAccessWhere, isOrganizationAdmin, taskAccessWhere } from "@/lib/accessPolicy";
+import { isOrganizationAdmin } from "@/lib/accessPolicy";
 import { AUTH_CONTEXT_COOKIE } from "@/lib/authContext";
 
 // Chaque onglet porte le nom de sa page : « Salariés · RH Pilot ».
@@ -60,20 +57,8 @@ export default async function DashboardLayout({
 
   const currentMembership = memberships[0];
 
-  const startOfToday = new Date();
-  startOfToday.setHours(0, 0, 0, 0);
-
-  const [overdueCount, anomalies, rhNews, oldestDemoEmployee, organizationSubscription, employeeCount, pendingRequestsCount] =
+  const [rhNews, oldestDemoEmployee, organizationSubscription, pendingRequestsCount] =
     await Promise.all([
-      prisma.task.count({
-        where: {
-          organizationId: currentMembership.organizationId,
-          status: { notIn: ["DONE", "CANCELLED"] },
-          dueDate: { lt: startOfToday },
-          AND: [ACTIVE_TASK_SCOPE, taskAccessWhere(currentMembership)],
-        },
-      }),
-      isOrganizationAdmin(currentMembership) ? getAnomalies(currentMembership.organizationId) : Promise.resolve([]),
       getRhNews(),
       // Salarié de démo le plus ancien encore actif — sert à calculer
       // la date de purge automatique (createdAt + 48h) pour la bannière.
@@ -92,7 +77,6 @@ export default async function DashboardLayout({
         where: { id: currentMembership.organizationId },
         select: { subscriptionStatus: true },
       }),
-      prisma.employee.count({ where: { organizationId: currentMembership.organizationId, deletedAt: null, ...employeeAccessWhere(currentMembership) } }),
       isOrganizationAdmin(currentMembership) ? prisma.absence.count({ where: { organizationId: currentMembership.organizationId, status: { in: ["TO_VALIDATE", "TO_REVIEW_JUSTIFICATION"] }, employee: { deletedAt: null } } }) : Promise.resolve(0),
     ]);
 
@@ -110,13 +94,10 @@ export default async function DashboardLayout({
       discoveryTourCompleted={Boolean(user.discoveryTourCompletedAt)}
       assistantSummary={{
         userDisplayName: getUserDisplayName(user),
-        overdueCount,
-        suggestionsCount: anomalies.length,
+        membershipId:currentMembership.id,
       }}
       rhNews={rhNews}
-      aiEnabled={isAiEnabled()}
       demoExpiresAt={demoExpiresAt}
-      employeeCount={employeeCount}
       pendingRequestsCount={pendingRequestsCount}
     >
       {children}

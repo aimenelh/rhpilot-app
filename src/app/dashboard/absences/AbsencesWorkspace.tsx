@@ -1,25 +1,22 @@
 "use client";
 
+import {PageTop,Face,Icon,Art,dateText} from "@/components/atelier/Studio";
+import {WeekOff} from "../WeekStrip";
+import {parseIsoDateOnly} from "@/lib/dateOnly";
 import {absenceCount,busiestDay,employed,type LeaveSpan} from "@/lib/absenceCoverage";
 import { dateKey as parisDay } from "@/lib/pilotPlanning";
 import { FormEvent, useRef, ReactNode, useEffect, useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  CalendarDays,
   Check,
   ChevronLeft,
   ChevronRight,
   CircleAlert,
-  FileCheck2,
-  FileClock,
-  LayoutList,
   Loader2,
   Pencil,
-  Plus,
   Search,
   Trash2,
-  Users,
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
@@ -83,10 +80,12 @@ export type AbsenceWorkspaceItem = {
 };
 
 type ActionResult = { error?: string; success?: string } | undefined;
-type Tab = "planning" | "list" | "justifications";
+type Tab = "wait"|"yes"|"all"|"planning" | "list" | "justifications";
 
 type Props = {
   initialId?:string;
+  view?:string;
+  initialDay?:string;
   coverage:LeaveSpan[];
   employees: Employee[];
   absences: AbsenceWorkspaceItem[];
@@ -197,29 +196,25 @@ function JustificationPill({ absence }: { absence: AbsenceWorkspaceItem }) {
   return <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium ${meta.className}`}>{meta.label}</span>;
 }
 
-function Metric({ icon, value, label, tone }: { icon: ReactNode; value: number; label: string; tone: string }) {
-  return (
-    <div className="flex items-center gap-3 rounded-xl border border-surface-border bg-white px-4 py-3.5">
-      <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${tone}`}>{icon}</span>
-      <div className="min-w-0">
-        <p className="text-xl font-semibold leading-none text-ink">{value}</p>
-        <p className="mt-1 truncate text-xs text-ink-faint">{label}</p>
-      </div>
-    </div>
-  );
-}
-
-export default function AbsencesWorkspace({ employees, absences, isAdmin, initialStats, initialId, coverage }: Props) {
+export default function AbsencesWorkspace({ employees, absences, isAdmin, initialStats, initialId, view,initialDay, coverage }: Props) {
   const { ask, dialog, isOpen: dialogOpen } = useAskDialog();
   const router = useRouter();
-  const [tab, setTab] = useState<Tab>("planning");
+  const [tab, setTab] = useState<Tab>(view==="planning"?"planning":view==="toutes"?"all":initialId&&!absences.some(a=>a.id===initialId&&["TO_VALIDATE","TO_REVIEW_JUSTIFICATION"].includes(a.status))?"all":"wait");
+ const [picked,select]=useState(initialId);
+ const waiting=absences.filter(a=>["TO_VALIDATE","TO_REVIEW_JUSTIFICATION"].includes(a.status));
+ const letters=tab==="wait"?waiting:tab==="yes"?absences.filter(a=>a.status==="VALIDATED"):absences;
+ const selected=letters.find(a=>a.id===picked)||letters[0];
+ const preview=selected?.status==="TO_VALIDATE"?busiestDay(employees,coverage,{employeeId:selected.employeeId,start:selected.startDate.slice(0,10),end:selected.endDate.slice(0,10),approved:false}):null;
+ const period=(a:AbsenceWorkspaceItem)=>a.startDate===a.endDate?dateText(a.startDate):dateText(a.startDate)+" – "+dateText(a.endDate);
+ const badge=(a:AbsenceWorkspaceItem)=><span className={"result "+(a.status==="VALIDATED"?"yes":a.status==="REJECTED"?"no":"wait")}><Icon name={a.status==="VALIDATED"?"tick":a.status==="REJECTED"?"cross":"clock"}/>{STATUS_META[a.status]?.label||a.status}</span>;
+ const inbox=tab==="wait"||tab==="yes"||tab==="all";
+ const startDay=typeof initialDay==="string"&&initialDay.length===10&&parseIsoDateOnly(initialDay)?initialDay:undefined;
   const [search, setSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState("ALL");
   const [statusFilter, setStatusFilter] = useState("ACTIVE");
   const [onlyOccupied, setOnlyOccupied] = useState(false);
-  const [anchor, setAnchor] = useState(() => mondayOfWeek(currentUtcDay()));
-  const initial=absences.find(a=>a.id===initialId);
-  const [editor, setEditor] = useState<{ mode: "create" | "edit"; preset?:DayRange; absence: AbsenceWorkspaceItem | null } | null>(initial?{mode:"edit",absence:initial}:null);
+  const [anchor, setAnchor] = useState(() => mondayOfWeek(startDay?new Date(startDay):currentUtcDay()));
+  const [editor, setEditor] = useState<{ mode: "create" | "edit"; preset?:DayRange; absence: AbsenceWorkspaceItem | null } | null>(view==="saisir"&&isAdmin?{mode:"create",absence:null,preset:startDay?{employeeId:"",start:startDay,end:startDay}:undefined}:null);
   const currentAbsence=absences.find(a=>a.id===editor?.absence?.id)??null;
   const [notice, setNotice] = useState<{ tone: "success" | "error"; text: string } | null>(null);
   const [isPending, startTransition] = useTransition();
@@ -296,7 +291,8 @@ export default function AbsencesWorkspace({ employees, absences, isAdmin, initia
   const askJustificationRejection = (options: AskOptions) => ask(options);
 
   return (
-    <div className="mt-5 space-y-5">
+    <><PageTop title="Congés et absences" icon="sun">{isAdmin?<button className="add" onClick={()=>setEditor({mode:"create",absence:null})} aria-label="Saisir une absence"><Icon name="plus"/><span>Saisir une absence</span></button>:null}</PageTop>
+    <div id="board"><div className="office">
       {dialog}
       {notice && (
         <div className={`flex items-start justify-between gap-4 rounded-xl border px-4 py-3 text-sm ${notice.tone === "success" ? "border-accent-teal/30 bg-accent-teal/10 text-accent-teal" : "border-accent-rose/30 bg-accent-rose/5 text-accent-rose"}`}>
@@ -308,24 +304,30 @@ export default function AbsencesWorkspace({ employees, absences, isAdmin, initia
         </div>
       )}
 
-      <div className="rhp-highlights grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <Metric icon={<Users size={18} />} value={initialStats.today} label="Absents confirmés ce jour" tone="bg-surface-subtle text-ink-soft" />
-        <Metric icon={<FileClock size={18} />} value={initialStats.pending} label="Dossiers à traiter" tone="bg-amber-50 text-amber-700" />
-        <Metric icon={<FileCheck2 size={18} />} value={initialStats.justificationAttention} label="Justificatifs à traiter" tone="bg-brand-primary/10 text-brand-primary-dark" />
-        <Metric icon={<Check size={18} />} value={initialStats.validatedThisMonth} label="Validées ce mois" tone="bg-accent-teal/10 text-accent-teal" />
-      </div>
-
-      <section className="overflow-hidden rounded-2xl border border-surface-border bg-white shadow-sm">
-        <div className="flex flex-col gap-4 border-b border-surface-border px-4 py-4 lg:flex-row lg:items-center lg:justify-between lg:px-5">
-          <div className="flex flex-wrap gap-1 rounded-xl bg-surface-subtle p-1">
-            <TabButton active={tab === "planning"} onClick={() => setTab("planning")} icon={<CalendarDays size={16} />}>Planning équipe</TabButton>
-            <TabButton active={tab === "list"} onClick={() => setTab("list")} icon={<LayoutList size={16} />}>Liste</TabButton>
-            <TabButton active={tab === "justifications"} onClick={() => setTab("justifications")} icon={<FileCheck2 size={16} />} badge={initialStats.justificationAttention}>Justificatifs</TabButton>
-          </div>
-          {isAdmin && <Button onClick={() => setEditor({ mode: "create", absence: null })}><Plus size={16} /> Ajouter une absence</Button>}
-        </div>
-
-        <div className="border-b border-surface-border px-4 py-3 lg:px-5">
+ <div className="officeTitle"><h2>{inbox?"Les demandes":tab==="planning"?"Planning équipe":tab==="list"?"Les absences":"Les justificatifs"}</h2><Link className="textAction" href="/dashboard/regles"><Icon name="sliders"/>Règles de congés</Link></div>
+ <div className="tabs sixTabs studioScroll">{([["wait","En attente · "+waiting.length],["yes","Acceptées"],["all","Toutes"],["planning","Planning équipe"],["list","Liste"],["justifications","Justificatifs · "+initialStats.justificationAttention]] as [Tab,string][]).map(([id,label])=><button key={id} onClick={()=>setTab(id)} aria-pressed={tab===id}>{label}</button>)}</div>
+ {inbox?<div className="inbox"><div className="letters">{letters.map(a=><button key={a.id} className="letter" onClick={()=>select(a.id)} aria-pressed={selected?.id===a.id}>
+ <span className="vPerson"><Face id={a.employeeId} size={41}/><span><b>{a.employeeName}</b><small>{TYPE_META[a.type]?.label||a.type} · {durationInDays(a)} j</small></span></span>
+ <span><b>{period(a)}</b>{badge(a)}</span><Icon name="right"/></button>)}
+ {!letters.length?<p className="quiet">Aucune demande dans cette vue.</p>:null}
+ <div className="studioFoot">Absences validées · {initialStats.today} aujourd’hui, {initialStats.validatedThisMonth} ce mois-ci</div>
+ <Link className="textAction" href="/dashboard/portail"><Icon name="phone"/>Accès salariés <Icon name="arrow"/></Link></div>
+ {selected?<div className="letterContent pine" key={selected.id}>
+ <div className="row between"><Link className="row" href={"/dashboard/employees/"+selected.employeeId}><Face id={selected.employeeId} size={52}/><span><b>{selected.employeeName}</b><small>{selected.employeePosition}</small></span></Link>{badge(selected)}</div>
+ <div className="requestPeriod"><h3>{period(selected)}</h3><p>{TYPE_META[selected.type]?.label||selected.type} · {durationInDays(selected)} j calendaires</p></div>
+ <WeekOff from={selected.startDate.slice(0,10)} to={selected.endDate.slice(0,10)}/>
+ {selected.notes?<p className="quoted">{selected.notes}</p>:null}
+ {selected.ruleVerdict||selected.ruleDecision?<HouseRulePanel absence={selected}/>:null}
+ {preview?<p className="decisionText">Le {dateText(preview.day)}, {preview.absent} salarié{preview.absent===1?"":"s"} sur {preview.total} {preview.absent===1?"serait absent":"seraient absents"} si vous acceptez. Ce calcul exclut les autres demandes en attente.</p>:null}
+ {selected.rejectedReason?<p className="decisionText">{selected.rejectedReason}</p>:null}
+ <div className="row wrapBtns">
+ {isAdmin&&selected.payrollImpactStatus!=="INTEGRATED"&&selected.status==="TO_VALIDATE"?<button className="button" disabled={isPending} onClick={()=>runAction(()=>validateAbsence(selected.id))}><Icon name="check"/>Valider la demande</button>:null}
+ {isAdmin&&selected.payrollImpactStatus!=="INTEGRATED"&&!["VALIDATED","REJECTED"].includes(selected.status)?<button className="textAction" disabled={isPending} onClick={()=>reject(selected)}>Refuser</button>:null}
+ <button className="textAction" onClick={()=>setEditor({mode:"edit",absence:selected})}>{selected.status==="TO_REVIEW_JUSTIFICATION"?"Vérifier le justificatif":"Détail"}</button></div>
+ <div className="linksBelow"><button className="textAction" onClick={()=>{setAnchor(mondayOfWeek(new Date(selected.startDate)));setTab("planning")}}><Icon name="calendar"/>Planning</button><Link className="textAction" href={"/dashboard/employees/"+selected.employeeId+"?onglet=espace"}><Icon name="phone"/>Espace salarié</Link></div>
+ </div>:<aside className="resting"><Art asset="assis-jambe-tendue"/><h3>{tab==="wait"?"Tout est à jour.":"Aucune demande."}</h3>{tab!=="all"?<button className="underline" onClick={()=>setTab("all")}>Consulter l’historique</button>:null}</aside>}
+ </div>:<section className="studioNative">
+         <div className="border-b border-surface-border px-4 py-3 lg:px-5">
           <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
             <div className="flex flex-1 flex-col gap-2 sm:flex-row">
               <label className="relative min-w-0 flex-1 sm:max-w-xs">
@@ -391,7 +393,7 @@ export default function AbsencesWorkspace({ employees, absences, isAdmin, initia
             onOpen={(absence) => setEditor({ mode: "edit", absence })}
           />
         )}
-      </section>
+      </section>}
 
       {editor && (editor.mode==="create"||currentAbsence) && (
         <AbsenceDrawer
@@ -415,15 +417,7 @@ export default function AbsencesWorkspace({ employees, absences, isAdmin, initia
           closeOnEscape={!dialogOpen}
         />
       )}
-    </div>
-  );
-}
-
-function TabButton({ active, onClick, icon, children, badge = 0 }: { active: boolean; onClick: () => void; icon: ReactNode; children: ReactNode; badge?: number }) {
-  return (
-    <button type="button" onClick={onClick} className={`inline-flex min-h-9 items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium ${active ? "bg-white text-ink shadow-sm" : "text-ink-soft hover:text-ink"}`}>
-      {icon}{children}{badge > 0 && <span className="rounded-full bg-brand-primary px-1.5 py-0.5 text-[10px] font-semibold text-white">{badge}</span>}
-    </button>
+    </div></div></>
   );
 }
 

@@ -117,6 +117,9 @@ async function persistTaskStatus(taskId: string, formData: FormData, quick = fal
   if (!canUpdateTask(membership, task)) {
     throw new Error("Vous n'êtes pas autorisé à modifier cette tâche.");
   }
+  if(quick && (task.status==="CANCELLED" || ((task.status==="DONE") !== (formData.get("status")==="TODO")))){
+    throw new Error("Cette étape a changé. Actualisez le dossier.");
+  }
   if (quick && task.proofRequired) {
     throw new Error("Ouvrez le parcours pour vérifier la pièce attendue avant de terminer cette étape.");
   }
@@ -184,7 +187,7 @@ export async function completeDashboardTask(
  * (voir resolveAssignedMembershipId) — c'est une vraie personne qui
  * choisit explicitement, jamais une déduction silencieuse.
  */
-export async function assignTask(taskId: string, formData: FormData) {
+async function persistAssignment(taskId: string, formData: FormData) {
   const membership = await getCurrentMembership();
   const user = await getCurrentUser();
   if (!membership || !user) {
@@ -226,8 +229,13 @@ export async function assignTask(taskId: string, formData: FormData) {
     }),
   ]);
 
+  return task.employeeEventId;
+}
+
+export async function assignTask(taskId: string, formData: FormData) {
+  const eventId = await persistAssignment(taskId,formData);
   redirect(
-    `/dashboard/events/${task.employeeEventId}?flash=${encodeURIComponent("Tâche assignée")}`
+    `/dashboard/events/${eventId}?flash=${encodeURIComponent("Tâche assignée")}`
   );
 }
 
@@ -281,7 +289,7 @@ export async function archiveEmployeeEvent(eventId: string) {
  * choisit directement qui), donc jamais "À assigner" comme les tâches
  * de gabarit peuvent l'être.
  */
-export async function addCustomTask(employeeEventId: string, formData: FormData) {
+async function persistNewTask(employeeEventId: string, formData: FormData) {
   const membership = await getCurrentMembership();
   const user = await getCurrentUser();
   if (!membership || !user) {
@@ -292,7 +300,7 @@ export async function addCustomTask(employeeEventId: string, formData: FormData)
   }
 
   const event = await prisma.employeeEvent.findFirst({
-    where: { id: employeeEventId, organizationId: membership.organizationId, deletedAt: null },
+    where: { id: employeeEventId, organizationId: membership.organizationId, deletedAt: null, employee: { deletedAt: null } },
   });
   if (!event) throw new Error("Parcours introuvable dans cette organisation");
 
@@ -345,6 +353,10 @@ export async function addCustomTask(employeeEventId: string, formData: FormData)
     }),
   ]);
 
+}
+
+export async function addCustomTask(employeeEventId: string, formData: FormData) {
+  await persistNewTask(employeeEventId,formData);
   redirect(`/dashboard/events/${employeeEventId}?flash=${encodeURIComponent("Tâche ajoutée")}`);
 }
 
@@ -538,4 +550,34 @@ export async function deleteCustomTask(taskId: string, rememberForFuture: boolea
 
   revalidatePath(`/dashboard/events/${task.employeeEventId}`);
   revalidatePath("/dashboard/configuration");
+}
+
+type WorkspaceSave = {ok:true;day?:string}|{ok:false;error:string}|undefined;
+
+/** The in-place editors use the same permission checks and audit trail as the full journey. */
+export async function saveWorkspaceTask(_previous:WorkspaceSave,data:FormData):Promise<WorkspaceSave>{
+ try {
+  const taskId=String(data.get("task")??"");
+  if(taskId)await persistAssignment(taskId,data);
+  else {
+    const eventId=String(data.get("event")??"");
+    const label=String(data.get("label")??"").trim();
+    if(!eventId||!label||label.length>240)return {ok:false,error:"Vérifiez le parcours et l’intitulé de la tâche."};
+    await persistNewTask(eventId,data);
+  }
+  revalidatePath("/dashboard","layout");
+  return taskId?{ok:true}:{ok:true,day:String(data.get("dueDate"))};
+ } catch(error) {
+  return {ok:false,error:userFacingError(error,"Enregistrement impossible. Actualisez le dossier puis réessayez.")};
+ }
+}
+
+export async function reopenWorkspaceTask(taskId:string){
+ try{
+  const data=new FormData();
+  data.set("status","TODO");
+  await persistTaskStatus(taskId,data,true);
+  revalidatePath("/dashboard","layout");
+  return {ok:true};
+ }catch(error){return {ok:false,error:userFacingError(error,"Impossible de rouvrir cette étape.")}}
 }

@@ -15,7 +15,7 @@ function isAdmin(role: string) {
   return role === "OWNER" || role === "ADMIN";
 }
 
-export default async function AbsencesPage({ searchParams }: { searchParams: { demande?: string } }) {
+export default async function AbsencesPage({ searchParams }: { searchParams: { demande?: string; vue?:string; date?:string } }) {
   const membership = await getCurrentMembership();
   if (!membership) redirect("/dashboard");
   if (!isOrganizationAdmin(membership)) redirect("/dashboard");
@@ -163,19 +163,10 @@ export default async function AbsencesPage({ searchParams }: { searchParams: { d
   };
 
   return (
-    <div className="max-w-none">
-      <div className="flex flex-col gap-2 lg:flex-row lg:items-end lg:justify-between">
-        <div>
-          <h1 className="mt-1 text-2xl font-semibold text-ink">Congés et absences</h1>
-        </div>
-        <p className="text-xs text-ink-faint">
-          {employees.length} salarié{employees.length > 1 ? "s" : ""} actif{employees.length > 1 ? "s" : ""} ·{" "}
-          {absences.length} absence{absences.length > 1 ? "s" : ""} enregistrée{absences.length > 1 ? "s" : ""}
-        </p>
-      </div>
-
       <AbsencesWorkspace
-        key={selected}
+        key={[selected,searchParams.vue,searchParams.date].join("-")}
+        view={searchParams.vue}
+        initialDay={searchParams.date}
         employees={employees}
         initialId={requested?.id}
         coverage={coverage}
@@ -183,6 +174,5 @@ export default async function AbsencesPage({ searchParams }: { searchParams: { d
         isAdmin={isAdmin(membership.accessRole)}
         initialStats={initialStats}
       />
-    </div>
   );
 }

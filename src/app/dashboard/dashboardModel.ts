@@ -4,12 +4,15 @@ export type DashboardTask = {
   id: string;
   label: string;
   dueDate: string;
+  day?:string;
   eventId: string;
   eventLabel: string;
   eventStart?: string;
   employeeId: string;
   employeeName: string;
   assignedName: string | null;
+  done?: boolean;
+  ownerId?: string|null;
   isMine: boolean;
   canComplete: boolean;
   proofRequired: boolean;
@@ -21,6 +24,7 @@ export type DashboardTask = {
 export type DashboardRequest = {
   id: string;
   employeeName: string;
+  employeeId?:string;
   startDate: string;
   endDate: string;
   justification: boolean;

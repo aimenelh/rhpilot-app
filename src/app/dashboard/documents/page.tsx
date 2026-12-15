@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { FileText, ArrowUpRight } from "lucide-react";
+import { Icon, PageTop, Art } from "@/components/atelier/Studio";
 import { getCurrentMembership } from "@/lib/auth";
 import { isOrganizationAdmin } from "@/lib/accessPolicy";
 import { prisma } from "@/lib/prisma";
@@ -35,78 +35,88 @@ export default async function DocumentsPage({ searchParams }: { searchParams?: {
   });
   const documents = results.slice(0, 50);
   return (
-    <div className="max-w-5xl">
-      <h1 className="text-3xl font-bold tracking-tight">Documents</h1>
-      <form method="get" className="flex flex-wrap gap-3 items-center mt-6 text-sm">
-        <input
-          type="search"
-          name="q"
-          maxLength={100}
-          defaultValue={q}
-          aria-label="Rechercher un document ou un salarié"
-          placeholder="Document ou salarié"
-          className="rounded-lg border border-surface-border px-3 py-2 w-72 max-w-full"
-        />
-        <button type="submit">Rechercher</button>
-        {q && <Link href="/dashboard/documents">Effacer</Link>}
-      </form>
-      <div className="mt-6 overflow-hidden rounded-xl border border-surface-border bg-white">
-        {documents.length ? (
-          <ul className="divide-y divide-surface-border">
-            {documents.map((document) => (
-              <li key={document.id} className="flex flex-wrap items-center gap-4 px-5 py-4">
-                <FileText size={20} className="text-ink-faint" />
-                <div className="min-w-0 flex-1">
+    <>
+      <PageTop title="Documents" icon="folder">
+        <Link href="/dashboard/portail" className="add" aria-label="Partager depuis une fiche salarié">
+          <Icon name="plus" />
+          <span>Partager un document</span>
+        </Link>
+      </PageTop>
+      <div id="board">
+        <div className="office">
+          <div className="officeTitle">
+            <h2>Dossiers partagés</h2>
+            <form method="get" className="row">
+              <label className="inSearch">
+                <Icon name="search" />
+                <input
+                  type="search"
+                  maxLength={100}
+                  name="q"
+                  defaultValue={q}
+                  aria-label="Rechercher un document ou un salarié"
+                  placeholder="Document ou salarié"
+                />
+              </label>
+              <button type="submit" className="tool" aria-label="Rechercher">
+                <Icon name="arrow" />
+              </button>
+              {q ? <Link href="/dashboard/documents">Effacer</Link> : null}
+            </form>
+          </div>
+          <div className="libraryList">
+            <div>
+              <p>
+                {documents.length} document{documents.length === 1 ? "" : "s"}
+                {results.length > 50 || page > 1 ? " sur cette page" : ""}
+              </p>
+              {documents.map((d) => (
+                <div key={d.id} className="docItem">
+                  <i>
+                    <Icon name="file" />
+                  </i>
+                  <span>
+                    <b>
+                      <a href={"/api/employee-documents/" + d.id} target="_blank" rel="noopener noreferrer">
+                        {d.title}
+                      </a>
+                    </b>
+                    <small>
+                      <Link href={"/dashboard/employees/" + d.employees.id + "?onglet=espace"}>
+                        {d.employees.firstName} {d.employees.lastName}
+                      </Link>{" "}
+                      · {d.publishedAt.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}
+                    </small>
+                  </span>
                   <a
-                    href={`/api/employee-documents/${document.id}`}
+                    href={"/api/employee-documents/" + d.id}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-sm font-medium hover:text-brand-primary"
+                    aria-label={"Ouvrir " + d.title}
                   >
-                    {document.title}
+                    <Icon name="right" />
                   </a>
-                  <p className="mt-1 text-xs text-ink-faint">
-                    <Link href={`/dashboard/employees/${document.employees.id}`} className="hover:underline">
-                      {document.employees.firstName} {document.employees.lastName}
-                    </Link>{" "}
-                    · Publié le {document.publishedAt.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}
-                  </p>
                 </div>
-                <a
-                  href={`/api/employee-documents/${document.id}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex items-center gap-1 text-xs text-brand-primary"
-                  aria-label={`Ouvrir ${document.title} dans un nouvel onglet`}
-                >
-                  Ouvrir <ArrowUpRight size={14} />
-                </a>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <div className="px-6 py-12 text-center">
-            <FileText size={28} className="mx-auto text-ink-faint" />
-            <h2 className="mt-4 text-lg font-medium">Les pièces au bon endroit.</h2>
-            <p className="mt-2 text-sm text-ink-soft">
-              Publiez un document depuis la fiche d’un salarié pour le retrouver ici.
-            </p>
-            <Link href="/dashboard/employees" className="mt-5 inline-block text-sm text-brand-primary">
-              Voir les salariés
-            </Link>
+              ))}
+              {!documents.length ? (
+                <p className="quiet">{q ? "Aucun résultat pour cette recherche." : "Aucun document partagé."}</p>
+              ) : null}
+              <div className="row between">
+                {page > 1 ? (
+                  <Link href={{ pathname: "/dashboard/documents", query: { q, page: page - 1 } }}>Page précédente</Link>
+                ) : null}
+                {results.length > 50 ? (
+                  <Link href={{ pathname: "/dashboard/documents", query: { q, page: page + 1 } }}>Page suivante</Link>
+                ) : null}
+              </div>
+            </div>
+            <aside className="docArt">
+              <Art asset="/pilot/archives.svg" />
+              <Art asset="accroupi-cherche" />
+            </aside>
           </div>
-        )}
+        </div>
       </div>
-      <nav className="flex justify-between gap-6 py-5 text-sm" aria-label="Pages des documents">
-        {page > 1 && (
-          <Link href={{ pathname: "/dashboard/documents", query: { q, page: page - 1 } }}>← Page précédente</Link>
-        )}
-        {results.length > 50 && (
-          <Link className="ml-auto" href={{ pathname: "/dashboard/documents", query: { q, page: page + 1 } }}>
-            Page suivante →
-          </Link>
-        )}
-      </nav>
-    </div>
+    </>
   );
 }

@@ -3,9 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Search, User, ListChecks, Loader2 } from "lucide-react";
-import { Mascot } from "@/components/Mascot";
 
-type SearchResults = {
+export type SearchResults = {
   employees: { id: string; label: string; meta: string }[];
   tasks: { id: string; label: string; meta: string; employeeEventId: string }[];
 };
@@ -27,18 +26,19 @@ export function GlobalSearch() {
     }
 
     setIsLoading(true);
+    const controller = new AbortController();
     const timeout = setTimeout(async () => {
       try {
-        const res = await fetch(`/api/search?q=${encodeURIComponent(query)}`);
+        const res = await fetch(`/api/search?q=${encodeURIComponent(query)}`,{signal:controller.signal});
         if (res.ok) {
           setResults(await res.json());
         }
-      } finally {
-        setIsLoading(false);
+      } catch { if(!controller.signal.aborted) setResults(null); } finally {
+        if(!controller.signal.aborted) setIsLoading(false);
       }
     }, DEBOUNCE_MS);
 
-    return () => clearTimeout(timeout);
+    return () => { controller.abort(); clearTimeout(timeout); };
   }, [query]);
 
   // Ferme le panneau au clic à l'extérieur, ou à Échap — comportement
@@ -75,7 +75,7 @@ export function GlobalSearch() {
       <div className="relative">
         <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-faint" />
         <input
-          type="text"
+          type="search" data-first aria-label="Salarié ou tâche"
           value={query}
           onChange={(event) => {
             setQuery(event.target.value);
@@ -94,7 +94,6 @@ export function GlobalSearch() {
         <div className="absolute left-0 right-0 top-full z-20 mt-1.5 max-h-96 overflow-y-auto rounded-lg border border-surface-border bg-white py-1.5 shadow-card">
           {showEmptyState && (
             <div className="flex flex-col items-center gap-2 px-3.5 py-4 text-center">
-              <Mascot pose="search" className="h-16 w-auto" />
               <p className="text-sm text-ink-faint">Aucun résultat pour « {query} ».</p>
             </div>
           )}

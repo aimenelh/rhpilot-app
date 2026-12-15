@@ -1,4 +1,6 @@
-import { FileThread } from "@/components/pilot/Montpellier";
+import {JacketArt,Icon,colors,artIndex} from "@/components/atelier/Studio";
+import {dateKey} from "@/lib/pilotPlanning";
+import {FileRun,Launch} from "./FileRun";
 import { canUsePayroll } from "@/lib/payrollAccess";
 import { weeklyHoursFromMonthly } from "@/lib/contractWorkTime";
 import { resolveWeeklySchedule } from "@/lib/payroll/bulletin/inputs";
@@ -12,7 +14,6 @@ import { EmployeeForm } from "../EmployeeForm";
 import { ConfirmArchiveButton } from "../ConfirmArchiveButton";
 import { TriggerEventForm } from "../../events/TriggerEventForm";
 import { Card } from "@/components/ui/Card";
-import { ProgressBar } from "@/components/ui/ProgressBar";
 import { getUserDisplayName } from "@/lib/displayName";
 import { formatDate, formatDuration } from "@/lib/format";
 import { isOverdue, daysUntil } from "@/lib/urgency";
@@ -22,8 +23,7 @@ import {
   isProbationHistoricalAtEntry,
   shouldOfferProbationWorkflow,
 } from "@/lib/probationTracking";
-import { ArrowUpRight, CalendarClock, Hourglass, Stethoscope, TriangleAlert, Wallet, UserRound } from "lucide-react";
-import { getEventTemplateDotColor } from "@/lib/eventTemplateStyle";
+import { ArrowUpRight, CalendarClock, Hourglass, Stethoscope, Wallet, UserRound } from "lucide-react";
 import { summarizeParcours } from "@/lib/parcoursSummary";
 import { CcnHint } from "@/components/CcnHint";
 import { PayrollProfileSection } from "../../payroll/PayrollProfileSection";
@@ -37,12 +37,12 @@ import { employeeAccessWhere, eventAccessWhere, isOrganizationAdmin, taskAccessW
 
 export const dynamic = "force-dynamic";
 
-// La fiche se lit en quatre onglets : l'essentiel d'abord, le détail à la demande.
 const TABS = [
-  { key: "apercu", label: "Aperçu" },
+  { key: "apercu", label: "Parcours RH" },
+  { key: "informations", label: "Informations" },
+  { key: "historique", label: "Historique" },
   { key: "paie", label: "Paie" },
   { key: "espace", label: "Espace salarié" },
-  { key: "informations", label: "Informations" },
 ] as const;
 type TabKey = (typeof TABS)[number]["key"];
 
@@ -55,7 +55,7 @@ export default async function EmployeeDetailPage({
   searchParams,
 }: {
   params: { id: string };
-  searchParams: { welcome?: string; onglet?: string };
+  searchParams: { welcome?: string; onglet?: string; parcours?: string; etape?: string };
 }) {
   const membership = await getCurrentMembership();
   if (!membership) redirect("/dashboard");
@@ -111,7 +111,7 @@ export default async function EmployeeDetailPage({
       where: { employeeId: employee.id, organizationId: membership.organizationId, deletedAt: null, ...eventAccessWhere(membership) },
       include: {
         eventTemplate: true,
-        tasks: { where: taskAccessWhere(membership) },
+        tasks: { where: taskAccessWhere(membership),orderBy:[{dueDate:"asc"},{stepOrder:"asc"}],include:{assignedMembership:{select:{user:{select:{firstName:true,lastName:true,email:true}}}},_count:{select:{attachments:true}}} },
       },
       orderBy: { triggerDate: "desc" },
     }),
@@ -240,51 +240,48 @@ export default async function EmployeeDetailPage({
   const toneClass = { alert: "border-accent-rose/30 bg-accent-rose/[0.04]", info: "border-brand-primary/20 bg-brand-primary/[0.03]", muted: "border-surface-border bg-white" };
   const iconClass = { alert: "text-accent-rose", info: "text-brand-primary", muted: "text-ink-faint" };
 
-  return (
-    <div className="pilot-record max-w-6xl">
-      <Link href="/dashboard/employees" className="text-sm text-ink-soft hover:text-ink">
-        ← Retour aux salariés
-      </Link>
-
-      <header className="rhp-identity mt-3 bg-white">
-        <div className="flex flex-wrap items-start justify-between gap-4 px-6 pb-4 pt-5">
-          <div className="flex items-center gap-4">
-            <span className="rhp-monogram" aria-hidden="true">
-              {`${employee.firstName.charAt(0)}${employee.lastName.charAt(0)}`.toUpperCase()}
-            </span>
-            <div>
-              <h1 className="text-2xl font-semibold text-ink">{employee.firstName} {employee.lastName}</h1>
-              <p className="mt-0.5 text-sm text-ink-soft">
-                {employee.position || "Poste non renseigné"} · {employee.contractType ? CONTRACT_LABELS[employee.contractType] ?? employee.contractType : "Contrat non renseigné"} · depuis le {formatDate(employee.hireDate)}
-              </p>
-            </div>
-          </div>
-          <span className={`mt-1 rounded-full px-3 py-1 text-xs font-semibold ${contractEnded ? "bg-surface-subtle text-ink-soft" : "bg-accent-teal/10 text-accent-teal"}`}>{statusLabel}</span>
-        </div>
-        <FileThread/>
-        {canManageEmployee ? (
-          <nav aria-label="Rubriques de la fiche" className="flex gap-1 overflow-x-auto border-t border-surface-border px-4">
-            {visibleTabs.map((item) => {
-              const active = item.key === tab;
-              return (
-                <Link key={item.key} href={href(item.key)} aria-current={active ? "page" : undefined} className={`shrink-0 border-b-2 px-3 py-3 text-sm font-semibold transition ${active ? "border-brand-primary text-ink" : "border-transparent text-ink-faint hover:text-ink"}`}>
-                  {item.label}
-                </Link>
-              );
-            })}
-          </nav>
-        ) : null}
-      </header>
-
+  const files=await prisma.employee.findMany({where:{organizationId:membership.organizationId,deletedAt:null,...employeeAccessWhere(membership)},select:{id:true},orderBy:[{lastName:"asc"},{firstName:"asc"},{id:"asc"}]});
+  const index=files.findIndex(f=>f.id===employee.id);
+  const logs=tab==="historique"&&canManageEmployee?await prisma.auditLog.findMany({where:{organizationId:membership.organizationId,entityId:{in:[employee.id,...visibleEmployeeEvents.flatMap(e=>[e.id,...e.tasks.map(t=>t.id)])]}},select:{id:true,action:true,createdAt:true,actor:{select:{firstName:true,lastName:true,email:true}}},orderBy:{createdAt:"desc"},take:100}):[];
+  const historyLabels:Record<string,string>={"employee.updated":"Fiche mise à jour","employee.created":"Création de la fiche","task.status_updated":"Statut d’une étape modifié","task.assigned_manually":"Responsable modifié","task.added_manually":"Étape ajoutée","task.edited_manually":"Étape modifiée","task.deleted_manually":"Étape supprimée","employee_event.created":"Parcours lancé","employee_event.rescheduled":"Planning modifié"};
+  const tracks=visibleEmployeeEvents.map(e=>({id:e.id,title:e.eventTemplate.label,key:e.eventTemplate.key,start:dateKey(e.triggerDate),person:employee.id,name:employee.firstName+" "+employee.lastName,stages:e.tasks.map(t=>({id:t.id,label:t.label,date:dateKey(t.dueDate),updated:t.updatedAt.toISOString(),status:t.status,deadlineType:t.deadlineType,proof:t.proofRequired,attached:t._count.attachments>0,owner:t.assignedMembershipId,assigned:t.assignedMembership?getUserDisplayName(t.assignedMembership.user):null}))}));
+  return (<>
+    <div id="tools"><div className="pageTop dossierTop row between">
+    <div className="row"><Link className="fileBack" href="/dashboard/employees"><Icon name="left"/> Salariés</Link><span className="divider">/</span><span className="fileLabel">Fiche salarié</span></div>
+    {files.length>1?<div className="row browseFiles"><Link className="tool" aria-label="Dossier précédent" href={"/dashboard/employees/"+files[(index+files.length-1)%files.length].id}><Icon name="left"/></Link><span>{index+1} / {files.length}</span><Link className="tool" aria-label="Dossier suivant" href={"/dashboard/employees/"+files[(index+1)%files.length].id}><Icon name="right"/></Link></div>:null}
+    </div></div>
+    <div id="board"><article className={"personFile "+colors[artIndex(employee.id)%colors.length]}>
+    <div className="jacket"><JacketArt id={employee.id}/><div className="fileIdentity"><h2>{employee.firstName} {employee.lastName}</h2><p>{employee.position||"Poste non renseigné"}{employee.contractEndDate?" · "+statusLabel:""}</p></div>
+    <div className="job"><b>{employee.contractType?(CONTRACT_LABELS[employee.contractType]||employee.contractType)+" · ":""}{membership.organization.name}</b><small>Entrée le {formatDate(employee.hireDate)}</small></div></div>
+    <nav className="fileNav tabs" aria-label="Rubriques de la fiche">{visibleTabs.filter(item=>canManageEmployee||item.key==="apercu").map(item=><Link className="studioTab" key={item.key} aria-current={tab===item.key?"page":undefined} href={href(item.key)} scroll={false}>{item.label}</Link>)}</nav>
+    <div className="fileContent">
+    {tab==="historique"&&canManageEmployee?<section className="studioLog"><h3>Historique du dossier</h3>{logs.map(log=><div key={log.id}><Icon name="history"/><span>{historyLabels[log.action]||"Dossier mis à jour"}<small>{log.actor?getUserDisplayName(log.actor):""}</small></span><time>{log.createdAt.toLocaleString("fr-FR",{dateStyle:"medium",timeStyle:"short",timeZone:"Europe/Paris"})}</time></div>)}{!logs.length?<p>Aucune modification enregistrée.</p>:null}</section>:null}
       {tab === "apercu" ? (
-        <div className="mt-5 space-y-6">
+        <div>
           {searchParams.welcome === "1" && (
             <div className="rounded-2xl border border-brand-primary/25 bg-brand-primary/5 px-5 py-4">
               <p className="text-sm font-semibold text-ink">Fiche de {employee.firstName} créée</p>
-              <p className="mt-1 text-sm text-ink-soft">Déclenchez son premier parcours RH ci-dessous, puis complétez sa paie dans l&apos;onglet Paie.</p>
+              <p className="mt-1 text-sm text-ink-soft">Vous pouvez maintenant lancer son premier parcours RH.</p>
             </div>
           )}
 
+          {tracks.length?<FileRun key={[employee.id,searchParams.parcours,searchParams.etape].join("-")} rows={tracks} today={dateKey(new Date())} taskId={searchParams.etape} initial={searchParams.parcours} admin={canManageEmployee} members={canManageEmployee?memberships.map(m=>({id:m.id,name:getUserDisplayName(m.user)})):[]}/>:<p className="quiet">Aucun parcours en cours.</p>}
+            {canManageEmployee && (
+              <Launch expanded={!tracks.length||searchParams.welcome==="1"}>
+                <TriggerEventForm
+                  action={triggerEventForEmployee}
+                  eventTemplates={eventTemplates.map((t) => ({ key: t.key, label: t.label }))}
+                  employee={{
+                    hireDate: employee.hireDate.toISOString(),
+                    probationDuration: employee.probationDuration,
+                    probationDurationUnit: employee.probationDurationUnit,
+                  }}
+                  conventionCollective={organization?.conventionCollective}
+                  probationTrackable={probationTrackable}
+                />
+              </Launch>
+            )}
+<details className="studioSetup"><summary>Repères du dossier {overdueTasks>0?" · "+overdueTasks+" en retard":""}</summary>
           {highlights.length > 0 ? (
             <div className="rhp-highlights grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
               {highlights.map((item) => {
@@ -308,56 +305,7 @@ export default async function EmployeeDetailPage({
             </div>
           ) : null}
 
-          <section>
-            <div className="flex items-end justify-between gap-3">
-              <h2 className="text-base font-semibold text-ink">Parcours RH</h2>
-              {overdueTasks > 0 ? <span className="flex items-center gap-1 text-xs font-medium text-accent-rose"><TriangleAlert size={12} />{overdueTasks} tâche{overdueTasks > 1 ? "s" : ""} en retard</span> : null}
-            </div>
-            {visibleEmployeeEvents.length > 0 ? (
-              <div className="mt-3 divide-y divide-surface-border overflow-hidden rounded-xl border border-surface-border bg-white">
-                {visibleEmployeeEvents.map((event) => {
-                  const doneCount = event.tasks.filter((task) => task.status === "DONE").length;
-                  const summary = summarizeParcours(event.tasks);
-                  const next = event.tasks.filter(t=>t.status!=="DONE"&&t.status!=="CANCELLED").sort((a,b)=>a.dueDate.getTime()-b.dueDate.getTime())[0];
-                  return (
-                    <Link key={event.id} href={`/dashboard/events/${event.id}`} className="flex items-center justify-between gap-4 px-4 py-3 transition hover:bg-surface-subtle/60">
-                      <span className="flex min-w-0 items-center gap-2.5">
-                        <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${getEventTemplateDotColor(event.eventTemplate.key)}`} />
-                        <span className="min-w-0">
-                          <span className="block truncate text-sm font-semibold text-ink">{event.eventTemplate.label}</span>
-                          <span className="block text-xs text-ink-soft">
-                            {next?`${next.label} · ${formatDate(next.dueDate)}`:`Depuis le ${formatDate(event.triggerDate)}`}
-                            {summary.overdueCount > 0 ? <span className="text-accent-rose"> · {summary.overdueCount} en retard</span> : null}
-                          </span>
-                        </span>
-                      </span>
-                      <span className="hidden sm:flex w-40 shrink-0 items-center gap-3">
-                        <span className="flex-1"><ProgressBar value={doneCount} max={event.tasks.length} /></span>
-                        <span className="text-xs tabular-nums text-ink-faint">{doneCount}/{event.tasks.length}</span>
-                      </span>
-                    </Link>
-                  );
-                })}
-              </div>
-            ) : (
-              <p className="mt-2 text-sm text-ink-faint">Aucun parcours en cours pour {employee.firstName}.</p>
-            )}
-            {canManageEmployee && (
-              <div id="lancer-parcours" className="mt-4 scroll-mt-24">
-                <TriggerEventForm
-                  action={triggerEventForEmployee}
-                  eventTemplates={eventTemplates.map((t) => ({ key: t.key, label: t.label }))}
-                  employee={{
-                    hireDate: employee.hireDate.toISOString(),
-                    probationDuration: employee.probationDuration,
-                    probationDurationUnit: employee.probationDurationUnit,
-                  }}
-                  conventionCollective={organization?.conventionCollective}
-                  probationTrackable={probationTrackable}
-                />
-              </div>
-            )}
-          </section>
+
 
           <section>
             <div className="flex items-end justify-between gap-3">
@@ -378,7 +326,7 @@ export default async function EmployeeDetailPage({
           {organization?.conventionCollective && (
             <CcnHint conventionCollective={organization.conventionCollective} context="fiche_salarie" />
           )}
-        </div>
+        </details></div>
       ) : null}
 
       {tab === "paie" && canSeePayroll ? (
@@ -523,6 +471,6 @@ export default async function EmployeeDetailPage({
           </Card>
         </div>
       ) : null}
-    </div>
+    </div></article></div></>
   );
 }

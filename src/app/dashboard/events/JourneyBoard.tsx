@@ -1,8 +1,8 @@
 "use client";
-import { useEffect, useRef, useState, type PointerEvent } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, ChevronLeft, ChevronRight, Check, LockKeyhole, Undo2, Redo2, X, Paperclip } from "lucide-react";
+import { ArrowRight, Check, LockKeyhole, Undo2, Redo2, X, Paperclip } from "lucide-react";
 import {
   addDays,
   asDay,
@@ -10,17 +10,27 @@ import {
   closedStage,
   restriction,
   shiftPreview,
-  tint,
   validateShift,
   type Journey,
   type Stage,
   type DateEdit,
 } from "@/lib/pilotPlanning";
+import { Icon, Face, Meter, symbol, theme } from "@/components/atelier/Studio";
+import { Panel } from "@/components/atelier/Panel";
 import { scheduleStages } from "./schedule";
 
 type Move = { event: string; changes: DateEdit[]; receipt: string };
 type Focus = { event: string; id: string; to: string };
-type Props = { day?: string; rows: Journey[]; canEdit: boolean; today: string };
+type Props = {
+  initialFilter?: string;
+  people: { id: string; firstName: string; lastName: string; position: string | null }[];
+  query: string;
+  organization: string;
+  day?: string;
+  rows: Journey[];
+  canEdit: boolean;
+  today: string;
+};
 const weekday = (day: string) =>
   asDay(day).toLocaleDateString("fr-FR", { weekday: "short", timeZone: "UTC" }).slice(0, 3);
 function nextStage(row: Journey) {
@@ -40,12 +50,12 @@ function relink(history: Move[], edits: DateEdit[], saved: DateEdit[]) {
   }));
 }
 
-export function JourneyBoard({ day, rows, canEdit, today }: Props) {
+export function JourneyBoard({ day, rows, canEdit, today, initialFilter, people, query, organization }: Props) {
   const router = useRouter();
   const [start, setStart] = useState(addDays(day || today, -2));
   const dates = Array.from({ length: 9 }, (_, i) => addDays(start, i));
   const [table, setTable] = useState(false);
-  const [view, setView] = useState("all");
+  const [view, setView] = useState(initialFilter === "open" || initialFilter === "late" ? initialFilter : "all");
   const [back, setBack] = useState<Move[]>([]);
   const [forward, setForward] = useState<Move[]>([]);
   const [focus, setFocus] = useState<Focus | null>(null);
@@ -74,7 +84,7 @@ export function JourneyBoard({ day, rows, canEdit, today }: Props) {
     return () => window.removeEventListener("keydown", escape);
   }, []);
   const target = (e: PointerEvent<HTMLButtonElement>) => {
-    const bounds = e.currentTarget.closest(".jb-track")!.getBoundingClientRect();
+    const bounds = e.currentTarget.closest(".calls")!.getBoundingClientRect();
     const col = Math.floor(((e.clientX - bounds.left) * dates.length) / bounds.width);
     return e.clientY >= bounds.top && e.clientY <= bounds.bottom ? dates[col] : undefined;
   };
@@ -120,241 +130,319 @@ export function JourneyBoard({ day, rows, canEdit, today }: Props) {
       move.receipt,
     );
   }
+  const [filter, toggle] = useState(false);
+  const who = (r: Journey) => (
+    <Link className="who" href={`/dashboard/employees/${r.person}?parcours=${r.id}`}>
+      <Face id={r.person} size={35} />
+      <span>
+        <b>{r.name}</b>
+        <small>{r.title}</small>
+      </span>
+      {!table ? (
+        <span className="laneStamp" aria-hidden="true">
+          {shortDate(nextStage(r)?.date || r.start)}
+        </span>
+      ) : null}
+    </Link>
+  );
+  const file = (r: Journey, s: Stage) => `/dashboard/employees/${r.person}?parcours=${r.id}&etape=${s.id}`;
   return (
     <>
-      <div className="jb-tools">
-        <div className="jb-tabs">
-          {["Chronologie", "Tableau"].map((label, i) => (
-            <button key={label} aria-pressed={table === !!i} onClick={() => setTable(!!i)}>
-              {label}
-            </button>
-          ))}
+      <div id="tools">
+        <div className="titlebar row between">
+          <div className="row heading">
+            <h2>Parcours RH</h2>
+            <span className="smallOrg">{organization}</span>
+          </div>
+          <div className="row actions">
+            {canEdit ? (
+              <>
+                <button
+                  className="tool"
+                  title="Annuler le déplacement"
+                  aria-label="Annuler le déplacement"
+                  disabled={!back.length || pending}
+                  onClick={() => replay(back.at(-1)!, "undo")}
+                >
+                  <Undo2 size={16} />
+                </button>
+                <button
+                  className="tool"
+                  title="Rétablir le déplacement"
+                  aria-label="Rétablir le déplacement"
+                  disabled={!forward.length || pending}
+                  onClick={() => replay(forward.at(-1)!, "redo")}
+                >
+                  <Redo2 size={16} />
+                </button>
+                <NewJourney people={people} />
+              </>
+            ) : null}
+          </div>
         </div>
-        <select aria-label="Filtrer les parcours" value={view} onChange={(e) => setView(e.target.value)}>
-          <option value="all">Tous les parcours</option>
-          <option value="open">Étapes ouvertes</option>
-          <option value="late">En retard</option>
-        </select>
-        <div className="jb-nav">
-          {canEdit && (
-            <>
-              <button
-                title="Annuler le déplacement"
-                aria-label="Annuler le déplacement"
-                disabled={!back.length || pending}
-                onClick={() => replay(back.at(-1)!, "undo")}
-              >
-                <Undo2 size={16} />
+        <div className="row between actionbar">
+          <div className="tabs">
+            {["Chronologie", "Tableau"].map((label, i) => (
+              <button key={label} aria-pressed={table === !!i} onClick={() => setTable(!!i)}>
+                <Icon name={i ? "table" : "timeline"} />
+                {label}
               </button>
-              <button
-                title="Rétablir le déplacement"
-                aria-label="Rétablir le déplacement"
-                disabled={!forward.length || pending}
-                onClick={() => replay(forward.at(-1)!, "redo")}
-              >
-                <Redo2 size={16} />
-              </button>
-            </>
-          )}
-          {!table && (
-            <>
-              <button aria-label="Semaine précédente" onClick={() => setStart(addDays(start, -7))}>
-                <ChevronLeft size={17} />
-              </button>
-              <button onClick={() => setStart(addDays(today, -2))}>Aujourd’hui</button>
-              <button aria-label="Semaine suivante" onClick={() => setStart(addDays(start, 7))}>
-                <ChevronRight size={17} />
-              </button>
-            </>
-          )}
+            ))}
+          </div>
+          <div className="row toolbar">
+            {!table ? (
+              <div className="period">
+                <button className="tool" aria-label="Période précédente" onClick={() => setStart(addDays(start, -7))}>
+                  <Icon name="left" />
+                </button>
+                <button onClick={() => setStart(addDays(today, -2))} title="Revenir à aujourd’hui">
+                  {start.slice(0, 7) === dates[8].slice(0, 7) ? Number(start.slice(8)) : shortDate(start)} –{" "}
+                  {shortDate(dates[8])} <span>{dates[8].slice(0, 4)}</span>
+                </button>
+                <button className="tool" aria-label="Période suivante" onClick={() => setStart(addDays(start, 7))}>
+                  <Icon name="right" />
+                </button>
+              </div>
+            ) : null}
+            <button
+              aria-label="Filtrer les parcours"
+              className={view !== "all" || query ? "tool applied" : "tool"}
+              onClick={() => toggle(true)}
+            >
+              <Icon name="sliders" />
+            </button>
+          </div>
         </div>
       </div>
-      {!focus && message && (
-        <p role="status" className="jb-message">
-          {message}
-        </p>
-      )}
-      {!visible.length ? (
-        <p className="py-8">Aucun parcours avec ce filtre.</p>
-      ) : (
-        <div className="jb-scroll">
-          {table ? (
-            <table className="jb-list">
-              <thead>
-                <tr>
-                  {["Salarié", "Parcours", "Étapes faites", "Étape à suivre", "Responsable", "Échéance"].map((h) => (
-                    <th key={h}>{h}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {visible.map((row) => {
-                  const step = nextStage(row);
-                  const open = step && !closedStage(step);
-                  return (
-                    <tr key={row.id}>
-                      <td>
-                        <Link href={`/dashboard/employees/${row.person}`}>{row.name}</Link>
-                      </td>
-                      <td>
-                        <Link href={`/dashboard/events/${row.id}`}>{row.title}</Link>
-                      </td>
-                      <td>
-                        {row.stages.filter((s) => s.status === "DONE").length} /{" "}
-                        {row.stages.filter((s) => s.status !== "CANCELLED").length}
-                      </td>
-                      <td>
-                        {open ? (
-                          <button onClick={() => select(row, step)}>{step.label}</button>
-                        ) : step ? (
-                          "Terminé"
-                        ) : (
-                          "—"
-                        )}
-                      </td>
-                      <td>{open ? step.assigned || "À assigner" : "—"}</td>
-                      <td>
-                        {open ? (
-                          <button className={step.date < today ? "text-red-700" : ""} onClick={() => select(row, step)}>
-                            {shortDate(step.date)} {step.date.slice(0, 4)}
-                          </button>
-                        ) : (
-                          "—"
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          ) : (
-            <div className="jb-paper">
-              <div className="jb-lane jb-date">
-                <div className="jb-person">
-                  <b>
-                    {shortDate(start)} – {shortDate(dates[8])} {dates[8].slice(0, 4)}
-                  </b>
-                  <small>{visible.length} parcours</small>
+      {filter ? (
+        <Panel title="Filtrer les parcours" onClose={() => toggle(false)}>
+          <form
+            className="studioForm"
+            method="get"
+            onSubmit={(e) => {
+              const values = new FormData(e.currentTarget);
+              if (values.get("q") === query) {
+                e.preventDefault();
+                toggle(false);
+              }
+            }}
+          >
+            {day ? <input type="hidden" name="jour" value={day} /> : null}
+            <label>
+              Salarié ou parcours
+              <input data-first name="q" type="search" defaultValue={query} />
+            </label>
+            <label>
+              Avancement
+              <select value={view} name="etat" onChange={(e) => setView(e.target.value)}>
+                <option value="all">Tous les parcours</option>
+                <option value="open">Étapes ouvertes</option>
+                <option value="late">En retard</option>
+              </select>
+            </label>
+            <button type="submit" className="add">
+              Afficher
+            </button>
+            <Link
+              href="/dashboard/events"
+              onClick={() => {
+                setView("all");
+                toggle(false);
+              }}
+            >
+              Réinitialiser
+            </Link>
+          </form>
+        </Panel>
+      ) : null}
+      <div id="board">
+        {!focus && message ? (
+          <p role="status" className="jb-message">
+            {message}
+          </p>
+        ) : null}
+        {!visible.length ? (
+          <div className="empty">
+            {query || rows.length ? "Aucun parcours pour ce filtre." : "Aucun parcours actif."}{" "}
+            <Link
+              className="underline"
+              onClick={() => setView("all")}
+              href={query || rows.length ? "/dashboard/events" : "/dashboard/employees"}
+            >
+              {query || rows.length ? "Tout afficher" : "Voir les salariés"}
+            </Link>
+          </div>
+        ) : table ? (
+          <div className="spreadsheet">
+            <div className="tableHead">
+              <span>Salarié</span>
+              <span>Prochaine étape</span>
+              <span>Responsable</span>
+              <span>Échéance</span>
+              <span>Avancement</span>
+            </div>
+            {visible.map((r) => {
+              const t = nextStage(r),
+                next = t && !closedStage(t) ? t : null;
+              return (
+                <div key={r.id} className={"tableRow " + theme(r.title)}>
+                  {who(r)}
+                  <div className="nextStep">
+                    {!next ? <Icon name="check" /> : null}
+                    <Link href={next ? file(r, next) : "/dashboard/events/" + r.id}>
+                      {next?.label || "Parcours terminé"}
+                    </Link>
+                  </div>
+                  <span className="owner">
+                    {next?.assigned ? <Face id={next.assigned} size={25} /> : null}
+                    {next?.assigned?.split(" ")[0] || "—"}
+                  </span>
+                  <span className={next && next.date <= today ? "due hot" : "due"}>
+                    {next ? shortDate(next.date) : "—"}
+                  </span>
+                  <Meter done={r.stages.filter(closedStage).length} total={r.stages.length} />
                 </div>
-                <div className="jb-track">
-                  {dates.map((day) => (
-                    <div key={day} data-now={day === today} className="jb-cell">
-                      {weekday(day)}
-                      <strong>{Number(day.slice(-2))}</strong>
-                    </div>
-                  ))}
-                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="timeline" style={{ "--today": dates.indexOf(today) } as CSSProperties}>
+            <div className="scaleHead">
+              <span className="label">Salarié</span>
+              <div className="scale">
+                {dates.map((d) => (
+                  <Link
+                    className={`tick ${d === today ? "now" : ""} ${d === day ? "highlighted" : ""}`}
+                    key={d}
+                    title={"Voir le " + shortDate(d)}
+                    href={`/dashboard/calendar?view=all&month=${d.slice(0, 7)}&day=${d}`}
+                  >
+                    <span>{weekday(d)}</span>
+                    <b>{Number(d.slice(8))}</b>
+                  </Link>
+                ))}
               </div>
-              {visible.map((r) => {
-                const next = nextStage(r);
-                const here = r.stages.filter((s) => dates.includes(s.date));
+            </div>
+            <div className="plot">
+              <div className="gridLines" aria-hidden="true">
+                {day && dates.includes(day) ? (
+                  <div className="dayWash" style={{ "--column": dates.indexOf(day) } as CSSProperties} />
+                ) : null}
+                {dates.includes(today) ? <div className="todayLine" /> : null}
+              </div>
+              {visible.map((r, index) => {
+                const next = nextStage(r),
+                  here = r.stages.filter((t) => dates.includes(t.date));
+                const points = r.stages.map((t) => (((+asDay(t.date) - +asDay(start)) / 86400000 + 0.5) * 100) / 9),
+                  left = Math.max(0, Math.min(...points)),
+                  right = Math.min(100, Math.max(...points));
                 return (
-                  <div key={r.id} className="jb-lane" data-tint={tint(r.key)}>
-                    <div className="jb-person jb-id">
-                      <span className="jb-monogram" aria-hidden="true">
-                        {r.name
-                          .split(/\s+/)
-                          .slice(0, 2)
-                          .map((n) => n.charAt(0))
-                          .join("")
-                          .toUpperCase()}
-                      </span>
-                      <Link href={`/dashboard/employees/${r.person}`}>{r.name}</Link>
-                      <Link className="jb-title" href={`/dashboard/events/${r.id}`}>
-                        {r.title} <ArrowRight size={12} />
-                      </Link>
-                    </div>
-                    <div className="jb-track">
-                      {dates.map((day) => {
-                        const group = here.filter((s) => s.date === day);
+                  <div
+                    key={r.id}
+                    data-row={r.id}
+                    style={{ "--r": index } as CSSProperties}
+                    className={"lane " + theme(r.title)}
+                  >
+                    {who(r)}
+                    <div className="calls">
+                      {left < right ? (
+                        <div className="strand" style={{ left: left + "%", width: right - left + "%" }} />
+                      ) : null}
+                      {drag?.event === r.id ? (
+                        <div className="studioDrop" style={{ left: (dates.indexOf(drag.to) * 100) / 9 + "%" }} />
+                      ) : null}
+                      {dates.map((day, pos) => {
+                        const group = here.filter((t) => t.date === day);
                         const s =
                           group.find((item) => !restriction(item)) ||
                           group.find((item) => !closedStage(item)) ||
                           group[0];
-                        const movable = s && canEdit && !restriction(s) && !pending;
+                        if (!s) return null;
+                        const movable = canEdit && !restriction(s) && !pending,
+                          edge = pos === 0 || pos === 8,
+                          near = here.some((o) => Math.abs(dates.indexOf(o.date) - pos) === 1);
+                        const pin = next?.date === day;
                         return (
-                          <div
+                          <button
                             key={day}
-                            className="jb-cell"
-                            data-now={day === today}
-                            data-drop={drag?.event === r.id && drag.to === day}
+                            className={`event ${pin ? "keydate" : ""} ${closedStage(s) ? "complete" : ""} ${movable ? "movable" : ""} ${edge ? "edge" : ""} ${near ? "crowded" : ""} ${edge && near ? "compact" : ""}`}
+                            data-point={pos}
+                            style={{ "--pos": pos, "--width": 1, "--n": pos } as CSSProperties}
+                            title={group.map((t) => t.label).join(" · ")}
+                            aria-label={`${r.name}, ${shortDate(day)}, ${group.map((t) => t.label).join(", ")}`}
+                            aria-keyshortcuts={movable ? "ArrowLeft ArrowRight" : undefined}
+                            onClick={(e) => {
+                              if (e.detail && suppressClick.current) return;
+                              if (group.length > 1) select(r, s);
+                              else router.push(file(r, s));
+                            }}
+                            onPointerDown={(e) => {
+                              suppressClick.current = false;
+                              if (!movable || !e.isPrimary || e.button !== 0) return;
+                              press.current = { id: s.id, x: e.clientX, y: e.clientY, moved: false };
+                              e.currentTarget.setPointerCapture(e.pointerId);
+                            }}
+                            onPointerMove={(e) => {
+                              const p = press.current;
+                              if (p?.id !== s.id || !e.isPrimary) return;
+                              if (!p.moved && Math.hypot(e.clientX - p.x, e.clientY - p.y) < 6) return;
+                              p.moved = true;
+                              suppressClick.current = true;
+                              const to = target(e);
+                              setDrag(to ? { event: r.id, id: s.id, to } : null);
+                            }}
+                            onPointerCancel={() => {
+                              press.current = null;
+                              setDrag(null);
+                            }}
+                            onPointerUp={(e) => {
+                              if (press.current?.id !== s.id) return;
+                              const to = target(e);
+                              if (press.current.moved && to && to !== s.date) select(r, s, to);
+                              press.current = null;
+                              setDrag(null);
+                            }}
+                            onKeyDown={(e) => {
+                              if (movable && ["ArrowRight", "ArrowLeft"].includes(e.key)) {
+                                e.preventDefault();
+                                select(r, s, addDays(day, e.key === "ArrowRight" ? 1 : -1));
+                              }
+                            }}
                           >
-                            {s && (
-                              <button
-                                className="jb-stage"
-                                data-move={!!movable}
-                                data-closed={closedStage(s)}
-                                title={group.map((t) => t.label).join(" · ")}
-                                aria-label={`${r.name}, ${shortDate(day)}, ${group.map((t) => t.label).join(", ")}`}
-                                onClick={(e) => {
-                                  if (e.detail && suppressClick.current) return;
-                                  select(r, s);
-                                }}
-                                onPointerDown={(e) => {
-                                  suppressClick.current = false;
-                                  if (!movable || !e.isPrimary || e.button !== 0) return;
-                                  press.current = { id: s.id, x: e.clientX, y: e.clientY, moved: false };
-                                  e.currentTarget.setPointerCapture(e.pointerId);
-                                }}
-                                onPointerMove={(e) => {
-                                  const p = press.current;
-                                  if (p?.id !== s.id || !e.isPrimary) return;
-                                  if (!p.moved && Math.hypot(e.clientX - p.x, e.clientY - p.y) < 6) return;
-                                  p.moved = true;
-                                  suppressClick.current = true;
-                                  const to = target(e);
-                                  setDrag(to ? { event: r.id, id: s.id, to } : null);
-                                }}
-                                onPointerCancel={() => {
-                                  press.current = null;
-                                  setDrag(null);
-                                }}
-                                onPointerUp={(e) => {
-                                  if (press.current?.id !== s.id) return;
-                                  const to = target(e);
-                                  if (press.current.moved && to && to !== s.date) select(r, s, to);
-                                  press.current = null;
-                                  setDrag(null);
-                                }}
-                                onKeyDown={(e) => {
-                                  if (movable && ["ArrowRight", "ArrowLeft"].includes(e.key)) {
-                                    e.preventDefault();
-                                    select(r, s, addDays(day, e.key === "ArrowRight" ? 1 : -1));
-                                  }
-                                }}
-                              >
-                                {closedStage(s) ? (
-                                  <Check size={12} />
-                                ) : restriction(s) ? (
-                                  <LockKeyhole size={12} />
-                                ) : null}
-                                <span>{s.label}</span>
-                                {group.length > 1 && <b>+{group.length - 1}</b>}
-                              </button>
-                            )}
-                          </div>
+                            <Icon
+                              className="evtIcon"
+                              name={closedStage(s) ? "check" : movable && pin ? "drag" : symbol(s.label)}
+                            />
+                            {movable && pin && edge && near ? (
+                              <Icon name={symbol(s.label)} className="shortIcon" />
+                            ) : null}
+                            <span>{s.label}</span>
+                            {group.length > 1 ? <b>+{group.length - 1}</b> : null}
+                          </button>
                         );
                       })}
-                      {!here.length &&
-                        (next ? (
-                          <button className="jb-jump" onClick={() => setStart(addDays(next.date, -2))}>
-                            {next.date < start ? "← " : ""}
-                            {next.label} · {shortDate(next.date)} {next.date.slice(0, 4)}
-                            {next.date > dates[8] ? " →" : ""}
+                      {!here.length ? (
+                        next ? (
+                          <button
+                            className={"outOfView" + (next.date > start ? " future" : "")}
+                            onClick={() => setStart(addDays(next.date, -2))}
+                          >
+                            {shortDate(next.date)}
                           </button>
                         ) : (
-                          <Link className="jb-jump" href={`/dashboard/events/${r.id}`}>
-                            Ouvrir le parcours
+                          <Link className="outOfView" href={"/dashboard/events/" + r.id}>
+                            Ouvrir
                           </Link>
-                        ))}
+                        )
+                      ) : null}
                     </div>
                   </div>
                 );
               })}
             </div>
-          )}
-        </div>
-      )}
+          </div>
+        )}
+      </div>
       {current && active && focus && (
         <StageReview
           key={active.id}
@@ -433,7 +521,7 @@ export function StageReview({
         <button aria-label="Fermer" disabled={pending} className="jb-exit" onClick={close}>
           <X size={20} />
         </button>
-        <Link href={`/dashboard/employees/${row.person}`}>{row.name}</Link>
+        <Link href={`/dashboard/employees/${row.person}?parcours=${row.id}&etape=${stage.id}`}>{row.name}</Link>
         <h2 id="jb-title">{row.title}</h2>
         <p>
           Début du parcours le {shortDate(row.start)} {row.start.slice(0, 4)}
@@ -539,13 +627,15 @@ export function NewJourney({
   return (
     <>
       <button
-        className="jb-create"
+        className="add"
+        aria-label="Nouveau parcours"
         onClick={() => {
           setSearch("");
           dialog.current?.showModal();
         }}
       >
-        + Nouveau parcours
+        <Icon name="plus" />
+        <span>Nouveau parcours</span>
       </button>
       <dialog
         ref={dialog}

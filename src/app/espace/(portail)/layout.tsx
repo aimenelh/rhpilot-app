@@ -1,3 +1,5 @@
+import "@/components/pilot/site.css";
+import "@/components/atelier/studio.css";
 import "@/components/pilot/workspace.css";
 import type { Metadata, Viewport } from "next";
 import Link from "next/link";
@@ -61,7 +63,7 @@ export default async function EspaceLayout({ children }: { children: React.React
   return (
     <div className="pilot-portal min-h-[100dvh] bg-surface-subtle pb-[calc(76px+env(safe-area-inset-bottom))] sm:pb-10">
       <header className="sticky top-0 z-20 border-b border-surface-border bg-white/95 backdrop-blur sm:static">
-        <div className="mx-auto flex h-14 max-w-3xl items-center gap-3 px-4 sm:px-6">
+        <div className="mx-auto flex h-14 max-w-6xl items-center gap-3 px-4 sm:px-6">
           <Link href="/espace" className="flex min-w-0 items-center gap-2.5" aria-label="Accueil de l'espace salarié">
             <Logomark size={26} />
             <span className="min-w-0">
@@ -77,7 +79,7 @@ export default async function EspaceLayout({ children }: { children: React.React
           </div>
         </div>
         {accounts.length > 1 ? (
-          <div className="mx-auto flex max-w-3xl gap-2 overflow-x-auto px-4 pb-2 sm:px-6">
+          <div className="mx-auto flex max-w-6xl gap-2 overflow-x-auto px-4 pb-2 sm:px-6">
             {accounts.map((candidate) => (
               <form key={candidate.accountId} action={async () => { "use server"; await switchEmployeeAccount(candidate.accountId); }}>
                 <button type="submit" aria-pressed={candidate.accountId === account.accountId} className={`whitespace-nowrap rounded-lg border px-3 py-1.5 text-xs font-semibold ${candidate.accountId === account.accountId ? "border-ink bg-ink text-white" : "border-surface-border bg-white text-ink-soft"}`}>
@@ -89,7 +91,7 @@ export default async function EspaceLayout({ children }: { children: React.React
         ) : null}
       </header>
       <EspaceNav />
-      <main className="mx-auto max-w-3xl px-4 pt-5 sm:px-6 sm:pt-8">{children}</main>
+      <main className="mx-auto max-w-6xl px-4 pt-5 sm:px-6 sm:pt-8">{children}</main>
     </div>
   );
 }

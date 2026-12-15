@@ -1,11 +1,10 @@
+import {latestBalances} from "@/lib/employee-space/latestBalances";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { requireEmployeeSession } from "@/lib/employee-space/session";
-import { bulletinFromSnapshot } from "@/lib/payroll/bulletin/prior-state";
 import { loadOrganizationBulletinSettings } from "@/lib/payroll/bulletin/period-loader";
 import { addDays, monthBounds, paidLeaveDaysForAbsence, publicHolidays, toIsoDay, type WeeklySchedule } from "@/lib/payroll/bulletin/calendar";
 import { ABSENCE_STATUS_LABELS, formatDateRange, ofMonthLabel } from "@/lib/employee-space/labels";
-import type { PaidLeaveBalances } from "@/lib/payroll/bulletin/types";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Mes congés" };
@@ -14,22 +13,6 @@ const days = (value: number) => {
   const rounded = Math.round(value * 100) / 100;
   return `${rounded.toLocaleString("fr-FR", { maximumFractionDigits: 2 })} j`;
 };
-
-async function latestBalances(organizationId: string, employeeId: string): Promise<{ balances: PaidLeaveBalances; year: number; month: number } | null> {
-  const rows = await prisma.$queryRaw<Array<{ calculationSnapshot: unknown; year: number; month: number }>>`
-    SELECT c."calculationSnapshot", p."year", p."month"
-    FROM "payroll_calculations" c
-    JOIN "payroll_periods" p ON p."id" = c."payrollPeriodId"
-    WHERE c."organizationId" = ${organizationId} AND c."employeeId" = ${employeeId} AND p."status" = 'LOCKED'
-    ORDER BY p."year" DESC, p."month" DESC
-    LIMIT 3
-  `;
-  for (const row of rows) {
-    const balances = bulletinFromSnapshot(row.calculationSnapshot)?.paidLeave?.balancesAfter;
-    if (balances) return { balances, year: Number(row.year), month: Number(row.month) };
-  }
-  return null;
-}
 
 export default async function EspaceLeavePage() {
   const { account } = await requireEmployeeSession();

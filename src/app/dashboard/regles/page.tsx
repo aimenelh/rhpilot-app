@@ -1,3 +1,5 @@
+import {PageTop,Icon} from "@/components/atelier/Studio";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getCurrentMembership } from "@/lib/auth";
 import { isOrganizationAdmin } from "@/lib/accessPolicy";
@@ -56,17 +58,8 @@ export default async function HouseRulesPage() {
   });
 
   return (
-    <div className="max-w-none">
-      <div className="flex flex-col gap-2 lg:flex-row lg:items-end lg:justify-between">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-wider text-brand-primary">Gestion RH</p>
-          <h1 className="mt-1 text-2xl font-semibold text-ink">Règles de congés</h1>
-          <p className="mt-1 max-w-3xl text-sm text-ink-soft">
-            Fixez vos règles de congés : périodes, nombre d’absents en même temps, délai de prévenance, priorités. Chaque règle est contrôlée au regard du Code du travail et testée sur vos décisions de l’année avant de s’appliquer, de la même façon pour tout le monde.
-          </p>
-        </div>
-      </div>
-
+    <><PageTop icon="sun" title="Congés et absences"><Link className="add" href="/dashboard/absences"><Icon name="left"/>Demandes</Link></PageTop>
+    <div id="board"><div className="office config"><div className="officeTitle"><h2>Règles de congés</h2></div><div className="studioNative">
       <RulesWorkspace
         rules={rules}
         employees={employees.map((employee) => ({ ...employee, hireDate: employee.hireDate.toISOString() }))}
@@ -75,6 +68,6 @@ export default async function HouseRulesPage() {
         translationEnabled={isRuleTranslationEnabled()}
         today={parisDayKey(new Date())}
       />
-    </div>
+    </div></div></div></>
   );
 }

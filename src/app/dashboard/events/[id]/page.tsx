@@ -7,7 +7,6 @@ import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { Select } from "@/components/ui/Field";
 import { ProgressBar } from "@/components/ui/ProgressBar";
-import { Mascot } from "@/components/Mascot";
 import { TaskStatusForm } from "../TaskStatusForm";
 import { updateTaskStatus, assignTask, moveTask } from "../actions";
 import { sendManualReminder } from "../../notifications/actions";
@@ -57,7 +56,7 @@ export default async function EventDetailPage({
 
   const [employeeEvent, members] = await Promise.all([
     prisma.employeeEvent.findFirst({
-      where: { id: params.id, organizationId: membership.organizationId, deletedAt: null, ...eventAccessWhere(membership) },
+      where: { id: params.id, organizationId: membership.organizationId, deletedAt: null, employee: { deletedAt:null }, ...eventAccessWhere(membership) },
       include: {
         employee: true,
         eventTemplate: true,
@@ -99,7 +98,7 @@ export default async function EventDetailPage({
   return (
     <div className="max-w-4xl">
       <Link
-        href={`/dashboard/employees/${employeeEvent.employeeId}`}
+        href={`/dashboard/employees/${employeeEvent.employeeId}?parcours=${employeeEvent.id}`}
         className="text-sm text-ink-soft hover:text-ink"
       >
         ← Retour à {employeeEvent.employee.firstName} {employeeEvent.employee.lastName}
@@ -140,7 +139,6 @@ export default async function EventDetailPage({
               Toutes les étapes de ce parcours ont été complétées.
             </p>
           </div>
-          <Mascot pose="completedJourney" className="h-24 w-auto shrink-0" />
         </Card>
       )}
 

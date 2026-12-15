@@ -1,4 +1,7 @@
-import { Montpellier } from "@/components/pilot/Montpellier";
+import {colors,Icon,artIndex,PortalArt} from "@/components/atelier/Studio";
+import {latestBalances} from "@/lib/employee-space/latestBalances";
+import {ABSENCE_STATUS_LABELS,ABSENCE_TYPE_LABELS,requestsClosedReason,formatDateRange,ofMonthLabel} from "@/lib/employee-space/labels";
+import {prisma} from "@/lib/prisma";
 import Link from "next/link";
 import { requireEmployeeSession } from "@/lib/employee-space/session";
 import { lastEmployeeDownloads, listVaultDocuments } from "@/lib/employee-space/vault";
@@ -14,10 +17,12 @@ const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1
 
 export default async function EspacePayslipsPage({ searchParams }: { searchParams: { bienvenue?: string } }) {
   const { account } = await requireEmployeeSession();
-  const [documents, downloads, archiveParts] = await Promise.all([
+  const [documents, downloads, archiveParts,latest,requests] = await Promise.all([
     listVaultDocuments(account.organizationId, account.employeeId),
     lastEmployeeDownloads(account.organizationId, account.employeeId),
     employeeArchiveParts(account.organizationId, account.employeeId),
+    latestBalances(account.organizationId,account.employeeId),
+    prisma.absence.findMany({where:{organizationId:account.organizationId,employeeId:account.employeeId},select:{id:true,startDate:true,endDate:true,type:true,status:true},orderBy:{createdAt:"desc"},take:3}),
   ]);
   const payslips = documents.filter((document) => document.kind === "PAYSLIP");
   const years = [...new Set(payslips.map((document) => document.periodYear ?? 0))].sort((a, b) => b - a);
@@ -25,7 +30,15 @@ export default async function EspacePayslipsPage({ searchParams }: { searchParam
 
   return (
     <div className="space-y-5">
-      <div className="rhp-welcome"><p>Bonjour {account.firstName}<span>.</span></p><Montpellier/></div>
+ <div className="pilot-seven expanded live-studio employeeHome"><div className={"office portal "+colors[artIndex(account.employeeId)%colors.length]}>
+ <div className="welcome"><svg className="dossierLine" aria-hidden="true" preserveAspectRatio="none" viewBox="0 0 1000 65"><path stroke="var(--bar)" fill="none" pathLength="1" strokeWidth="2.35" d="M-3 20C70 21 79 58 200 47S503 41 652 43C720 44 728 13 700 13S693 64 810 42Q927 19 1003 41"/></svg><div><h2>Bonjour {account.firstName}<em>.</em></h2><p>{account.organizationName}</p>
+ {!requestsClosedReason(account)?<Link className="button" href="/espace/absences"><Icon name="plus"/>Demander un congé</Link>:null}</div><PortalArt id={account.employeeId}/></div>
+ <div className="pocket"><section><div className="row between"><h3>Mes soldes</h3>{latest?<span>{ofMonthLabel(latest.year,latest.month)}</span>:null}</div>
+ {latest?([["Congés à prendre",latest.balances.previousAcquired,latest.balances.previousTaken],["En cours d’acquisition",latest.balances.currentAcquired,latest.balances.currentTaken]] as const).map(([label,total,used])=><div className="counterLine" key={label}><div className="row between"><b>{label}</b><span><strong>{(total-used).toLocaleString("fr-FR",{maximumFractionDigits:2})}</strong> j</span></div><div className="marks" aria-hidden="true">{Array.from({length:Math.min(60,Math.max(0,Math.ceil(total)))},(_,i)=><i key={i} className={i<total-used?"available":"spent"}/>)}</div></div>):<p className="quiet">Le solde sera disponible après la première paie clôturée.</p>}
+ <Link className="textAction" href="/espace/conges">Consulter mes congés <Icon name="arrow"/></Link></section>
+ <section><div className="row between"><h3>Mes demandes</h3><Link className="textAction" href="/espace/absences">Tout voir</Link></div>
+ {requests.map(q=><Link className="quickRow" key={q.id} href="/espace/absences"><span><b>{ABSENCE_TYPE_LABELS[q.type]||q.type}</b><small>{formatDateRange(q.startDate,q.endDate)} · {ABSENCE_STATUS_LABELS[q.status]||q.status}</small></span><Icon name="right"/></Link>)}
+ {!requests.length?<p className="quiet">Aucune demande en cours.</p>:null}</section></div></div></div>
       {searchParams.bienvenue ? (
         <div className="rounded-2xl border border-accent-teal/30 bg-accent-teal/5 px-4 py-3.5 text-[15px] leading-6 text-ink">
           Vos bulletins arriveront ici chaque mois, et vous recevrez un e-mail à chaque nouveau document.

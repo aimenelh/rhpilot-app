@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { CalendarDays, FileText, FolderOpen, Sun } from "lucide-react";
 
 const ITEMS = [
-  { href: "/espace", label: "Bulletins", icon: FileText },
+  { href: "/espace", label: "Accueil", icon: FileText },
   { href: "/espace/conges", label: "Congés", icon: Sun },
   { href: "/espace/absences", label: "Absences", icon: CalendarDays },
   { href: "/espace/documents", label: "Documents", icon: FolderOpen },
@@ -21,7 +21,7 @@ export function EspaceNav() {
   return (
     <>
       <nav aria-label="Espace salarié" className="hidden border-b border-surface-border bg-white sm:block">
-        <div className="mx-auto flex max-w-3xl gap-1 px-6">
+        <div className="mx-auto flex max-w-6xl gap-1 px-6">
           {ITEMS.map((item) => {
             const active = isActive(pathname, item.href);
             return (

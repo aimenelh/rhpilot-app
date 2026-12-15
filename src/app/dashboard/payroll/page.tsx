@@ -1,6 +1,8 @@
+import {Icon,PageTop,Face} from "@/components/atelier/Studio";
+import {cellKey,tabCodes} from "@/lib/payroll/entry-grid";
 import Link from "next/link";
 import { revalidatePath } from "next/cache";
-import { ArrowRight, CalendarPlus, ChevronRight, FileText, FlaskConical } from "lucide-react";
+import { ChevronRight, FileText } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 
 import PayrollReopenInlineButton from "./PayrollReopenInlineButton";
@@ -84,7 +86,7 @@ function statusClasses(status: string) {
   return "bg-surface-subtle text-ink-soft";
 }
 
-export default async function PayrollPage() {
+export default async function PayrollPage({searchParams}:{searchParams:{vue?:string}}) {
   const { memberships } = await getPayrollMemberships();
   const membership = memberships[0];
   if (!membership) return null;
@@ -107,6 +109,8 @@ export default async function PayrollPage() {
   // Avancement du mois en cours : salariés sous contrat et saisies vérifiées.
   let activeEmployeeCount = 0;
   let reviewedCount = 0;
+  let reviewed=new Set<string>();
+  let activeIds=new Set<string>();
   if (activePeriod) {
     const start = new Date(Date.UTC(activePeriod.year, activePeriod.month - 1, 1));
     const end = new Date(Date.UTC(activePeriod.year, activePeriod.month, 0, 23, 59, 59, 999));
@@ -114,7 +118,9 @@ export default async function PayrollPage() {
     activeEmployeeCount = activeEmployees.length;
     const reviews = await prisma.$queryRaw<Array<{ employeeId: string }>>`SELECT "employeeId" FROM "payroll_entry_reviews" WHERE "organizationId" = ${membership.organizationId} AND "payrollPeriodId" = ${activePeriod.id}`.catch(() => [] as Array<{ employeeId: string }>);
     const ids = new Set(activeEmployees.map((employee) => employee.id));
-    reviewedCount = reviews.filter((review) => ids.has(review.employeeId)).length;
+    activeIds=ids;
+    reviewed=new Set(reviews.filter(review=>ids.has(review.employeeId)).map(review=>review.employeeId));
+    reviewedCount=reviewed.size;
   }
   const activeLine = !activePeriod
     ? ""
@@ -122,51 +128,40 @@ export default async function PayrollPage() {
       ? `Saisie en cours · ${reviewedCount}/${activeEmployeeCount} salarié${activeEmployeeCount > 1 ? "s" : ""} vérifié${reviewedCount > 1 ? "s" : ""}`
       : "Paie calculée : bulletins à relire et à valider";
 
-  return (
-    <div className="mx-auto max-w-7xl">
-      <header className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-        <div>
-          <h1 className="text-3xl font-semibold tracking-tight text-ink">Paie</h1>
-          <p className="mt-1.5 max-w-3xl text-sm leading-6 text-ink-soft">Un mois se prépare en quatre temps : saisie, contrôle, bulletins, déclaration.</p>
-        </div>
-        <Link href="/dashboard/payroll/dsn" className="inline-flex min-h-[42px] items-center gap-2 rounded-lg border border-surface-border bg-white px-4 py-2.5 text-sm font-semibold text-ink shadow-sm hover:bg-surface-subtle">
-          <FlaskConical size={16} /> Espace DSN
-        </Link>
-      </header>
-
-      <section className="mt-6 grid gap-5 xl:grid-cols-[1.45fr_.8fr]">
-        <div className="rounded-2xl border border-surface-border bg-white p-5 md:p-6">
-          {activePeriod ? (
-            <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
-              <div>
-                <h2 className="text-2xl font-semibold text-ink">{MONTHS[activePeriod.month - 1]} {activePeriod.year}</h2>
-                <p className="mt-1 text-sm text-ink-soft">{activeLine}</p>
-                {activePeriod.status === "DRAFT" && activeEmployeeCount > 0 ? <div className="mt-3 h-1.5 w-full max-w-xs overflow-hidden rounded-full bg-surface-subtle"><div className="h-full rounded-full bg-brand-primary" style={{ width: `${Math.round((reviewedCount / activeEmployeeCount) * 100)}%` }} /></div> : null}
-              </div>
-              <Link href={`/dashboard/payroll/${activePeriod.id}`} className="inline-flex min-h-[44px] shrink-0 items-center gap-2 rounded-lg bg-brand-primary px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:opacity-95">
-                Continuer <ArrowRight size={16} />
-              </Link>
-            </div>
-          ) : (
-            <div>
-              <h2 className="text-xl font-semibold text-ink">Aucun mois en cours</h2>
-              <p className="mt-1 text-sm text-ink-soft">{periods.length > 0 ? "Tous les mois ouverts sont clôturés. Ouvrez le mois suivant pour continuer." : "Ouvrez votre premier mois de paie pour commencer la saisie."}</p>
-            </div>
-          )}
-          {configuredCount < employees.length ? <p className="mt-5 border-t border-surface-border pt-4 text-sm text-ink-soft">{employees.length - configuredCount} salarié{employees.length - configuredCount > 1 ? "s n'ont" : " n'a"} pas encore de profil paie (salaire et horaire) : complétez-{employees.length - configuredCount > 1 ? "les" : "le"} plus bas ou depuis la fiche salarié.</p> : null}
-        </div>
-
-        <div className="rounded-2xl border border-surface-border bg-white p-5 md:p-6">
-          <div className="flex items-center gap-2"><CalendarPlus size={17} className="text-brand-primary" /><h2 className="font-semibold text-ink">Ouvrir un mois</h2></div>
-          <form action={createPayrollPeriod} className="mt-4 grid grid-cols-[1fr_100px] gap-2">
+ const draft=activePeriod?.status==="DRAFT";
+ const periodHref=activePeriod?"/dashboard/payroll/"+activePeriod.id:"/dashboard/payroll";
+ const variables=activePeriod?await prisma.payrollVariable.findMany({where:{organizationId:membership.organizationId,payrollPeriodId:activePeriod.id,employeeId:{in:[...activeIds]}},select:{id:true,employeeId:true,code:true,label:true,amount:true,unit:true,source:true},orderBy:[{employeeId:"asc"},{code:"asc"}]}):[];
+ const pending=variables.filter(v=>!reviewed.has(v.employeeId));
+ const people=new Map(employees.map(e=>[e.id,e]));
+ const rows=searchParams.vue==="controle"?pending:variables;
+ const hours=tabCodes("heures");
+ return <><PageTop title="Variables de paie" icon="file"><Link className="textAction" href="/dashboard/payroll/dsn">Espace DSN</Link>{activePeriod?<Link href={periodHref+"?tab=saisie&sub=variables"} className="add" aria-label="Saisie des variables"><Icon name={draft?"plus":"file"}/><span>{draft?"Ajouter une variable":"Consulter les variables"}</span></Link>:null}</PageTop>
+ <div id="board"><div className="office payroll"><div className="officeTitle"><h2>{activePeriod?<>{MONTHS[activePeriod.month-1]} <em>{activePeriod.year}</em></>:"Ouvrir un mois"}</h2>{activePeriod?<Link className="add" href={periodHref}>Continuer la paie <Icon name="arrow"/></Link>:null}</div>
+ {activePeriod?<><div className="payLine"><div className="row between"><b>{activeLine}</b><Link href={periodHref+"?tab=controle"} className="textAction"><Icon name="tickAll"/>Contrôle</Link></div>
+ {draft?<div className="payTrack" aria-label={reviewedCount+" salariés vérifiés sur "+activeEmployeeCount}>{[...activeIds].sort((a,b)=>Number(reviewed.has(b))-Number(reviewed.has(a))).map(id=><i key={id} className={reviewed.has(id)?"verified":""}/>)}</div>:null}</div>
+ <div className="tabs sixTabs studioScroll"><Link href="/dashboard/payroll" className="studioTab" aria-current={searchParams.vue!=="controle"?"page":undefined}>Variables · {variables.length}</Link>
+ <Link href="/dashboard/payroll?vue=controle" className="studioTab" aria-current={searchParams.vue==="controle"?"page":undefined}>À vérifier · {pending.length}</Link>
+ <Link className="studioTab" href={periodHref+"?tab=saisie&sub=absences"}>Absences</Link><Link className="studioTab" href={periodHref+"?tab=saisie&sub=heures"}>Heures</Link></div>
+ <div className="ledger"><div className="ledgerHead"><span>Salarié</span><span>Variable</span><span>Valeur</span><span>Origine</span><span>Contrôle</span></div>
+ {rows.map(v=>{
+ const person=people.get(v.employeeId);if(!person)return null;
+ const checked=reviewed.has(v.employeeId),href=periodHref+"?tab=saisie&sub="+(hours.includes(v.code)?"heures":"variables")+"&focus="+encodeURIComponent(cellKey(v.employeeId,v.code));
+ return <div key={v.id} className="ledgerRow"><Link className="vPerson" href={"/dashboard/employees/"+person.id+"?onglet=paie"}><Face id={person.id} size={37}/><b>{person.firstName} {person.lastName}</b></Link>
+ <Link className="vValue" href={href}><b>{v.label}</b><small>{v.code}</small></Link><span className="measure">{Number(v.amount).toLocaleString("fr-FR",{maximumFractionDigits:2})} {v.unit==="EUR"?"€":v.unit}</span>
+ <span className="source">{v.source==="MANUAL"?"Saisie":v.source}</span><Link className={"verify"+(checked?" verified":"")} href={href}><i>{checked?<Icon name="tick"/>:null}</i><span>{checked?"Vérifiée":"À vérifier"}</span></Link>
+ <Link href={href} className="tool pencil" aria-label={"Ouvrir "+v.label}><Icon name={draft?"pen":"right"}/></Link></div>
+ })}
+ {!rows.length?<p className="quiet">{searchParams.vue==="controle"?"Aucune variable à vérifier.":"Aucune variable saisie pour ce mois."}</p>:null}</div></>:null}
+ <div className="studioNative">
+ {configuredCount<employees.length?<p>{employees.length-configuredCount} profils de paie à compléter</p>:null}
+ {membership.accessRole==="OWNER"?<details className="studioSetup" open={!activePeriod}><summary>Ouvrir un mois</summary>
+           <form action={createPayrollPeriod} className="mt-4 max-w-md grid grid-cols-[1fr_100px] gap-2">
             <select name="month" defaultValue={String(now.getMonth() + 1)} className="rounded-lg border border-surface-border bg-white px-3 py-2.5 text-sm text-ink outline-none focus:border-brand-primary focus:ring-2 focus:ring-brand-primary/10">{MONTHS.map((month, index) => <option key={month} value={index + 1}>{month}</option>)}</select>
             <input name="year" type="number" defaultValue={now.getFullYear()} min="2000" max="2100" className="rounded-lg border border-surface-border px-3 py-2.5 text-sm text-ink outline-none focus:border-brand-primary focus:ring-2 focus:ring-brand-primary/10" />
             <button type="submit" className="col-span-2 rounded-lg bg-ink px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-ink/90">Ouvrir le mois</button>
           </form>
-        </div>
-      </section>
-
-      {demoOnly ? (
+ </details>:null}
+       {demoOnly ? (
         <section className="mt-5 flex flex-col gap-3 rounded-xl border border-surface-border bg-surface-subtle/40 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="max-w-2xl">
             <p className="text-sm font-medium text-ink">Entreprise de démonstration</p>
@@ -232,6 +227,5 @@ export default async function PayrollPage() {
           </div>
         </div>
       </details>
-    </div>
-  );
+    </div></div></div></>
 }
