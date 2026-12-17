@@ -8,7 +8,7 @@ import s from "./FounderChapter.module.css";
 // Pas de témoignages tant qu'il n'y a pas de clients pour en donner.
 
 /**
- * Lecteur de la vidéo « Gardez le fil ». Le fichier ne se charge qu'au clic.
+ * Lecteur de la vidéo « 8 h 12 ». Le fichier ne se charge qu'au clic.
  * Si la lecture échoue (fichier absent, format refusé), un lien direct vers le
  * fichier remplace le bouton, plutôt qu'un cadre vide.
  */
@@ -38,19 +38,19 @@ export function FounderVideo({ className }: { className?: string }) {
         aria-label="L’histoire de RH Pilot, racontée par son fondateur"
         onError={() => setState("error")}
       >
-        <source src="/marketing/rhpilot-histoire.mp4" type="video/mp4" onError={() => setState("error")} />
+        <source src="/marketing/rhpilot-8h12.mp4" type="video/mp4" onError={() => setState("error")} />
         Votre navigateur ne permet pas la lecture de cette vidéo.
       </video>
       {state === "idle" && (
         <div className={s.cover} aria-hidden="true">
-          <p className={s.coverQuote}>« Pourquoi on court autant, pour avancer si peu ? »</p>
+          <p className={s.coverQuote}>« Qu’est-ce qu’il reste à faire, et qui s’en occupe ? »</p>
           <svg className={s.coverThread} viewBox="0 0 1200 120" preserveAspectRatio="none">
             <path d="M-20 88 C 220 70 420 104 640 92 C 820 82 930 60 1000 66 C 1062 72 1074 100 1044 104 C 1012 108 1004 80 1044 72 C 1110 60 1170 74 1220 60" />
           </svg>
         </div>
       )}
       {state === "idle" && (
-        <button type="button" className={s.play} onClick={play} aria-label="Lire la vidéo : l’histoire de RH Pilot, 1 min 25">
+        <button type="button" className={s.play} onClick={play} aria-label="Lire la vidéo : l’histoire de RH Pilot, 1 min">
           <span className={s.playIcon} aria-hidden="true">
             <svg viewBox="0 0 24 24" width="22" height="22">
               <path d="M8 5.5v13l10.5-6.5z" fill="currentColor" />
@@ -58,13 +58,13 @@ export function FounderVideo({ className }: { className?: string }) {
           </span>
           <span className={s.playText}>
             Voir l’histoire
-            <small>1 min 25 · avec le son</small>
+            <small>1 min · avec le son</small>
           </span>
         </button>
       )}
       {state === "error" && (
         <p className={s.videoError}>
-          La vidéo ne se lance pas ici. <a href="/marketing/rhpilot-histoire.mp4">Ouvrir le fichier vidéo</a>
+          La vidéo ne se lance pas ici. <a href="/marketing/rhpilot-8h12.mp4">Ouvrir le fichier vidéo</a>
         </p>
       )}
     </div>
