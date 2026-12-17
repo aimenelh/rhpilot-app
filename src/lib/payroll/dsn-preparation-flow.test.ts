@@ -70,6 +70,22 @@ describe("préparateur applicatif et montants verrouillés", () => {
     await expect(prepareDsnP26V01(request)).rejects.toThrow(/période de paie introuvable/);
     expect(mocks.query).not.toHaveBeenCalled();
   });
+  it("bloque une période de paie 2027 avant les lectures nominatives", async () => {
+    mocks.period.mockResolvedValue({ id: "period-a", year: 2027, month: 1, status: "LOCKED", paymentDate: new Date("2027-01-31") });
+    await expect(prepareDsnP26V01(request)).rejects.toThrow(/P27V01.*paramètres légaux de 2027/);
+    expect(mocks.query).not.toHaveBeenCalled();
+    expect(mocks.calculations).not.toHaveBeenCalled();
+    expect(mocks.employees).not.toHaveBeenCalled();
+  });
+  it("refuse un paiement reporté au mois suivant après le calcul", async () => {
+    mocks.period.mockResolvedValue({ id: "period-a", year: 2026, month: 1, status: "LOCKED", paymentDate: new Date("2026-02-02") });
+    await expect(prepareDsnP26V01(request)).rejects.toThrow(/date de paiement.*calcul verrouillé/);
+  });
+  it("refuse un taux personnalisé expiré avant le versement", async () => {
+    const frozen = calculation.calculationSnapshot as { withholdingTax: { validUntil: string | null } };
+    frozen.withholdingTax.validUntil = "2026-01-30";
+    await expect(prepareDsnP26V01(request)).rejects.toThrow(/PAS verrouillé.*date de paiement/);
+  });
   it("refuse un total enregistré altéré", async () => {
     calculation.netPaid = Number(calculation.netPaid) + 1;
     await expect(prepareDsnP26V01(request)).rejects.toThrow(/totaux.*divergent/);

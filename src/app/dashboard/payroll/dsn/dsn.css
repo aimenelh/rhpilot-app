@@ -480,3 +480,39 @@
     flex: none;
   }
 }
+
+.live-studio .dsnYears {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 18px;
+}
+.live-studio .dsnYears a {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 7px;
+  min-height: 44px;
+  padding: 10px 14px;
+  font-weight: 600;
+  border: 1px solid var(--hair);
+  border-radius: 9px;
+}
+.live-studio .dsnYears a span {
+  font-size: 13px;
+  font-weight: 400;
+}
+.live-studio .dsnYears a[aria-current] {
+  background: #22231f;
+  border-color: #22231f;
+  color: #fff;
+}
+.live-studio .dsnLine small.dsnPending {
+  color: #864814;
+  max-width: 62ch;
+  line-height: 1.5;
+}
+.live-studio .dsnOffice .dsnPeriodInfo {
+  border-inline-start: 3px solid var(--red);
+  padding-left: 14px;
+  margin-block: 18px;
+}

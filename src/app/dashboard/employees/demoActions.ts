@@ -29,7 +29,7 @@ async function mapWithConcurrencyLimit<T, R>(items: T[], limit: number, fn: (ite
 
 const DB_CONCURRENCY_LIMIT = 5;
 
-import { DEMO_EMPLOYEES, DEMO_EMPLOYEE_NAMES } from "@/lib/demo-employees";
+import { DEMO_EMPLOYEES, DEMO_EMPLOYEE_NAMES, demoHireDate } from "@/lib/demo-employees";
 
 function redirectWithFlash(message: string): never {
   revalidatePath("/dashboard");
@@ -46,7 +46,7 @@ async function createDemoEmployee(template: (typeof DEMO_EMPLOYEES)[number], org
       lastName: template.lastName,
       civility: template.civility,
       position: template.position,
-      hireDate: daysFromNow(template.hireOffset),
+      hireDate: demoHireDate(new Date(), template.hireOffset),
       contractType: template.contractType,
       probationDuration: template.probationDuration,
       probationDurationUnit: template.probationDurationUnit,

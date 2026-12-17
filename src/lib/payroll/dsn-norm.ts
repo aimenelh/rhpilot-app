@@ -74,3 +74,13 @@ export function assertDsnBirthYear(birthDate: Date, norm: DsnNormVersion): void 
   const year = birthDate.getUTCFullYear();
   if (year < 1900 || year > 2099) throw new Error("DSN bloquée : l'année de naissance du salarié doit être comprise entre 1900 et 2099.");
 }
+
+/** Années dont la structure est connue. La disponibilité des montants relève du moteur de paie. */
+export const DSN_YEARS: readonly number[] = Object.keys(NORM_BY_YEAR).map(Number).sort((a, b) => b - a);
+
+export function selectDsnYear(requested: string | string[] | undefined, latestLockedYear: number | undefined, currentYear: number): number {
+  const selected = DSN_YEARS.find((year) => String(year) === requested);
+  if (selected) return selected;
+  if (latestLockedYear && DSN_YEARS.includes(latestLockedYear)) return latestLockedYear;
+  return DSN_YEARS.find((year) => year <= currentYear) ?? DSN_YEARS[DSN_YEARS.length - 1];
+}

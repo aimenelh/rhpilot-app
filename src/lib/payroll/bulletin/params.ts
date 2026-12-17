@@ -41,16 +41,14 @@ export const ENGINE_LAST_SUPPORTED_DAY = "2026-12-31";
 // ---------------------------------------------------------------------------
 
 export const PMSS: readonly Dated<number>[] = [
-  { from: "2026-01-01", value: 4005, source: "Arrêté portant fixation du plafond de la sécurité sociale pour 2026 (PASS 48 060 €, PMSS 4 005 €)" },
-  // Valeur annoncée, pas encore arrêtée : sans effet tant qu'ENGINE_LAST_SUPPORTED_DAY
-  // reste au 31 décembre 2026. À confirmer par l'arrêté attendu avant le 31 décembre.
-  { from: "2027-01-01", value: 4075, source: "BOSS, communiqué du 16 octobre 2026 : plafond 2027 revalorisé de 1,74 % (PASS 48 900 €, PMSS 4 075 €), arrêté à paraître" },
+  { from: "2026-01-01", until: "2026-12-31", value: 4005, source: "Arrêté portant fixation du plafond de la sécurité sociale pour 2026 (PASS 48 060 €, PMSS 4 005 €)" },
+  { from: "2027-01-01", until: "2027-12-31", value: 4075, source: "Arrêté du 18 novembre 2026, art. 1, JO du 28 novembre 2026 (PASS 48 900 €, PMSS 4 075 €) — https://www.legifrance.gouv.fr/jorf/article_jo/JORFARTI000055159299" },
 ];
 
 export const SMIC_HOURLY: readonly Dated<number>[] = [
   { from: "2026-01-01", value: 12.02, source: "Décret portant relèvement du salaire minimum de croissance au 1er janvier 2026 (12,02 €/h)" },
   { from: "2026-06-01", value: 12.31, source: "Revalorisation automatique du Smic au 1er juin 2026 (12,31 €/h, +2,41 %)" },
-  { from: "2026-12-01", value: 12.51, source: "Décret n° 2026-1082 du 25 novembre 2026 (JO du 26 novembre 2026) : Smic à 12,51 €/h au 1er décembre 2026 (+1,6 %, revalorisation anticipée et coup de pouce)" },
+  { from: "2026-12-01", until: "2026-12-31", value: 12.51, source: "Décret n° 2026-1082 du 25 novembre 2026 (JO du 26 novembre 2026) : Smic à 12,51 €/h au 1er décembre 2026 (+1,6 %, revalorisation anticipée et coup de pouce)" },
 ];
 
 /**
@@ -58,7 +56,7 @@ export const SMIC_HOURLY: readonly Dated<number>[] = [
  * hausses du 1er juin et du 1er décembre 2026 ne changent pas cette valeur.
  */
 export const RGDU_SMIC_HOURLY: readonly Dated<number>[] = [
-  { from: "2026-01-01", value: 12.02, source: "Décret n° 2026-509 du 12 juin 2026 : Smic du 1er janvier retenu pour toute l'année 2026" },
+  { from: "2026-01-01", until: "2026-12-31", value: 12.02, source: "Décret n° 2026-509 du 12 juin 2026 : Smic du 1er janvier retenu pour toute l'année 2026" },
 ];
 
 export const LEGAL_MONTHLY_HOURS = 151.67;
@@ -67,12 +65,49 @@ export const LEGAL_MONTHLY_HOURS = 151.67;
 export const APPRENTICE_ANNUAL_TAX_EXEMPTION: readonly Dated<number>[] = [
   { from: "2026-01-01", value: 21876, source: "https://www.net-entreprises.fr/information-revalorisation-du-smic-et-du-pass-au-1er-janvier-2026/" },
   { from: "2026-06-01", value: 22184, source: "https://www.net-entreprises.fr/information-revalorisation-du-smic-au-1er-juin-2026/" },
-  { from: "2026-12-01", value: 22215, source: "https://www.net-entreprises.fr/information-revalorisation-du-smic-au-1er-decembre-2026/ (seuil 2026 après le Smic du 1er décembre)" },
+  { from: "2026-12-01", until: "2026-12-31", value: 22215, source: "https://www.net-entreprises.fr/information-revalorisation-du-smic-au-1er-decembre-2026/ (seuil 2026 après le Smic du 1er décembre)" },
 ];
 
 // ---------------------------------------------------------------------------
 // Taux de cotisations (fractions)
 // ---------------------------------------------------------------------------
+
+// Publication distincte des taux du régime général. Une nouvelle circulaire
+// n'autorise jamais à prolonger les autres cotisations de l'année précédente.
+type AgircArrcoRates = {
+  retraiteT1Employee: number;
+  retraiteT1Employer: number;
+  retraiteT2Employee: number;
+  retraiteT2Employer: number;
+  cegT1Employee: number;
+  cegT1Employer: number;
+  cegT2Employee: number;
+  cegT2Employer: number;
+  cetEmployee: number;
+  cetEmployer: number;
+  apecEmployee: number;
+  apecEmployer: number;
+};
+
+const STANDARD_AGIRC_ARRCO: Readonly<AgircArrcoRates> = {
+  retraiteT1Employee: 0.0315,
+  retraiteT1Employer: 0.0472,
+  retraiteT2Employee: 0.0864,
+  retraiteT2Employer: 0.1295,
+  cegT1Employee: 0.0086,
+  cegT1Employer: 0.0129,
+  cegT2Employee: 0.0108,
+  cegT2Employer: 0.0162,
+  cetEmployee: 0.0014,
+  cetEmployer: 0.0021,
+  apecEmployee: 0.00024,
+  apecEmployer: 0.00036,
+};
+
+export const AGIRC_ARRCO_RATES: readonly Dated<Readonly<AgircArrcoRates>>[] = [
+  { from: "2026-01-01", until: "2026-12-31", value: STANDARD_AGIRC_ARRCO, source: "Agirc-Arrco — taux de droit commun 2026, CEG, CET et Apec" },
+  { from: "2027-01-01", until: "2027-12-31", value: STANDARD_AGIRC_ARRCO, source: "Circulaire Agirc-Arrco 2026-4-SG-DRJ du 19 novembre 2026, p. 3-4 — https://www.agirc-arrco.fr/storage/CirculaireAgircArrco2026-4sg-drj.pdf" },
+];
 
 export type ContributionRates = {
   maladieEmployer: number;
@@ -89,18 +124,6 @@ export type ContributionRates = {
   fnal50AndMore: number;
   chomage: number;
   ags: number;
-  retraiteT1Employee: number;
-  retraiteT1Employer: number;
-  retraiteT2Employee: number;
-  retraiteT2Employer: number;
-  cegT1Employee: number;
-  cegT1Employer: number;
-  cegT2Employee: number;
-  cegT2Employer: number;
-  cetEmployee: number;
-  cetEmployer: number;
-  apecEmployee: number;
-  apecEmployer: number;
   dialogueSocial: number;
   formationUnder11: number;
   formation11AndMore: number;
@@ -120,7 +143,8 @@ export type ContributionRates = {
 export const CONTRIBUTION_RATES: readonly Dated<ContributionRates>[] = [
   {
     from: "2026-01-01",
-    source: "Urssaf — taux de cotisations 2026 (modele-social 11.1.0) ; Agirc-Arrco — taux 2026 ; CSS art. D242-4, L136-8 ; ANI du 17 novembre 2017 (prévoyance cadres) ; régime local d'Alsace-Moselle 1,30 % (taux maintenu pour 2026 par le conseil d'administration du régime local)",
+    until: "2026-12-31",
+    source: "Urssaf — taux de cotisations 2026 (modele-social 11.1.0) ; CSS art. D242-4, L136-8 ; ANI du 17 novembre 2017 (prévoyance cadres) ; régime local d'Alsace-Moselle 1,30 % (taux maintenu pour 2026 par le conseil d'administration du régime local)",
     value: {
       maladieEmployer: 0.13,
       maladieEmployee: 0,
@@ -135,18 +159,6 @@ export const CONTRIBUTION_RATES: readonly Dated<ContributionRates>[] = [
       fnal50AndMore: 0.005,
       chomage: 0.04,
       ags: 0.0025,
-      retraiteT1Employee: 0.0315,
-      retraiteT1Employer: 0.0472,
-      retraiteT2Employee: 0.0864,
-      retraiteT2Employer: 0.1295,
-      cegT1Employee: 0.0086,
-      cegT1Employer: 0.0129,
-      cegT2Employee: 0.0108,
-      cegT2Employer: 0.0162,
-      cetEmployee: 0.0014,
-      cetEmployer: 0.0021,
-      apecEmployee: 0.00024,
-      apecEmployer: 0.00036,
       dialogueSocial: 0.00016,
       formationUnder11: 0.0055,
       formation11AndMore: 0.01,
@@ -171,7 +183,7 @@ export const CONTRIBUTION_RATES: readonly Dated<ContributionRates>[] = [
 export type RgduParameters = { tMin: number; tDeltaUnder50: number; tDelta50AndMore: number; exponent: number; exitSmicMultiple: number };
 
 export const RGDU: readonly Dated<RgduParameters>[] = [
-  { from: "2026-01-01", value: { tMin: 0.02, tDeltaUnder50: 0.3781, tDelta50AndMore: 0.3821, exponent: 1.75, exitSmicMultiple: 3 }, source: "CSS art. L241-13 et D241-7 ; BOSS — réforme des allègements généraux applicable au 1er janvier 2026" },
+  { from: "2026-01-01", until: "2026-12-31", value: { tMin: 0.02, tDeltaUnder50: 0.3781, tDelta50AndMore: 0.3821, exponent: 1.75, exitSmicMultiple: 3 }, source: "CSS art. L241-13 et D241-7 ; BOSS — réforme des allègements généraux applicable au 1er janvier 2026" },
 ];
 
 // ---------------------------------------------------------------------------
@@ -181,7 +193,7 @@ export const RGDU: readonly Dated<RgduParameters>[] = [
 export type OvertimeParameters = { employeeReductionCap: number; employerDeductionUnder20: number; employerDeduction20AndMore: number; annualTaxExemptNetCap: number };
 
 export const OVERTIME: readonly Dated<OvertimeParameters>[] = [
-  { from: "2026-01-01", value: { employeeReductionCap: 0.1131, employerDeductionUnder20: 1.5, employerDeduction20AndMore: 0.5, annualTaxExemptNetCap: 7500 }, source: "CSS art. L241-17, D241-21 et L241-18 (déduction patronale étendue par la LFSS pour 2026) ; CGI art. 81 quater" },
+  { from: "2026-01-01", until: "2026-12-31", value: { employeeReductionCap: 0.1131, employerDeductionUnder20: 1.5, employerDeduction20AndMore: 0.5, annualTaxExemptNetCap: 7500 }, source: "CSS art. L241-17, D241-21 et L241-18 (déduction patronale étendue par la LFSS pour 2026) ; CGI art. 81 quater" },
 ];
 
 // ---------------------------------------------------------------------------
@@ -205,6 +217,7 @@ export type ExpenseParameters = {
 export const EXPENSES: readonly Dated<ExpenseParameters>[] = [
   {
     from: "2026-01-01",
+    until: "2026-12-31",
     value: {
       mealVoucherEmployerExemptPerVoucher: 7.32,
       mealVoucherEmployerShareMin: 0.5,
@@ -235,7 +248,7 @@ export type IjssParameters = {
 };
 
 export const IJSS: readonly Dated<IjssParameters>[] = [
-  { from: "2026-01-01", value: { sicknessRate: 0.5, sicknessSalaryCapSmicMultiple: 1.4, sicknessReferenceDays: 91.25, sicknessWaitingDays: 3, replacementIncomeCsgDeductible: 0.038, replacementIncomeCsgNonDeductible: 0.024, replacementIncomeCrds: 0.005 }, source: "CSS art. R323-4, R323-1 ; plafond du salaire de référence ramené à 1,4 Smic pour les arrêts débutant à compter du 1er avril 2025 ; CSS art. L136-8 (CSG sur revenus de remplacement 6,2 %)" },
+  { from: "2026-01-01", until: "2026-12-31", value: { sicknessRate: 0.5, sicknessSalaryCapSmicMultiple: 1.4, sicknessReferenceDays: 91.25, sicknessWaitingDays: 3, replacementIncomeCsgDeductible: 0.038, replacementIncomeCsgNonDeductible: 0.024, replacementIncomeCrds: 0.005 }, source: "CSS art. R323-4, R323-1 ; plafond du salaire de référence ramené à 1,4 Smic pour les arrêts débutant à compter du 1er avril 2025 ; CSS art. L136-8 (CSG sur revenus de remplacement 6,2 %)" },
 ];
 
 export type SickPayTier = { minSeniorityYears: number; fullRateDays: number; reducedRateDays: number };
@@ -281,6 +294,7 @@ export type SeveranceParameters = {
 export const SEVERANCE: readonly Dated<SeveranceParameters>[] = [
   {
     from: "2026-01-01",
+    until: "2026-12-31",
     value: { socialExemptPassMultiple: 2, fullySubjectPassMultiple: 10, taxExemptPassCap: 6, retirementTaxExemptPassCap: 5, employerSpecificContribution: 0.4 },
     source: "CSS art. L242-1 et L136-1-1 ; CSS art. L137-12 (40 % pour les ruptures dont le terme est postérieur au 1er janvier 2026, LFSS pour 2026, loi n° 2025-1403 du 30 décembre 2025, art. 15) ; CGI art. 80 duodecies ; BOSS, indemnités de rupture",
   },
@@ -341,7 +355,7 @@ export const PAS_DEFAULT_GRIDS: readonly Dated<Record<PasTerritory, PasBracket[]
 export const PAS_SHORT_CONTRACT_ALLOWANCE: readonly Dated<number>[] = [
   { from: "2026-01-01", value: 748, source: "BOFiP BOI-BAREME-000037 : 1 495,04 € / 2 au 1er janvier 2026" },
   { from: "2026-06-01", value: 766, source: "Revalorisation du Smic au 1er juin 2026 : 1 531,12 € / 2" },
-  { from: "2026-12-01", value: 778, source: "https://www.net-entreprises.fr/information-revalorisation-du-smic-au-1er-decembre-2026/ (abattement de 778 € à compter du 1er décembre 2026)" },
+  { from: "2026-12-01", until: "2026-12-31", value: 778, source: "https://www.net-entreprises.fr/information-revalorisation-du-smic-au-1er-decembre-2026/ (abattement de 778 € à compter du 1er décembre 2026)" },
 ];
 
 export function pasBracketRate(grid: readonly PasBracket[], monthlyBase: number): number {

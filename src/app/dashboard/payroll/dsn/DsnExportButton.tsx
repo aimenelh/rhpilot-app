@@ -50,7 +50,7 @@ export default function DsnExportButton({ periodId }: { periodId: string }) {
       }
       const disposition = response.headers.get("content-disposition") ?? "";
       const match = disposition.match(/filename="([^"]+)"/i);
-      const fileName = match?.[1] ?? "dsn-P26V01-essai.txt";
+      const fileName = match?.[1] ?? "dsn-mensuelle-essai.txt";
       const blob = await response.blob();
       const url = URL.createObjectURL(blob);
       const anchor = document.createElement("a");

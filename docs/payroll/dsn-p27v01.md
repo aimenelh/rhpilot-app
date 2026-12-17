@@ -4,6 +4,17 @@ Relevé du 29 novembre 2026. Sources : note différentielle CT2026.1.2 / CT2027.
 
 Certaines tables de la note sont des images (contrôles de datation 4.4.12) et les conditions exactes des rubriques « C » ne figurent pas dans le texte : elles seront établies par la validation Dsn-Val 2027 en CI, pas déduites.
 
+## Vérification du 17 décembre 2026
+
+L’espace DSN propose les années de norme prises en charge. Par défaut, il sélectionne l’année du dernier mois clôturé de l’entreprise ou, en l’absence de clôture, l’année de Paris si elle est couverte. Le formulaire P27 conserve le code APEN historique de P26. Chaque archive affiche sa propre norme. Les signalements suivent la date de constitution à Paris.
+
+| Outil officiel | Résultat sur les données fictives |
+|---|---|
+| Dsn-Val 2026.1.0.19 | 52 fichiers acceptés sans anomalie, dont décembre payé le 5 janvier 2027. Le fichier invalide et le témoin NAF 2025 sont refusés. |
+| Dsn-Val 2027.1.0.6 | 25 fichiers acceptés sans anomalie, témoin invalide refusé. Les montants des tests de structure proviennent du moteur 2026. |
+
+La DSN mensuelle issue d’un calcul de janvier 2027 reste bloquée dans l’application. Les [conditions d’ouverture](parametres-2027.md) détaillent les paramètres et les tests restants.
+
 ## Livraison du 3 décembre 2026
 
 - `src/lib/payroll/dsn-norm.ts` : norme dérivée du mois principal déclaré (DSN mensuelle) ou de l'année du fichier (signalements). NAF rév. 2 et NAF 2025 distinguées par leur lettre finale (Z ou A à F, contre Y ou G à L).
@@ -20,7 +31,7 @@ Certaines tables de la note sont des images (contrôles de datation 4.4.12) et l
 - Le moteur de paie refuse les mois de 2027 tant que les paramètres 2027 ne sont pas sourcés (`ENGINE_LAST_SUPPORTED_DAY`).
 - Le dépôt réel reste désactivé : les fichiers sont des pré-contrôles.
 
-## À faire dans le générateur
+## Inventaire initial des impacts du 29 novembre 2026
 
 | Rubrique | Changement P27V01 | Fichier concerné |
 |---|---|---|
@@ -42,7 +53,7 @@ Certaines tables de la note sont des images (contrôles de datation 4.4.12) et l
 | S21.G00.30.006 | Année de naissance limitée à 19xx et 20xx | contrôle à ajouter |
 | S20.G00.05.003 / .014 | Fraction au format n (11 pour une entreprise non fractionnée, inchangé) ; `05.014` seulement en cas de fractionnement | aucun |
 
-## Ordre de travail proposé
+## Plan initial du 29 novembre 2026
 
 1. Paramètre de norme dérivé du mois principal déclaré, un seul générateur pour P26V01 et P27V01.
 2. Retrait APEN/APET, CET patronale en 148, taux patronal 81.008.

@@ -5,6 +5,9 @@ import "./dsn.css";
 export const metadata = { title: "DSN d’essai" };
 import Link from "next/link";
 
+import { DSN_YEARS, dsnDeclaresApeCodes, dsnNormForMonth, dsnNormForEventFile, selectDsnYear } from "@/lib/payroll/dsn-norm";
+import { dsnFileDay, dsnMonthBlocker } from "@/lib/payroll/dsn-period";
+import { ENGINE_FIRST_SUPPORTED_DAY } from "@/lib/payroll/bulletin/params";
 import { prisma } from "@/lib/prisma";
 import DsnOrganizationForm from "./DsnOrganizationForm";
 import DsnExportButton from "./DsnExportButton";
@@ -43,14 +46,16 @@ const MONTHS = [
   "Décembre",
 ];
 
-export default async function DsnPreparationPage() {
+export default async function DsnPreparationPage({ searchParams }: { searchParams: { annee?: string | string[] } }) {
   const membership = await getPayrollMembership();
   if (!membership) return null;
   if (!["OWNER", "ADMIN"].includes(membership.accessRole)) {
     return null;
   }
 
-  const [settingsRows, employees, dsnStatusRows, lockedPeriods, archives, stoppages, workEvents] = await Promise.all([
+  const fileDay = dsnFileDay();
+  const eventNorm = DSN_YEARS.includes(fileDay.getUTCFullYear()) ? dsnNormForEventFile(fileDay) : null;
+  const [settingsRows, employees, dsnStatusRows, allLockedPeriods, archives, stoppages, workEvents] = await Promise.all([
     prisma.$queryRaw<OrganizationSettingsRow[]>`
       SELECT "contactName", "contactEmail", "contactPhone", "declaredContactType", "enterpriseApenCode", "urssafSiret", "retirementSiret", "paymentBic", ("paymentIbanCiphertext" IS NOT NULL) AS "paymentAccountConfigured", "subrogationBic", ("subrogationIbanCiphertext" IS NOT NULL) AS "subrogationAccountConfigured", "sepaMandatesConfirmed"
       FROM "dsn_organization_settings"
@@ -66,10 +71,9 @@ export default async function DsnPreparationPage() {
       EmployeeDsnStatusRow[]
     >`SELECT "employeeId" FROM "dsn_employee_profiles" WHERE "organizationId" = ${membership.organizationId}`,
     prisma.payrollPeriod.findMany({
-      where: { organizationId: membership.organizationId, status: "LOCKED", year: 2026 },
+      where: { organizationId: membership.organizationId, status: "LOCKED", year: { in: [...DSN_YEARS] } },
       select: { id: true, year: true, month: true, paymentDate: true },
       orderBy: [{ year: "desc" }, { month: "desc" }],
-      take: 12,
     }),
     prisma.dsn_declarations.findMany({
       where: { organizationId: membership.organizationId },
@@ -78,6 +82,9 @@ export default async function DsnPreparationPage() {
       select: {
         id: true,
         payrollPeriodId: true,
+        normVersion: true,
+        warnings: true,
+        payroll_periods: { select: { month: true, year: true } },
         version: true,
         fileName: true,
         sha256: true,
@@ -90,8 +97,8 @@ export default async function DsnPreparationPage() {
         organizationId: membership.organizationId,
         status: "VALIDATED",
         type: { in: ["SICK_LEAVE", "WORK_ACCIDENT", "MATERNITY", "PATERNITY"] },
-        startDate: { lte: new Date() },
-        endDate: { gte: new Date("2026-01-01T00:00:00Z") },
+        startDate: { lte: fileDay },
+        endDate: { gte: new Date(ENGINE_FIRST_SUPPORTED_DAY + "T00:00:00Z") },
         employee: { deletedAt: null },
       },
       orderBy: [{ startDate: "desc" }, { id: "asc" }],
@@ -115,6 +122,7 @@ export default async function DsnPreparationPage() {
         id: true,
         absenceId: true,
         nature: true,
+        normVersion: true,
         version: true,
         declarationOrder: true,
         fileName: true,
@@ -125,6 +133,13 @@ export default async function DsnPreparationPage() {
     }),
   ]);
 
+  const year = selectDsnYear(searchParams.annee, allLockedPeriods[0]?.year, fileDay.getUTCFullYear());
+  const norm = dsnNormForMonth(year);
+  const needsApe = dsnDeclaresApeCodes(norm);
+  const lockedPeriods = allLockedPeriods.filter((period) => period.year === year).map((period) => ({
+    ...period,
+    reason: dsnMonthBlocker(period) ?? (!period.paymentDate ? "Renseignez la date de paiement avant l’export." : null),
+  }));
   const settings = settingsRows[0];
   const demoOnly = employees.length > 0 && employees.every((employee) => employee.isDemoData);
   const configuredIds = new Set(dsnStatusRows.map((row) => row.employeeId));
@@ -134,7 +149,7 @@ export default async function DsnPreparationPage() {
       settings?.contactName && settings.contactEmail && settings.contactPhone && settings.declaredContactType,
       "contact DSN",
     ],
-    [settings?.enterpriseApenCode, "code APEN de l'entreprise"],
+    [!needsApe || settings?.enterpriseApenCode, "code APEN de l'entreprise"],
     [settings?.urssafSiret, "SIRET de l'Urssaf"],
     [settings?.retirementSiret, "SIRET de la caisse de retraite"],
     [settings?.paymentAccountConfigured && settings.paymentBic, "compte de prélèvement"],
@@ -161,10 +176,13 @@ export default async function DsnPreparationPage() {
       </PageTop>
       <DsnWorkspace
         demo={demoOnly}
+        year={year}
+        norm={norm}
         organizationReady={organizationReady}
         missing={missingProfiles}
         total={employees.length}
         months={lockedPeriods.length}
+        monthReady={lockedPeriods.some((period) => !period.reason)}
         sections={{
           entreprise: (
             <>
@@ -192,6 +210,8 @@ export default async function DsnPreparationPage() {
                   <Icon name="down" />
                 </summary>
                 <DsnOrganizationForm
+                  key={year}
+                  year={year}
                   initial={{
                     contactName: settings?.contactName ?? "",
                     contactEmail: settings?.contactEmail ?? "",
@@ -220,6 +240,7 @@ export default async function DsnPreparationPage() {
               </div>
               <p>Vérifiez l’identité, l’adresse et les codes du contrat. Ces informations servent à la déclaration.</p>
               <DsnPeople
+                year={year}
                 people={sortedEmployees.map((e) => ({
                   id: e.id,
                   name: e.firstName + " " + e.lastName,
@@ -237,15 +258,25 @@ export default async function DsnPreparationPage() {
                   Voir la paie <Icon name="arrow" />
                 </Link>
               </div>
+              <nav className="dsnYears" aria-label="Année du mois de paie">
+                {DSN_YEARS.map((y) => (
+                  <Link key={y} href={`/dashboard/payroll/dsn?annee=${y}#mois`} scroll={false}
+                    aria-current={y === year ? "page" : undefined}>
+                    {y}<span>{dsnNormForMonth(y)}</span>
+                  </Link>
+                ))}
+              </nav>
               {!lockedPeriods.length ? (
-                <p>Clôturez un mois de paie de 2026 pour préparer le premier fichier d’essai.</p>
-              ) : (
-                <p>
-                  Chaque génération lance les contrôles du mois. Les fichiers déjà produits restent dans l’historique.
+                <p className="dsnPeriodInfo">
+                  {dsnMonthBlocker({ year, month: 1 }) ??
+                    `Clôturez un mois de paie de ${year} pour préparer le premier fichier d’essai.`}
                 </p>
+              ) : (
+                <p>Le mois de travail détermine la norme, même si le salaire est versé l’année suivante.</p>
               )}
               {lockedPeriods.map((period) => {
                 const n = archives.filter((a) => a.payrollPeriodId === period.id).length;
+                const { reason } = period;
                 return (
                   <div className="dsnLine" key={period.id}>
                     <span>
@@ -258,8 +289,13 @@ export default async function DsnPreparationPage() {
                           : "Date de paiement à renseigner"}
                         {n ? " · " + n + " fichier" + (n > 1 ? "s" : "") : ""}
                       </small>
+                      {reason ? <small className="dsnPending">{reason}</small> : null}
                     </span>
-                    <DsnExportButton periodId={period.id} />
+                    {reason ? (
+                      <Link className="textAction" href={`/dashboard/payroll/${period.id}?tab=bulletins`}>
+                        Ouvrir le mois <Icon name="arrow" />
+                      </Link>
+                    ) : <DsnExportButton periodId={period.id} />}
                   </div>
                 );
               })}
@@ -289,7 +325,9 @@ export default async function DsnPreparationPage() {
                   Registre <Icon name="arrow" />
                 </Link>
               </div>
-              <p>Retrouvez les arrêts validés et les reprises anticipées, indépendamment de la clôture du mois.</p>
+              <p>{eventNorm
+                ? `Les signalements d’essai suivent la norme du jour de création du fichier (${eventNorm}), quelle que soit l’année de l’arrêt.`
+                : "La norme des nouveaux signalements n’est pas encore disponible."}</p>
               {!stoppages.length ? <p className="quiet">Aucun arrêt validé.</p> : null}
               {stoppages.map((a) => (
                 <div key={a.id} className="dsnLine">
@@ -308,12 +346,12 @@ export default async function DsnPreparationPage() {
                       </Link>
                     ) : null}
                   </span>
-                  <DsnWorkEventButton
+                  {eventNorm ? <DsnWorkEventButton
                     absenceId={a.id}
                     anticipatedRecovery={Boolean(
-                      a.returnDate && a.returnDate <= a.endDate && a.returnDate <= new Date(),
+                      a.returnDate && a.returnDate <= a.endDate && a.returnDate <= fileDay,
                     )}
-                  />
+                  /> : null}
                 </div>
               ))}
             </>
@@ -330,10 +368,10 @@ export default async function DsnPreparationPage() {
                   id: "m" + a.id,
                   date: a.createdAt,
                   file: a.fileName,
-                  label: a.employeeCount + " salarié" + (a.employeeCount === 1 ? "" : "s"),
+                  label: MONTHS[a.payroll_periods.month - 1] + " " + a.payroll_periods.year + " · " + a.normVersion + " · " + a.employeeCount + " salarié" + (a.employeeCount === 1 ? "" : "s"),
                   version: a.version,
                   hash: a.sha256,
-                  warnings: [] as string[],
+                  warnings: Array.isArray(a.warnings) ? a.warnings.filter((w): w is string => typeof w === "string") : [],
                   url: `/api/payroll/periods/${a.payrollPeriodId}/dsn?mode=test&archiveId=${a.id}`,
                 })),
                 ...workEvents.map((a) => ({
@@ -341,7 +379,7 @@ export default async function DsnPreparationPage() {
                   date: a.createdAt,
                   file: a.fileName,
                   label:
-                    (a.nature === "04" ? "Arrêt" : "Reprise anticipée") + " · ordre " + a.declarationOrder.toString(),
+                    a.normVersion + " · " + (a.nature === "04" ? "Arrêt" : "Reprise anticipée") + " · ordre " + a.declarationOrder.toString(),
                   version: a.version,
                   hash: a.sha256,
                   warnings: Array.isArray(a.warnings)
@@ -358,9 +396,12 @@ export default async function DsnPreparationPage() {
                       <small>
                         {stamp(a.date)} · {a.label} · version {a.version}
                       </small>
-                      {a.warnings.map((w, i) => (
-                        <p key={i}>{w}</p>
-                      ))}
+                      {a.warnings.length > 0 && (
+                        <details>
+                          <summary>Points à vérifier ({a.warnings.length}) <Icon name="down" /></summary>
+                          {a.warnings.map((w, i) => <p key={i}>{w}</p>)}
+                        </details>
+                      )}
                       <details>
                         <summary>
                           Empreinte SHA-256 <Icon name="down" />

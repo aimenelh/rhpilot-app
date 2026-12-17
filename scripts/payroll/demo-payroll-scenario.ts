@@ -5,7 +5,7 @@
  */
 import { randomUUID } from "node:crypto";
 import { prisma } from "../../src/lib/prisma";
-import { DEMO_EMPLOYEES } from "../../src/lib/demo-employees";
+import { DEMO_EMPLOYEES, demoHireDate } from "../../src/lib/demo-employees";
 import { resetDemoPayroll } from "../../src/lib/payroll/demo-payroll";
 import { demoPaymentDate } from "../../src/lib/payroll/demo-payroll-data";
 import { calculatePayrollPeriod } from "../../src/lib/payroll/payroll-period-calculation";
@@ -24,9 +24,7 @@ export async function createDemoOrganization(today: Date, name = "Démonstration
   await prisma.organization.create({ data: { id: organizationId, name, siret: "99999999999999" } });
   await prisma.employee.createMany({
     data: DEMO_EMPLOYEES.map((template) => {
-      const hireDate = new Date(today);
-      hireDate.setUTCDate(hireDate.getUTCDate() + template.hireOffset);
-      hireDate.setUTCHours(9, 0, 0, 0);
+      const hireDate = demoHireDate(today, template.hireOffset);
       return { organizationId, firstName: template.firstName, lastName: template.lastName, civility: template.civility, position: template.position, hireDate, contractType: template.contractType, isDemoData: true };
     }),
   });

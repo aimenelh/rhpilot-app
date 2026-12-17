@@ -35,7 +35,7 @@ export async function publishPayslipsAction(periodId: string): Promise<PublishPa
 
   const payslips = await prisma.payslip.findMany({
     where: { organizationId, payrollPeriodId: period.id, documentStatus: { in: ["GENERATED", "PUBLISHED"] }, storageKey: { not: null } },
-    select: { id: true, employeeId: true, storageKey: true, documentStatus: true },
+    select: { id: true, employeeId: true, storageKey: true, documentStatus: true, updatedAt: true },
   });
   if (payslips.length === 0) return { error: "Générez d'abord les bulletins PDF." };
 
@@ -72,7 +72,11 @@ export async function publishPayslipsAction(periodId: string): Promise<PublishPa
           actorUserId: user.id, actorKind: "EMPLOYER",
         });
         if (payslip.documentStatus !== "PUBLISHED") {
-          await tx.payslip.update({ where: { id: payslip.id }, data: { documentStatus: "PUBLISHED", publishedAt: new Date() } });
+          const published = await tx.payslip.updateMany({
+            where: { id: payslip.id, organizationId, payrollPeriodId: period.id, documentStatus: "GENERATED", updatedAt: payslip.updatedAt },
+            data: { documentStatus: "PUBLISHED", publishedAt: new Date() },
+          });
+          if (published.count !== 1) throw new Error("Le bulletin a changé pendant la remise. Rechargez le mois.");
         }
         return result;
       });

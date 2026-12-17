@@ -17,6 +17,7 @@ import { resolveApprenticeshipMinimum, resolveProfessionalisationMinimum } from 
 import { buildAlternanceMinimumSnapshot, type AlternanceMinimumSnapshot } from "./alternance-minimum-snapshot";
 import { calculateAgeAtDate, resolveEmployeeAlternanceProfile } from "./alternance-profile";
 import { assertPayrollOutputConsistency } from "./payroll-output-consistency";
+import { assertPayrollPeriodSupported, parsePaymentDate } from "./bulletin/coverage";
 import { BULLETIN_ENGINE_VERSION, computePayslip } from "./bulletin/compute";
 import { daysBetweenInclusive, monthBounds, toIsoDay } from "./bulletin/calendar";
 import { terminationMonthlyIssue, type TerminationDsnData } from "./dsn-termination";
@@ -89,16 +90,23 @@ function terminationInput(stored: StoredTermination, contract: string, prior: { 
   };
 }
 
-export async function calculatePayrollPeriod(input: { periodId: string; organizationId: string; ruleCode: string; ruleScope: string; actorUserId?: string }): Promise<PayrollPeriodCalculationResult> {
-  const period = await prisma.payrollPeriod.findFirst({ where: { id: input.periodId, organizationId: input.organizationId }, select: { id: true, year: true, month: true, status: true, paymentDate: true } });
+export async function calculatePayrollPeriod(input: { periodId: string; organizationId: string; ruleCode: string; ruleScope: string; actorUserId?: string; paymentDate?: string; recalculateFrom?: string }): Promise<PayrollPeriodCalculationResult> {
+  const period = await prisma.payrollPeriod.findFirst({ where: { id: input.periodId, organizationId: input.organizationId }, select: { id: true, year: true, month: true, status: true, paymentDate: true, updatedAt: true } });
   if (!period) throw new Error("Période de paie introuvable.");
-  if (period.status !== "DRAFT") throw new Error("Seule une période en préparation peut être calculée ou recalculée.");
+  const expectedStatus = input.recalculateFrom ?? "DRAFT";
+  if (period.status !== expectedStatus || !["DRAFT", "CALCULATED", "REVIEW", "VALIDATED"].includes(expectedStatus)) {
+    throw new Error("La période a changé ou elle est clôturée. Rechargez la page avant de recalculer.");
+  }
+  assertPayrollPeriodSupported(period);
+  const bounds = monthBounds(period.year, period.month);
+  const paymentDay = input.paymentDate ?? (period.paymentDate ? toIsoDay(period.paymentDate) : bounds.last);
+  const paidOn = parsePaymentDate(paymentDay);
+  if (paymentDay < bounds.first) throw new Error("La date de paiement précède le mois à calculer.");
   if (!input.ruleCode.trim() || !input.ruleScope.trim()) throw new Error("Le code et le périmètre de la règle de paie sont obligatoires.");
 
   // Organisations créées avant la reprise automatique : complète une fois leurs données officielles depuis le SIRET.
   await ensureOrganizationRegistryData(input.organizationId);
 
-  const bounds = monthBounds(period.year, period.month);
   const start = new Date(`${bounds.first}T00:00:00.000Z`);
   const end = new Date(`${bounds.last}T23:59:59.999Z`);
   const calculationDate = new Date(`${bounds.first}T12:00:00.000Z`);
@@ -335,7 +343,7 @@ export async function calculatePayrollPeriod(input: { periodId: string; organiza
     const termination = storedTermination ? terminationInput(storedTermination, employee.contractType, prior, displayName, terminationWarnings, { hireDate, contractEndDate: contractEndDate ?? bounds.last }) : null;
 
     // --- Prélèvement à la source ---
-    const withholdingProfile = await resolveEmployeeWithholdingTaxProfile({ organizationId: input.organizationId, employeeId: employee.id, periodDate: calculationDate });
+    const withholdingProfile = await resolveEmployeeWithholdingTaxProfile({ organizationId: input.organizationId, employeeId: employee.id, periodDate: paidOn });
 
     // --- Titres-restaurant et transport ---
     if (variableInputs.mealVoucherCount > 0 && (settings.mealVoucherFaceValue === null || settings.mealVoucherEmployerShare === null)) throw new Error(`Calcul bloqué pour ${displayName} : renseignez la valeur faciale et la part patronale des titres-restaurant dans les paramètres de paie.`);
@@ -350,7 +358,7 @@ export async function calculatePayrollPeriod(input: { periodId: string; organiza
 
     const payslipInput: PayslipInput = {
       period: { year: period.year, month: period.month },
-      paymentDate: period.paymentDate ? toIsoDay(period.paymentDate) : undefined,
+      paymentDate: paymentDay,
       organization: {
         headcount,
         atmpRatePercent: socialContext.atmpRate,
@@ -412,7 +420,10 @@ export async function calculatePayrollPeriod(input: { periodId: string; organiza
 
   await prisma.$transaction(async (tx) => {
     await lockPayrollAbsenceChanges(tx, input.organizationId);
-    await assertPayrollPeriodStatus(tx, input.organizationId, period.id, "DRAFT");
+    await assertPayrollPeriodStatus(tx, input.organizationId, period.id, expectedStatus);
+    if (expectedStatus !== "DRAFT" && await tx.payslip.count({ where: { organizationId: input.organizationId, payrollPeriodId: period.id } })) {
+      throw new Error("Des bulletins ont déjà été produits pour ce mois.");
+    }
     await assertCurrentPayrollAbsences(tx, { organizationId: input.organizationId, year: period.year, month: period.month,
       calculations: calculated.map((entry) => ({ employeeId: entry.employeeId, absences: entry.validatedAbsences })) });
     const activeIds = calculated.map((entry) => entry.employeeId);
@@ -448,7 +459,7 @@ export async function calculatePayrollPeriod(input: { periodId: string; organiza
           status: result.withholding.mode === "PERSONALIZED" ? "RATE_PROVIDED" : "DEFAULT_GRID",
           rate: result.withholding.rate,
           amount: totals.withholdingTax,
-          validFrom: entry.withholdingProfile ? entry.withholdingProfile.validFrom.toISOString() : start.toISOString(),
+          validFrom: entry.withholdingProfile ? entry.withholdingProfile.validFrom.toISOString() : paidOn.toISOString(),
           validUntil: entry.withholdingProfile?.validUntil?.toISOString() ?? null,
           source: entry.withholdingProfile ? entry.withholdingProfile.source : "NON_PERSONNALISE",
           sourceReference: entry.withholdingProfile?.sourceReference ?? null,
@@ -473,7 +484,12 @@ export async function calculatePayrollPeriod(input: { periodId: string; organiza
       }
       await persistPayrollLedger(tx, calculation.id, buildBulletinLedger(result, rules.ruleVersionId));
     }
-    await tx.payrollPeriod.update({ where: { id: period.id }, data: { status: "CALCULATED", calculatedAt: new Date() } });
+    // Le nouveau versement et tous les bulletins changent ensemble, jamais avant un calcul réussi.
+    const updated = await tx.payrollPeriod.updateMany({
+      where: { id: period.id, organizationId: input.organizationId, status: expectedStatus, updatedAt: period.updatedAt },
+      data: { status: "CALCULATED", calculatedAt: new Date(), validatedAt: null, paymentDate: paidOn },
+    });
+    if (updated.count !== 1) throw new Error("La période a changé pendant le calcul. Rechargez la page avant de réessayer.");
   }, { maxWait: 10000, timeout: 60000 });
 
   if (classificationUnmatched.length > 0) {

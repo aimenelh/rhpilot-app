@@ -4,6 +4,7 @@ import { notFound, redirect } from "next/navigation";
 import { AlertTriangle, ArrowLeft, ArrowRight, CheckCircle2, ExternalLink, FileText } from "lucide-react";
 
 import { prisma } from "@/lib/prisma";
+import { payrollPeriodBlocker } from "@/lib/payroll/bulletin/coverage";
 import { checkPayrollPeriodReadiness } from "@/lib/payroll/period-preflight";
 import { employmentWindow, selectPeriodProfile, type PeriodProfileSelection } from "@/lib/payroll/profile-selection";
 import { loadTerminations } from "@/lib/payroll/bulletin/period-loader";
@@ -96,7 +97,7 @@ export default async function PayrollPeriodPage({ params, searchParams }: { para
     }),
     prisma.absence.findMany({ where: { organizationId, status: "VALIDATED", startDate: { lte: periodEnd }, endDate: { gte: periodStart } }, select: { id: true, employeeId: true, type: true, startDate: true, endDate: true }, orderBy: [{ startDate: "asc" }] }),
     prisma.absence.count({ where: { organizationId, status: { in: ["TO_VALIDATE", "TO_PROVIDE_JUSTIFICATION", "TO_REVIEW_JUSTIFICATION"] }, startDate: { lte: periodEnd }, endDate: { gte: periodStart } } }),
-    prisma.payslip.findMany({ where: { organizationId, payrollPeriodId: period.id }, select: { id: true, employeeId: true, documentStatus: true } }),
+    prisma.payslip.findMany({ where: { organizationId, payrollPeriodId: period.id }, select: { id: true, employeeId: true, documentStatus: true, publishedAt: true } }),
     loadTerminations(organizationId, period.id).catch(() => new Map<string, never>()),
     prisma.$queryRaw<Array<{ employeeId: string }>>`SELECT "employeeId" FROM "payroll_entry_reviews" WHERE "organizationId" = ${organizationId} AND "payrollPeriodId" = ${period.id}`.catch(() => [] as Array<{ employeeId: string }>),
   ]);
@@ -179,6 +180,9 @@ export default async function PayrollPeriodPage({ params, searchParams }: { para
     };
   }), { year: period.year, month: period.month }, { bulletinEngine: true });
 
+  const calculationBlocker = payrollPeriodBlocker(period);
+  const paymentDay = period.paymentDate?.toISOString().slice(0, 10);
+  const anyPublished = payslips.some((p) => p.documentStatus === "PUBLISHED" || p.publishedAt);
   const readyToCalculate = readiness.ready && strayIssues.length === 0;
   const calculationRule = validatedRules.find((rule) => rule.code !== "FR.SMIC.MONTHLY_GROSS") ?? null;
   const isAdmin = membership.accessRole === "OWNER" || membership.accessRole === "ADMIN";
@@ -325,7 +329,7 @@ export default async function PayrollPeriodPage({ params, searchParams }: { para
       <nav className="tabs sixTabs studioScroll" aria-label="Étapes du mois">
       {TABS.map(([code,label],i)=><Link className="studioTab" key={code} href={href({tab:code})} aria-current={tab===code?"page":undefined}>{tabDone[code]?<Icon name="check"/>:<span>{i+1}.</span>}{label}</Link>)}
       </nav>
-      <div className="payStepCaption"><b>{tab==="saisie"?"Renseignez les éléments du mois":tab==="controle"?"Vérifiez les données avant le calcul":tab==="bulletins"?"Relisez les bulletins avant diffusion":"Préparez la déclaration"}</b><span>{statusLine}</span></div>
+      <div className="payStepCaption"><b>{calculationBlocker ? "Préparez les variables pour votre cabinet" : tab==="saisie"?"Renseignez les éléments du mois":tab==="controle"?"Vérifiez les données avant le calcul":tab==="bulletins"?"Relisez les bulletins avant diffusion":"Préparez la déclaration"}</b><span>{statusLine}</span></div>
        <div className="studioNative payDetail">
       {tab === "saisie" ? (
         <section className="entrySheet">
@@ -409,16 +413,22 @@ export default async function PayrollPeriodPage({ params, searchParams }: { para
           <div className="rounded-2xl border border-surface-border bg-white p-5 md:p-6">
             <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
               <div className="max-w-2xl">
-                <h2 className="text-lg font-semibold text-ink">{hasResults ? "Paie calculée" : "Calculer la paie du mois"}</h2>
+                <h2 className="text-lg font-semibold text-ink">{calculationBlocker ? "Préparer les variables" : hasResults ? "Paie calculée" : "Calculer la paie du mois"}</h2>
                 <p className="mt-1 text-sm leading-6 text-ink-soft">
-                  {period.status === "LOCKED" ? "Le mois est clôturé : les résultats ne changent plus." : hasResults && period.status === "DRAFT" ? "La saisie a été rouverte depuis le dernier calcul : recalculez pour tenir compte de vos modifications." : hasResults ? "Relisez les remarques ci-dessous, puis les bulletins." : "RH Pilot calcule chaque bulletin à partir des contrats, des absences validées et de votre saisie."}
+                  {calculationBlocker ? "La saisie et l’export des variables pour votre cabinet restent disponibles." : period.status === "LOCKED" ? "Le mois est clôturé. Les résultats ne changent plus." : hasResults && period.status === "DRAFT" ? "La saisie a été rouverte depuis le dernier calcul : recalculez pour tenir compte de vos modifications." : hasResults ? "Relisez les remarques ci-dessous, puis les bulletins." : "RH Pilot calcule chaque bulletin à partir des contrats, des absences validées et de votre saisie."}
                 </p>
+                {!calculationBlocker && (
+                  <p className="mt-2 text-sm leading-6 text-ink-soft">
+                    {period.paymentDate && hasResults ? `Versement retenu le ${frDate(period.paymentDate)}. ` : ""}
+                    {period.status !== "LOCKED" ? "Vérifiez la date de versement avant le calcul. Elle détermine le taux de prélèvement à la source applicable." : null}
+                  </p>
+                )}
               </div>
-              {isAdmin && period.status !== "LOCKED" && calculationRule ? (
-                <RunCalculationButton periodId={period.id} ruleCode={calculationRule.code} ruleScope={calculationRule.scope} alreadyCalculated={hasResults} disabled={!readyToCalculate || membership.accessRole !== "OWNER"} nextHref={href({ tab: "controle" })} />
+              {isAdmin && period.status !== "LOCKED" && calculationRule && !calculationBlocker ? (
+                <RunCalculationButton initialDate={paymentDay ?? periodLastIso} earliestDate={periodFirstIso} periodId={period.id} ruleCode={calculationRule.code} ruleScope={calculationRule.scope} alreadyCalculated={hasResults} disabled={!readyToCalculate || membership.accessRole !== "OWNER"} nextHref={href({ tab: "controle" })} />
               ) : null}
             </div>
-            {!calculationRule ? <p className="mt-4 rounded-lg border border-accent-amber/30 bg-accent-amber/5 px-3 py-2 text-sm text-ink-soft">Aucune version de règle de paie validée n&apos;est disponible pour ce mois.</p> : null}
+            {!calculationRule && !calculationBlocker ? <p className="mt-4 rounded-lg border border-accent-amber/30 bg-accent-amber/5 px-3 py-2 text-sm text-ink-soft">Aucune version de règle de paie validée n&apos;est disponible pour ce mois.</p> : null}
           </div>
 
           {!readyToCalculate ? (
@@ -462,7 +472,15 @@ export default async function PayrollPeriodPage({ params, searchParams }: { para
 
       {tab === "bulletins" ? (
         <section className="mt-5 space-y-5">
-          {!hasResults ? (
+          {!hasResults && calculationBlocker ? (
+            <div className="rounded-2xl border border-surface-border bg-white px-5 py-6">
+              <h3 className="font-semibold text-ink">Bulletins indisponibles pour {monthLabel.toLowerCase()}</h3>
+              <p className="my-2 text-sm text-ink-soft">{calculationBlocker}</p>
+              <Link href={href({ tab: "saisie" })} className="text-sm font-semibold text-brand-primary hover:underline">
+                Revenir aux variables de paie
+              </Link>
+            </div>
+          ) : !hasResults ? (
             <div className="rounded-2xl border border-surface-border bg-white px-5 py-10 text-center"><FileText size={22} className="mx-auto text-ink-faint" /><p className="mt-2 text-sm font-medium text-ink">Pas encore de bulletin</p><p className="mt-1 text-sm text-ink-soft">Calculez la paie dans l&apos;onglet <Link href={href({ tab: "controle" })} className="font-semibold text-brand-primary hover:underline">Contrôle</Link>.</p></div>
           ) : (
             <div className="overflow-hidden rounded-2xl border border-surface-border bg-white">
@@ -473,12 +491,15 @@ export default async function PayrollPeriodPage({ params, searchParams }: { para
 
           {hasResults && period.status === "DRAFT" ? <p className="rounded-xl border border-accent-amber/30 bg-accent-amber/5 px-4 py-3 text-sm text-ink-soft">La saisie a été rouverte : recalculez la paie dans l&apos;onglet Contrôle avant de la valider.</p> : null}
 
-          {isAdmin && resultsComplete && ["CALCULATED", "REVIEW", "VALIDATED"].includes(period.status) ? (
+          {isAdmin && !calculationBlocker && resultsComplete && ["CALCULATED", "REVIEW", "VALIDATED"].includes(period.status) ? (
             <div className="grid gap-5 rounded-2xl border border-surface-border bg-white p-5 md:grid-cols-[1fr_auto] md:items-end md:p-6">
               <div>
                 <h3 className="font-semibold text-ink">Valider le mois</h3>
-                <p className="mt-1 text-sm leading-6 text-ink-soft">La clôture fige les calculs. Vous pourrez ensuite produire les PDF et les mettre à disposition des salariés.</p>
-                <div className="mt-4"><ClosePeriodButton periodId={period.id} employeeCount={employees.length} /></div>
+                <p className="mt-1 text-sm leading-6 text-ink-soft">
+                  {period.paymentDate ? <strong>Versement prévu le {frDate(period.paymentDate)}. </strong> : null}
+                  La clôture fige les calculs. Vérifiez la date de paiement avant de valider.
+                </p>
+                <div className="mt-4"><ClosePeriodButton periodId={period.id} employeeCount={employees.length} reviewedAt={period.updatedAt.toISOString()} /></div>
               </div>
               <BackToEntryButton periodId={period.id} entryHref={href({ tab: "saisie" })} />
             </div>
@@ -487,7 +508,11 @@ export default async function PayrollPeriodPage({ params, searchParams }: { para
           {period.status === "LOCKED" && isAdmin ? (
             <div className="grid gap-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
               <div className="space-y-5">
-                <PayrollPayslipGenerateButton periodId={period.id} />
+                {anyPublished ? (
+                  <a className="inline-flex items-center gap-2 text-sm font-semibold text-brand-primary underline" href={`/api/payroll/periods/${period.id}/payslips`}>
+                    Télécharger les bulletins déjà générés
+                  </a>
+                ) : calculationBlocker ? <p>{calculationBlocker}</p> : <PayrollPayslipGenerateButton periodId={period.id} paymentDay={paymentDay} />}
                 {generatedCount > 0 ? <PublishPayslipsPanel data={publishData} /> : null}
               </div>
               <div className="min-w-0 rounded-2xl border border-surface-border bg-white p-5">
@@ -496,7 +521,7 @@ export default async function PayrollPeriodPage({ params, searchParams }: { para
                 <div className="mt-4">
                   <PayrollReopenButton
                     periodId={period.id}
-                    disabledReason={payslips.some((payslip) => payslip.documentStatus === "PUBLISHED") ? "Des bulletins de ce mois ont été remis aux salariés : il ne peut plus être rouvert. Une erreur se corrige par une régularisation sur la paie du mois suivant." : null}
+                    disabledReason={anyPublished ? "Des bulletins de ce mois ont été remis aux salariés : il ne peut plus être rouvert. Une erreur se corrige par une régularisation sur la paie du mois suivant." : null}
                   />
                 </div>
               </div>
@@ -508,8 +533,8 @@ export default async function PayrollPeriodPage({ params, searchParams }: { para
       {tab === "declaration" ? (
         <section className="mt-5 rounded-2xl border border-surface-border bg-white p-5 md:p-6">
           <h2 className="text-lg font-semibold text-ink">Déclaration sociale nominative</h2>
-          <p className="mt-1 max-w-2xl text-sm leading-6 text-ink-soft">{period.status === "LOCKED" ? "Le mois est clôturé : préparez son fichier DSN d'essai à partir des calculs figés, puis déposez-le en mode test sur net-entreprises." : "La DSN se prépare une fois le mois validé et clôturé dans l'onglet Bulletins."}</p>
-          <Link href="/dashboard/payroll/dsn" className="mt-4 inline-flex items-center gap-2 rounded-lg border border-surface-border bg-white px-4 py-2.5 text-sm font-semibold text-ink hover:bg-surface-subtle">Ouvrir l&apos;espace DSN <ExternalLink size={15} /></Link>
+          <p className="mt-1 max-w-2xl text-sm leading-6 text-ink-soft">{calculationBlocker ?? (period.status === "LOCKED" ? "Le fichier d’essai reprend les calculs du mois clôturé. RH Pilot ne transmet aucune déclaration aux organismes." : "La DSN se prépare une fois le mois validé et clôturé dans l’onglet Bulletins.")}</p>
+          <Link href={`/dashboard/payroll/dsn?annee=${period.year}#mois`} className="mt-4 inline-flex items-center gap-2 rounded-lg border border-surface-border bg-white px-4 py-2.5 text-sm font-semibold text-ink hover:bg-surface-subtle">Ouvrir l&apos;espace DSN <ExternalLink size={15} /></Link>
         </section>
       ) : null}
 
@@ -532,7 +557,7 @@ export default async function PayrollPeriodPage({ params, searchParams }: { para
           <MinimumSalaryControlSection periodId={period.id} employees={employees.map((employee) => ({ id: employee.id, firstName: employee.firstName, lastName: employee.lastName }))} />
           <div>
             <h3 className="text-sm font-semibold text-ink">Référentiel</h3>
-            <p className="mt-1 text-sm text-ink-soft">Moteur de bulletin RH Pilot, paramètres 2026 datés et sourcés.{calculationRule ? ` Règle de cycle : ${calculationRule.code} v${calculationRule.version}.` : ""}</p>
+            <p className="mt-1 text-sm text-ink-soft">{calculationBlocker ?? `Moteur de bulletin RH Pilot, paramètres ${period.year} datés et sourcés.`}{calculationRule && !calculationBlocker ? ` Règle de cycle : ${calculationRule.code} v${calculationRule.version}.` : ""}</p>
           </div>
         </div>
       </details>

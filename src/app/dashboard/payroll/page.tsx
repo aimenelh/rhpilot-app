@@ -1,4 +1,5 @@
 import { Icon, PageTop, Face } from "@/components/atelier/Studio";
+import { payrollPeriodBlocker } from "@/lib/payroll/bulletin/coverage";
 import { monthlyLedger } from "@/lib/payroll/monthly-ledger";
 import { PayrollWorkspace } from "./PayrollWorkspace";
 import { redirect } from "next/navigation";
@@ -155,6 +156,7 @@ export default async function PayrollPage({ searchParams }: { searchParams: { vu
   const demoEmployees = employees.filter((employee) => employee.isDemoData);
   const realEmployees = employees.filter((employee) => !employee.isDemoData);
   const now = dateKey(new Date());
+  const currentBlocker = payrollPeriodBlocker({ year: Number(now.slice(0, 4)), month: Number(now.slice(5, 7)) });
   const owner = membership.accessRole === "OWNER",
     profiles = searchParams.vue === "profils";
   const activePeriod = periods.find((p) => p.id === searchParams.periode) ?? periods.find((p) => p.status !== "LOCKED");
@@ -164,6 +166,7 @@ export default async function PayrollPage({ searchParams }: { searchParams: { vu
       <PayrollWorkspace
         key={activePeriod.id}
         ledger={ledger}
+        calculationBlocker={payrollPeriodBlocker(activePeriod)}
         month={MONTHS[ledger.period.month - 1]}
         initial={searchParams.vue}
         missing={ledger.people.filter((p) => p.partTime === null).length}
@@ -251,7 +254,7 @@ export default async function PayrollPage({ searchParams }: { searchParams: { vu
                       <b>
                         {MONTHS[p.month - 1]} {p.year}
                       </b>
-                      <span>{PAYROLL_STATUS_LABELS[p.status] ?? p.status}</span>
+                      <span>{p.status === "DRAFT" && payrollPeriodBlocker(p) ? "Variables uniquement" : PAYROLL_STATUS_LABELS[p.status] ?? p.status}</span>
                       <Icon name="right" />
                     </Link>
                     {p.status === "LOCKED" ? <PayrollReopenInlineButton periodId={p.id} /> : null}
@@ -264,12 +267,12 @@ export default async function PayrollPage({ searchParams }: { searchParams: { vu
                     <div className="max-w-2xl">
                       <p className="text-sm font-medium text-ink">Entreprise de démonstration</p>
                       <p className="mt-1 text-xs leading-5 text-ink-faint">
-                        Salaires, cumuls depuis janvier, organismes et numéros fictifs : vous pouvez calculer, clôturer
-                        et générer la DSN du mois pour essayer tout le parcours. Cette DSN ne peut pas être déposée sur
-                        net-entreprises.
+                        {currentBlocker
+                          ? `${currentBlocker} Vos exemples restent disponibles. La remise à zéro est désactivée pour préserver les anciens mois.`
+                          : "Les salaires, les cumuls et les organismes sont fictifs. Essayez le calcul et la clôture du mois. Ne déposez aucun fichier de démonstration sur net-entreprises."}
                       </p>
                     </div>
-                    <DemoPayrollSetupButton hasPayroll={periods.length > 0} />
+                    {!currentBlocker && <DemoPayrollSetupButton hasPayroll={periods.length > 0} />}
                   </section>
                 ) : demoEmployees.length > 0 ? (
                   <section className="mt-5 rounded-xl border border-surface-border bg-surface-subtle/40 px-5 py-4">

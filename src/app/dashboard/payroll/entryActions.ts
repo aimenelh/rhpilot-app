@@ -7,20 +7,22 @@ import { prisma } from "@/lib/prisma";
 import { getBulletinVariable } from "@/lib/payroll/bulletin/variables";
 import { readDsnBonusDeclaration } from "@/lib/payroll/bulletin/inputs";
 import { RECURRING_CODES, entryTabOf, parseCellInput } from "@/lib/payroll/entry-grid";
+import { assertCurrentPayrollAbsences, lockPayrollAbsenceChanges } from "@/lib/payroll/period-absence-safety";
+import { assertPayrollPeriodSupported } from "@/lib/payroll/bulletin/coverage";
 import { calculatePayrollPeriod } from "@/lib/payroll/payroll-period-calculation";
 import { getPayrollMembership } from "@/lib/payrollAccess";
 import { userFacingError } from "@/lib/userFacingError";
 
 export type EntryActionResult = { ok: true; count?: number } | { error: string; cellErrors?: Record<string, string> };
 
-type Context = { organizationId: string; userId: string; period: { id: string; year: number; month: number; status: string } };
+type Context = { organizationId: string; userId: string; period: { id: string; year: number; month: number; status: string; updatedAt: Date } };
 
 async function context(periodId: string, options: { draftOnly?: boolean } = {}): Promise<Context> {
   const membership = await getPayrollMembership();
   const user = await getCurrentUser();
   if (!membership || !user) throw new Error("Session expirée, veuillez recharger la page.");
   if (!["OWNER", "ADMIN"].includes(membership.accessRole)) throw new Error("Seuls les administrateurs peuvent préparer la paie.");
-  const period = await prisma.payrollPeriod.findFirst({ where: { id: periodId, organizationId: membership.organizationId }, select: { id: true, year: true, month: true, status: true } });
+  const period = await prisma.payrollPeriod.findFirst({ where: { id: periodId, organizationId: membership.organizationId }, select: { id: true, year: true, month: true, status: true, updatedAt: true } });
   if (!period) throw new Error("Période de paie introuvable.");
   if (options.draftOnly && period.status !== "DRAFT") throw new Error("La saisie est fermée : revenez à la saisie pour modifier ce mois.");
   return { organizationId: membership.organizationId, userId: user.id, period };
@@ -254,14 +256,13 @@ export async function backToEntryAction(periodId: string): Promise<EntryActionRe
   }
 }
 
-/** Calcule ou recalcule le mois (un mois calculé non clôturé repasse d'abord en saisie). */
-export async function runPayrollCalculation(periodId: string, ruleCode: string, ruleScope: string): Promise<EntryActionResult> {
+/** Calcule ou recalcule le mois sans modifier le statut si le nouveau calcul échoue. */
+export async function runPayrollCalculation(periodId: string, ruleCode: string, ruleScope: string, paymentDate?: string): Promise<EntryActionResult> {
   try {
     const { organizationId, userId, period } = await context(periodId);
     if (period.status === "LOCKED") return { error: "Ce mois est clôturé : rouvrez-le avec un motif pour le recalculer." };
     await assertNoPayslips(organizationId, period.id);
-    if (period.status !== "DRAFT") await prisma.payrollPeriod.update({ where: { id: period.id }, data: { status: "DRAFT", validatedAt: null } });
-    const result = await calculatePayrollPeriod({ periodId: period.id, organizationId, ruleCode, ruleScope, actorUserId: userId });
+    const result = await calculatePayrollPeriod({ periodId: period.id, organizationId, ruleCode, ruleScope, actorUserId: userId, paymentDate, recalculateFrom: period.status });
     refresh(period.id);
     return { ok: true, count: result.employeeCount };
   } catch (error) {
@@ -271,10 +272,14 @@ export async function runPayrollCalculation(periodId: string, ruleCode: string, 
 }
 
 /** Valide et clôture le mois : les bulletins peuvent ensuite être produits. */
-export async function closePayrollPeriodAction(periodId: string): Promise<EntryActionResult> {
+export async function closePayrollPeriodAction(periodId: string, reviewedAt?: string): Promise<EntryActionResult> {
   try {
     const { organizationId, userId, period } = await context(periodId);
     if (!["CALCULATED", "REVIEW", "VALIDATED"].includes(period.status)) return { error: period.status === "DRAFT" ? "Calculez la paie avant de la valider." : "Ce mois est déjà clôturé." };
+    assertPayrollPeriodSupported(period);
+    if (reviewedAt && reviewedAt !== period.updatedAt.toISOString()) {
+      return { error: "Le calcul a changé depuis votre dernière consultation. Rechargez le mois pour vérifier les montants et la date de paiement." };
+    }
     const { start, end } = bounds(period.year, period.month);
     const [employeeCount, calculations] = await Promise.all([
       prisma.employee.count({ where: { organizationId, deletedAt: null, hireDate: { lte: end }, OR: [{ contractEndDate: null }, { contractEndDate: { gte: start } }] } }),
@@ -284,7 +289,22 @@ export async function closePayrollPeriodAction(periodId: string): Promise<EntryA
     if (calculations.some((calculation) => calculation.calculationSnapshot === null || Number(calculation.grossAmount) < 0 || Number(calculation.netPaid) < 0)) return { error: "Validation impossible : un calcul enregistré est incomplet. Relancez le calcul." };
     const now = new Date();
     await prisma.$transaction(async (tx) => {
-      await tx.payrollPeriod.update({ where: { id: period.id }, data: { status: "LOCKED", validatedAt: now, lockedAt: now } });
+      await lockPayrollAbsenceChanges(tx, organizationId);
+      const absenceIds = await assertCurrentPayrollAbsences(tx, {
+        organizationId, year: period.year, month: period.month,
+        calculations: calculations.map((row) => ({
+          employeeId: row.employeeId, absences: (row.calculationSnapshot as { validatedAbsences?: unknown })?.validatedAbsences,
+        })),
+      });
+      const locked = await tx.payrollPeriod.updateMany({
+        where: { id: period.id, organizationId, status: period.status, updatedAt: period.updatedAt },
+        data: { status: "LOCKED", validatedAt: now, lockedAt: now },
+      });
+      if (locked.count !== 1) throw new Error("Le calcul du mois a changé. Vérifiez le nouveau calcul avant de clôturer.");
+      await tx.absence.updateMany({
+        where: { organizationId, id: { in: absenceIds }, status: "VALIDATED", payrollImpactStatus: "READY" },
+        data: { payrollImpactStatus: "INTEGRATED" },
+      });
       await tx.auditLog.create({ data: { id: randomUUID(), organizationId, actorUserId: userId, action: "payroll.period.locked", entityType: "PayrollPeriod", entityId: period.id, metadata: { from: period.status, employeeCount, lockedAt: now.toISOString() } } });
     });
     refresh(period.id);

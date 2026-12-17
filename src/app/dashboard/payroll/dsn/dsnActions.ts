@@ -1,5 +1,6 @@
 "use server";
 
+import { assertApeCode, dsnDeclaresApeCodes, dsnNormForMonth } from "@/lib/payroll/dsn-norm";
 import { normalizeDsnComplementaryAffiliations } from "@/lib/payroll/dsn-complementary-affiliations";
 import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
@@ -52,7 +53,7 @@ function exactCode(formData: FormData, key: string, label: string, length: numbe
 
 function listedCode(formData: FormData, key: string, label: string, allowed: Set<string>): string {
   const result = exactCode(formData, key, label, 2);
-  if (!allowed.has(result)) throw new Error(`${label} n'est pas une valeur P26V01 prise en charge.`);
+  if (!allowed.has(result)) throw new Error(`${label} n'est pas une valeur DSN prise en charge.`);
   return result;
 }
 
@@ -76,8 +77,13 @@ export async function saveDsnOrganizationSettings(
     const contactEmail = required(formData, "contactEmail", "L'adresse e-mail du contact DSN").toLowerCase();
     const contactPhone = required(formData, "contactPhone", "Le téléphone du contact DSN");
     const declaredContactType = listedCode(formData, "declaredContactType", "Le type de contact chez le déclaré", CONTACT_TYPES);
-    const enterpriseApenCode = code(formData, "enterpriseApenCode", "Le code APEN de l'entreprise", 5);
-    if (!/^\d{4}[A-Z]$/.test(enterpriseApenCode)) throw new Error("Le code APEN doit respecter le format NAF sur 5 caractères, par exemple 6201Z.");
+    const rawYear = value(formData, "dsnYear");
+    const norm = rawYear ? dsnNormForMonth(Number(rawYear)) : null;
+    // Un ancien formulaire sans année reste soumis au contrôle APEN.
+    const enterpriseApenCode = norm && !dsnDeclaresApeCodes(norm) ? null : assertApeCode(
+      required(formData, "enterpriseApenCode", "Le code APEN de l'entreprise"),
+      "le code APEN de l'entreprise", ["NAF_REV2", "NAF_2025"],
+    );
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contactEmail)) throw new Error("L'adresse e-mail du contact DSN est invalide.");
     if (!/^[+0-9(). /-]{10,20}$/.test(contactPhone)) throw new Error("Le numéro de téléphone du contact DSN doit comporter entre 10 et 20 caractères autorisés.");
 
@@ -101,7 +107,7 @@ export async function saveDsnOrganizationSettings(
           "contactEmail" = EXCLUDED."contactEmail",
           "contactPhone" = EXCLUDED."contactPhone",
           "declaredContactType" = EXCLUDED."declaredContactType",
-          "enterpriseApenCode" = EXCLUDED."enterpriseApenCode",
+          "enterpriseApenCode" = COALESCE(EXCLUDED."enterpriseApenCode", "dsn_organization_settings"."enterpriseApenCode"),
           "urssafSiret" = EXCLUDED."urssafSiret",
           "retirementSiret" = EXCLUDED."retirementSiret",
           "paymentIbanCiphertext" = COALESCE(EXCLUDED."paymentIbanCiphertext", "dsn_organization_settings"."paymentIbanCiphertext"),
@@ -120,7 +126,7 @@ export async function saveDsnOrganizationSettings(
           action: "dsn.organization.settings.updated",
           entityType: "Organization",
           entityId: membership.organizationId,
-          metadata: { testModeOnly: true, declaredContactType, enterpriseApenCode },
+          metadata: { testModeOnly: true, declaredContactType, normVersion: norm, ...(enterpriseApenCode && { enterpriseApenCode }) },
         },
       });
     });
@@ -269,7 +275,7 @@ export async function saveDsnEmployeeProfile(
           action: "dsn.employee.profile.updated",
           entityType: "Employee",
           entityId: employee.id,
-          metadata: { nirStoredEncrypted: true, normVersion: "P26V01" },
+          metadata: { nirStoredEncrypted: true },
         },
       });
     });
@@ -304,7 +310,7 @@ export async function saveDsnComplementaryAffiliations(employeeId: string, _prev
       if (changed !== 1) throw new Error("Enregistrez d'abord le profil DSN du salarié dans cette organisation.");
       await tx.auditLog.create({ data: { id: randomUUID(), organizationId: membership.organizationId, actorUserId: user.id,
         action: "dsn.employee.affiliations.updated", entityType: "Employee", entityId: employeeId,
-        metadata: { coverages: affiliations.map((item) => item.coverage), normVersion: "P26V01" } } });
+        metadata: { coverages: affiliations.map((item) => item.coverage) } } });
     });
     revalidatePath("/dashboard/payroll/dsn");
     revalidatePath(`/dashboard/payroll/dsn/employees/${employeeId}`);

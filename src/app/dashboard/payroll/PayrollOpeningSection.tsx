@@ -1,5 +1,6 @@
 "use client";
 
+import { getParisDateParts } from "@/lib/parisDate";
 import { useFormState, useFormStatus } from "react-dom";
 import { savePaidLeaveOpening, savePayrollOpening, type PayrollOpeningFormState } from "./openingActions";
 
@@ -86,7 +87,7 @@ export function PayrollOpeningSection({ employeeId, paidLeave, cumuls }: { emplo
         <p className="text-sm font-semibold text-ink">Cumuls de l&apos;année</p>
         <div className="grid gap-3 sm:grid-cols-4">
           <label className="block text-xs font-medium text-ink-soft">Année
-            <input name="year" type="number" min="2026" step="1" required defaultValue={cumuls?.year ?? 2026} className={FIELD} />
+            <input name="year" type="number" min="2026" step="1" required defaultValue={cumuls?.year ?? getParisDateParts(new Date()).year} className={FIELD} />
           </label>
           <label className="block text-xs font-medium text-ink-soft">Arrêtés à fin
             <select name="throughMonth" required defaultValue={cumuls?.throughMonth ?? 1} className={`${FIELD} bg-white`}>{MONTHS.map((month, index) => <option key={month} value={index + 1}>{month}</option>)}</select>

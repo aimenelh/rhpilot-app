@@ -1,3 +1,5 @@
+import { payrollPeriodBlocker } from "./bulletin/coverage";
+
 export type PayrollPreflightSeverity = "BLOCKING" | "WARNING";
 
 export type PayrollPreflightCode =
@@ -5,6 +7,7 @@ export type PayrollPreflightCode =
   | "PARTIAL_MONTH_EXIT"
   | "EXIT_WITHOUT_TERMINATION"
   | "OVERLAPPING_PROFILES"
+  | "PERIOD_NOT_COVERED"
   | "NO_EMPLOYEES"
   | "MISSING_PAYROLL_PROFILE"
   | "MISSING_BASE_SALARY"
@@ -39,7 +42,7 @@ export interface PayrollPreflightResult {
 }
 
 /**
- * Contrôle uniquement la complétude des données salarié nécessaires à un
+ * Vérifie la couverture de la période et les données salarié nécessaires à un
  * futur calcul. Il ne déduit aucune règle sociale et ne remplace pas la
  * résolution des règles légales/conventionnelles.
  */
@@ -48,10 +51,16 @@ export function checkPayrollPeriodReadiness(
   period?: { year: number; month: number },
   options: { bulletinEngine?: boolean } = {},
 ): PayrollPreflightResult {
+  const issues: PayrollPreflightIssue[] = [];
+  if (period && options.bulletinEngine) {
+    const message = payrollPeriodBlocker(period);
+    if (message) issues.push({ code: "PERIOD_NOT_COVERED", severity: "BLOCKING", message });
+  }
   if (employees.length === 0) {
     return {
       ready: false,
       issues: [
+        ...issues,
         {
           code: "NO_EMPLOYEES",
           severity: "BLOCKING",
@@ -60,8 +69,6 @@ export function checkPayrollPeriodReadiness(
       ],
     };
   }
-
-  const issues: PayrollPreflightIssue[] = [];
 
   for (const employee of employees) {
     const displayName = `${employee.firstName} ${employee.lastName}`.trim();

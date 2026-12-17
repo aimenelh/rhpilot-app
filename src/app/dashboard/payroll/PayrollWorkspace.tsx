@@ -19,11 +19,13 @@ const amount = (r: LedgerRow) =>
 
 export function PayrollWorkspace({
   ledger,
+  calculationBlocker,
   month,
   initial,
   missing,
 }: {
   ledger: Ledger;
+  calculationBlocker: string | null;
   month: string;
   initial?: string;
   missing: number;
@@ -138,6 +140,12 @@ export function PayrollWorkspace({
               Exporter le CSV
             </button>
           </div>
+          {calculationBlocker && (
+            <p className="payPeriodNotice">
+              <strong>Variables de paie uniquement.</strong> {calculationBlocker} Vous pouvez préparer les variables,
+              les vérifier et exporter le CSV pour votre cabinet.
+            </p>
+          )}
           {draft ? (
             <div className="payLine">
               <div className="row between">
@@ -283,13 +291,13 @@ export function PayrollWorkspace({
               Entrées et sorties
             </Link>
             <Link href={root + (draft ? "?tab=controle" : "")} className="add">
-              {draft ? "Contrôler la paie" : "Voir les bulletins"}
+              {calculationBlocker ? "Voir les contrôles" : draft ? "Contrôler la paie" : "Voir les bulletins"}
               <Icon name="arrow" />
             </Link>
           </div>
           <div className="monthlyLinks">
             <Link href="/dashboard/payroll?vue=profils">Profils de paie</Link>
-            <Link href="/dashboard/payroll/dsn">Espace DSN</Link>
+            <Link href={`/dashboard/payroll/dsn?annee=${period.year}#mois`}>Espace DSN</Link>
             <span>Accès anticipé · Vérifiez les bulletins avant diffusion.</span>
           </div>
         </div>

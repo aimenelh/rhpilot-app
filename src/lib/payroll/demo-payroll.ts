@@ -10,6 +10,8 @@ import { randomUUID } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { checkSiret } from "@/lib/siret";
+import { getParisDateParts } from "@/lib/parisDate";
+import { assertPayrollPeriodSupported } from "./bulletin/coverage";
 import { FULL_TIME_SCHEDULE } from "./bulletin/calendar";
 import { territoryFromDepartment } from "./bulletin/period-loader";
 import { encryptDsnSensitiveValue } from "./dsn-pii";
@@ -42,8 +44,10 @@ type Prepared = {
 export async function resetDemoPayroll(input: { organizationId: string; actorUserId: string | null; today?: Date }): Promise<DemoPayrollResetResult> {
   const { organizationId } = input;
   const today = input.today ?? new Date();
-  const year = today.getUTCFullYear();
-  const month = today.getUTCMonth() + 1;
+  const { year, month } = getParisDateParts(today);
+  // Même en janvier, où il n'y a pas de cumuls à calculer, ne jamais effacer
+  // la démonstration existante pour la remplacer par une paie indisponible.
+  assertPayrollPeriodSupported({ year, month });
 
   const employees = await prisma.employee.findMany({
     where: { organizationId, deletedAt: null },

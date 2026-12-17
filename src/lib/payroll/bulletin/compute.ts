@@ -13,12 +13,12 @@
  * explicite plutôt que de produire un bulletin approximatif.
  */
 import { addDays, assertSchedule, calendarDays, daysBetweenInclusive, fromIsoDay, monthBounds, paidLeaveCompanySchedule, paidLeaveDaysForAbsence, publicHolidays, weekdayIndex, type CalendarDay, type IsoDay } from "./calendar";
+import { assertPayrollPeriodSupported, parsePaymentDate } from "./coverage";
 import { valueAbsence, type ValuedAbsence } from "./absences";
 import {
+  AGIRC_ARRCO_RATES,
   CONTRIBUTION_RATES,
   APPRENTICE_ANNUAL_TAX_EXEMPTION,
-  ENGINE_FIRST_SUPPORTED_DAY,
-  ENGINE_LAST_SUPPORTED_DAY,
   MissingParameterError,
   EXPENSES,
   LEGAL_MONTHLY_HOURS,
@@ -37,7 +37,7 @@ import { NO_SEVERANCE, addTerminationLines } from "./termination";
 import { shortContractPasApplies } from "./short-contract";
 import type { PaidLeaveBalances, PaidLeaveOutcome, PayslipInput, PayslipLine, PayslipResult, SickPayHistory, YearToDate } from "./types";
 
-export const BULLETIN_ENGINE_VERSION = "rhpilot-bulletin-2026.6";
+export const BULLETIN_ENGINE_VERSION = "rhpilot-bulletin-2026.7";
 
 export function emptyYearToDate(year: number): YearToDate {
   return {
@@ -91,11 +91,10 @@ export function computePayslip(input: PayslipInput): PayslipResult {
   const sources = new Set<string>();
   const { organization: org, employee, pay } = input;
   const { year, month } = input.period;
-  if (!Number.isInteger(year) || !Number.isInteger(month) || month < 1 || month > 12) throw new Error("La période de paie est invalide.");
+  assertPayrollPeriodSupported(input.period);
   const period = monthBounds(year, month);
-  if (period.first < ENGINE_FIRST_SUPPORTED_DAY) throw new Error(`Le moteur de bulletin couvre les périodes à compter du ${frDate(ENGINE_FIRST_SUPPORTED_DAY)}.`);
-  if (period.last > ENGINE_LAST_SUPPORTED_DAY) throw new MissingParameterError(`Les paramètres légaux de ${year} (plafond de la sécurité sociale, Smic, taux de cotisations) ne sont pas encore intégrés. Le calcul est bloqué jusqu’à leur intégration.`);
   const paymentDate = input.paymentDate ?? period.last;
+  const paidOn = parsePaymentDate(paymentDate);
   const periodDate = fromIsoDay(period.first);
 
   // --- Contrôles de contexte -------------------------------------------------
@@ -115,14 +114,15 @@ export function computePayslip(input: PayslipInput): PayslipResult {
   }
 
   const rates = valueAt(CONTRIBUTION_RATES, periodDate, "taux de cotisations");
+  const pension = valueAt(AGIRC_ARRCO_RATES, periodDate, "retraite complémentaire, CEG, CET et Apec");
   const pmss = valueAt(PMSS, periodDate, "plafond mensuel de la sécurité sociale");
   const smicHourly = valueAt(SMIC_HOURLY, periodDate, "Smic horaire");
   const rgduSmicHourly = valueAt(RGDU_SMIC_HOURLY, periodDate, "Smic RGDU");
   const rgdu = valueAt(RGDU, periodDate, "RGDU");
   const overtimeParams = valueAt(OVERTIME, periodDate, "heures supplémentaires");
   const expenseParams = valueAt(EXPENSES, periodDate, "frais professionnels");
-  for (const source of [rates.source, pmss.source, smicHourly.source, rgdu.source]) sources.add(source);
-  const r = rates.value;
+  for (const source of [rates.source, pension.source, pmss.source, smicHourly.source, rgduSmicHourly.source, rgdu.source]) sources.add(source);
+  const r = { ...rates.value, ...pension.value };
   const thresholds = headcountThresholds(org.headcount);
   const isApprentice = employee.contract === "APPRENTISSAGE";
 
@@ -512,9 +512,9 @@ export function computePayslip(input: PayslipInput): PayslipResult {
   const t2EmployeeRate = r.retraiteT2Employee + r.cegT2Employee;
   const t2EmployerRate = r.retraiteT2Employer + r.cegT2Employer;
   const apprenticeFactor = isApprentice ? employeeScale : 1;
-  contribution({ code: "RETRAITE_T1", label: "Complémentaire Tranche 1", section: "RETRAITE", base: baseT1, rate: t1EmployeeRate, employerRate: t1EmployerRate, amount: baseT1 * t1EmployeeRate * apprenticeFactor, employerAmount: baseT1 * t1EmployerRate, source: "Agirc-Arrco : tranche 1 3,15 % / 4,72 % et CEG 0,86 % / 1,29 %", detail: { agircArrcoEmployee: r.retraiteT1Employee, agircArrcoEmployer: r.retraiteT1Employer, cegEmployee: r.cegT1Employee, cegEmployer: r.cegT1Employer } });
-  contribution({ code: "RETRAITE_T2", label: "Complémentaire Tranche 2", section: "RETRAITE", base: baseT2, rate: t2EmployeeRate, employerRate: t2EmployerRate, amount: baseT2 * t2EmployeeRate * apprenticeFactor, employerAmount: baseT2 * t2EmployerRate, source: "Agirc-Arrco : tranche 2 8,64 % / 12,95 % et CEG 1,08 % / 1,62 %", detail: { agircArrcoEmployee: r.retraiteT2Employee, agircArrcoEmployer: r.retraiteT2Employer, cegEmployee: r.cegT2Employee, cegEmployer: r.cegT2Employer } });
-  contribution({ code: "CET", label: "Contribution d'équilibre technique (CET)", section: "RETRAITE", base: baseCet, rate: r.cetEmployee, employerRate: r.cetEmployer, amount: baseCet * r.cetEmployee * apprenticeFactor, employerAmount: baseCet * r.cetEmployer, source: "Agirc-Arrco : CET 0,14 % / 0,21 % sur la rémunération jusqu'à 8 plafonds, due au-delà du plafond" });
+  contribution({ code: "RETRAITE_T1", label: "Complémentaire Tranche 1", section: "RETRAITE", base: baseT1, rate: t1EmployeeRate, employerRate: t1EmployerRate, amount: baseT1 * t1EmployeeRate * apprenticeFactor, employerAmount: baseT1 * t1EmployerRate, source: pension.source, detail: { agircArrcoEmployee: r.retraiteT1Employee, agircArrcoEmployer: r.retraiteT1Employer, cegEmployee: r.cegT1Employee, cegEmployer: r.cegT1Employer } });
+  contribution({ code: "RETRAITE_T2", label: "Complémentaire Tranche 2", section: "RETRAITE", base: baseT2, rate: t2EmployeeRate, employerRate: t2EmployerRate, amount: baseT2 * t2EmployeeRate * apprenticeFactor, employerAmount: baseT2 * t2EmployerRate, source: pension.source, detail: { agircArrcoEmployee: r.retraiteT2Employee, agircArrcoEmployer: r.retraiteT2Employer, cegEmployee: r.cegT2Employee, cegEmployer: r.cegT2Employer } });
+  contribution({ code: "CET", label: "Contribution d'équilibre technique (CET)", section: "RETRAITE", base: baseCet, rate: r.cetEmployee, employerRate: r.cetEmployer, amount: baseCet * r.cetEmployee * apprenticeFactor, employerAmount: baseCet * r.cetEmployer, source: pension.source });
 
   // FAMILLE
   contribution({ code: "FAMILLE", label: "Famille", section: "FAMILLE", base: G, employerRate: r.allocationsFamiliales, employerAmount: G * r.allocationsFamiliales, source: rates.source });
@@ -522,7 +522,7 @@ export function computePayslip(input: PayslipInput): PayslipResult {
   // ASSURANCE CHÔMAGE
   contribution({ code: "CHOMAGE", label: "Assurance chômage", section: "CHOMAGE", base: baseFour, employerRate: r.chomage, employerAmount: baseFour * r.chomage, source: rates.source });
   contribution({ code: "AGS", label: "AGS (garantie des salaires)", section: "CHOMAGE", base: baseFour, employerRate: r.ags, employerAmount: baseFour * r.ags, source: rates.source });
-  if (employee.executive) contribution({ code: "APEC", label: "Apec", section: "CHOMAGE", base: baseFour, rate: r.apecEmployee, employerRate: r.apecEmployer, amount: baseFour * r.apecEmployee, employerAmount: baseFour * r.apecEmployer, source: rates.source });
+  if (employee.executive) contribution({ code: "APEC", label: "Apec", section: "CHOMAGE", base: baseFour, rate: r.apecEmployee, employerRate: r.apecEmployer, amount: baseFour * r.apecEmployee, employerAmount: baseFour * r.apecEmployer, source: pension.source });
 
   // AUTRES CONTRIBUTIONS DUES PAR L'EMPLOYEUR
   const others: Array<[string, string, number, number]> = [];
@@ -559,6 +559,12 @@ export function computePayslip(input: PayslipInput): PayslipResult {
 
   // --- Heures supplémentaires : exonérations -----------------------------------------
   const overtimeGross = round2(overtimeLines.reduce((total, line) => total + line.amount, 0) + structuralAmount * (G > 0 ? Math.max(0, 1 - (totalAbsenceDeduction + entryExitDeduction) / Math.max(pay.monthlyBaseSalary, 0.01)) : 0));
+  // Le cumul social est rattaché à l'emploi. Les plafonds fiscaux annuels
+  // nécessitent un historique des versements distinct en cas de décalage.
+  if (paidOn.getUTCFullYear() !== year && (overtimeGross > 0 || isApprentice)) {
+    const subject = isApprentice ? "de l’apprenti" : "des heures supplémentaires ou complémentaires";
+    throw new MissingParameterError(`Le calcul de l’exonération fiscale ${subject} nécessite les cumuls de l’année de versement ${paidOn.getUTCFullYear()}. Ce décalage de paie n’est pas encore pris en charge.`);
+  }
   const overtimeHoursForDeduction = overtimeLines.filter((line) => line.employerDeductionEligible).reduce((total, line) => total + line.hours, 0)
     + structuralHours * Math.max(0, 1 - (totalAbsenceDeduction + entryExitDeduction) / Math.max(pay.monthlyBaseSalary, 0.01));
   const taxExemptGrossCap = overtimeParams.value.annualTaxExemptNetCap / (1 - (1 - r.csgBaseAbatement) * r.csgDeductible);
@@ -679,7 +685,7 @@ export function computePayslip(input: PayslipInput): PayslipResult {
     if (ytd.grossTotal !== 0 && ytd.apprenticeFiscalIncome === undefined) throw new Error("Le cumul fiscal annuel avant exonération de l'apprenti manque : complétez la reprise avant de calculer le PAS.");
     const previousIncome = ytd.apprenticeFiscalIncome ?? 0;
     if (!Number.isFinite(previousIncome) || previousIncome < 0) throw new Error("Le cumul fiscal annuel de l'apprenti est invalide.");
-    const exemption = valueAt(APPRENTICE_ANNUAL_TAX_EXEMPTION, fromIsoDay(paymentDate), "exonération fiscale annuelle des apprentis");
+    const exemption = valueAt(APPRENTICE_ANNUAL_TAX_EXEMPTION, paidOn, "exonération fiscale annuelle des apprentis");
     sources.add(exemption.source);
     nonTaxableApprenticeIncome = round2(Math.min(fiscalNetBeforeExemption, Math.max(0, exemption.value - previousIncome)));
   }
@@ -696,9 +702,9 @@ export function computePayslip(input: PayslipInput): PayslipResult {
     withholdingSource = "Taux personnalisé transmis par la DGFiP (compte-rendu métier DSN)";
     rateIdentifier = input.withholding.rateIdentifier ?? null;
   } else {
-    const grid = valueAt(PAS_DEFAULT_GRIDS, fromIsoDay(paymentDate), "grille de taux par défaut du prélèvement à la source");
+    const grid = valueAt(PAS_DEFAULT_GRIDS, paidOn, "grille de taux par défaut du prélèvement à la source");
     if (shortContractPasApplies(employee, input.period)) {
-      const allowance = valueAt(PAS_SHORT_CONTRACT_ALLOWANCE, fromIsoDay(paymentDate), "abattement contrats courts");
+      const allowance = valueAt(PAS_SHORT_CONTRACT_ALLOWANCE, paidOn, "abattement contrats courts");
       shortContractAllowance = allowance.value;
       sources.add(allowance.source);
     }

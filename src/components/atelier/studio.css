@@ -1283,3 +1283,13 @@
     font-size: clamp(25px, 7vw, 34px);
   }
 }
+
+.live-studio .payroll .payPeriodNotice {
+  max-width: 74ch;
+  color: #504b43;
+  border-inline-start: 3px solid var(--red);
+  padding-inline-start: 14px;
+  margin: 12px 0 22px;
+  line-height: 1.55;
+  text-wrap: pretty;
+}
