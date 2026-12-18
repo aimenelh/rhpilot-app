@@ -200,10 +200,14 @@ export default async function AbsencesPage({
       view={searchParams.vue}
       initialDay={searchParams.date}
       employees={employees}
-      holidays={{
-        workedSolidarityDay: membership.organization.workedSolidarityDay,
-        alsaceMoselle: territoryFromDepartment(membership.organization.payrollDepartment ?? "").alsaceMoselle,
-      }}
+      holidays={
+        patterns
+          ? {
+              workedSolidarityDay: membership.organization.workedSolidarityDay,
+              alsaceMoselle: territoryFromDepartment(membership.organization.payrollDepartment ?? "").alsaceMoselle,
+            }
+          : undefined
+      }
       initialId={requested?.id}
       markers={milestones
         .filter((m) => !/absence|congé|arrêt/i.test(m.eventTemplate.label))
