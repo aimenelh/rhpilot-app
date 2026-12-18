@@ -1,0 +1,384 @@
+.live-studio .settingsDesk {
+  max-width: 1100px;
+  min-width: 0;
+  padding-top: clamp(8px, 2.4vw, 36px);
+  font-size: 15px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.live-studio :is(.settingsDesk, .cfgForm) {
+  --cfg-accent: #a43021;
+  --cfg-muted: #615f59;
+  --cfg-line: var(--hair, #e5e3dd);
+}
+.live-studio .settingsDesk :is(p, h3, ol) {
+  margin: 0;
+}
+.live-studio .settingsDesk .officeTitle {
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.live-studio .settingsDesk h3 {
+  font-size: 18px;
+  line-height: 1.35;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+.live-studio :is(.settingsDesk, .cfgForm) p {
+  font:
+    400 15px/1.5 var(--font-dm-sans),
+    sans-serif;
+  color: var(--cfg-muted);
+  max-width: 74ch;
+}
+.live-studio .settingsDesk p.cfgLead {
+  font-size: 16px;
+  margin: 6px 0 12px;
+}
+.live-studio .settingsDesk small {
+  display: block;
+  font-size: 14px;
+  line-height: 1.42;
+  color: var(--cfg-muted);
+  font-weight: 400;
+}
+.live-studio .cfgColumns,
+.live-studio .cfgPair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: clamp(32px, 6.2vw, 86px);
+}
+.live-studio .cfgGroup {
+  margin: 28px 0 32px;
+  min-width: 0;
+}
+.live-studio .cfgGroup > h3 {
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--cfg-line);
+}
+.live-studio .cfgEntry,
+.live-studio .cfgRow {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 17px 0;
+  border-bottom: 1px solid var(--cfg-line);
+  min-width: 0;
+}
+.live-studio .cfgEntry {
+  justify-content: space-between;
+  font-size: 16px;
+  color: inherit;
+  text-decoration: none;
+}
+.live-studio .cfgEntry b {
+  font-weight: 550;
+}
+.live-studio .cfgEntry small {
+  margin-top: 3px;
+}
+.live-studio .cfgEntry .ico {
+  flex: none;
+  color: #77746c;
+}
+.live-studio .cfgEntry:hover :is(b, .ico) {
+  color: var(--cfg-accent);
+}
+.live-studio .cfgRow {
+  flex-wrap: wrap;
+}
+.live-studio .cfgGrow {
+  flex: 1 1 235px;
+  min-width: 0;
+}
+.live-studio .cfgGrow h3 {
+  font:
+    600 17px/1.4 var(--font-dm-sans),
+    sans-serif;
+}
+.live-studio .cfgEditor {
+  max-width: 760px;
+}
+.live-studio .cfgForm {
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+  font:
+    400 15px/1.45 var(--font-dm-sans),
+    sans-serif;
+  overflow-wrap: anywhere;
+}
+.live-studio .settingsDesk .cfgForm {
+  margin: 24px 0 12px;
+}
+.live-studio .cfgForm :is(fieldset, div) {
+  min-width: 0;
+}
+.live-studio .cfgForm fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.live-studio .cfgForm legend {
+  font-size: 16px;
+  line-height: 1.4;
+  font-weight: 650;
+  margin-bottom: 8px;
+}
+.live-studio .cfgForm .cfgPair {
+  gap: 16px;
+  align-items: end;
+}
+.live-studio .cfgForm fieldset > .cfgPair {
+  margin-top: 12px;
+}
+.live-studio .cfgForm label {
+  display: grid;
+  align-content: start;
+  min-width: 0;
+  gap: 6px;
+  color: inherit;
+  font-size: 15px;
+  font-weight: 550;
+}
+.live-studio :is(.cfgForm, .cfgTools) :is(input:not([type="checkbox"]), select, textarea) {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  width: 100%;
+  background-color: white;
+  color: var(--ink, #211f1a);
+  min-height: 46px;
+  padding: 9px 12px;
+  border: 1px solid #ccc9c0;
+  border-radius: 8px;
+  font-size: 16px;
+  font-weight: 400;
+}
+.live-studio .settingsDesk .cfgTools :is(input[type="search"], select) {
+  width: min(310px, 100%);
+}
+.live-studio .cfgForm label select {
+  text-overflow: ellipsis;
+}
+.live-studio .cfgForm :is(p, small) {
+  font-size: 14px;
+  color: var(--cfg-muted);
+}
+.live-studio .cfgForm label + p {
+  margin-top: -12px;
+}
+.live-studio .cfgForm a:not(.cfgBtn),
+.live-studio .cfgForm button:not(.cfgBtn) {
+  color: var(--cfg-accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.live-studio .cfgForm [hidden] {
+  display: none;
+}
+.live-studio .cfgForm table {
+  font-size: 14px;
+  width: 100%;
+  table-layout: fixed;
+}
+.live-studio .cfgForm table :is(th, td) {
+  padding: 4px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.live-studio :is(.settingsDesk, .cfgForm) .cfgCheck {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  font-size: 15px;
+  min-height: 44px;
+  font-weight: 450;
+  cursor: pointer;
+}
+.live-studio :is(.settingsDesk, .cfgForm) input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  accent-color: var(--cfg-accent);
+}
+.live-studio .cfgActions,
+.live-studio .cfgWeek,
+.live-studio .cfgTabs {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.live-studio .cfgWeek {
+  column-gap: 24px;
+}
+.live-studio .cfgTabs {
+  margin: 18px 0 6px;
+  border-bottom: 1px solid var(--cfg-line);
+  gap: clamp(11px, 3vw, 26px);
+}
+.live-studio .cfgTabs button {
+  border-bottom: 2px solid transparent;
+  min-height: 48px;
+  color: var(--cfg-muted);
+  font-size: 15px;
+  font-weight: 550;
+}
+.live-studio .cfgTabs button[aria-pressed="true"] {
+  color: var(--cfg-accent);
+  border-bottom-color: currentColor;
+}
+.live-studio .cfgBtn,
+.live-studio .cfgLink {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.35;
+  text-decoration: none;
+  cursor: pointer;
+}
+.live-studio .cfgBtn {
+  background: white;
+  color: var(--ink, #24201b);
+  border: 1px solid #ccc9c0;
+  padding: 10px 15px;
+  border-radius: 8px;
+}
+.live-studio .cfgBtn:hover,
+.live-studio .cfgBtn[aria-pressed="true"] {
+  background: #f9f4ed;
+  color: var(--cfg-accent);
+  border-color: var(--cfg-accent);
+}
+.live-studio .cfgBtn.primary {
+  color: white;
+  background: var(--cfg-accent);
+  border-color: var(--cfg-accent);
+}
+.live-studio .cfgBtn.primary:hover {
+  background: #83271a;
+}
+.live-studio .cfgBtn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.live-studio .cfgLink {
+  color: var(--cfg-accent);
+  text-align: left;
+}
+.live-studio .cfgLink:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.live-studio .cfgBulk {
+  background: #fff;
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: 8px 0;
+}
+.live-studio .cfgBulk .cfgGrow {
+  flex-basis: auto;
+}
+.live-studio :is(.settingsDesk, .cfgForm) summary {
+  cursor: pointer;
+  min-height: 44px;
+  font-size: 15px;
+  font-weight: 550;
+  color: var(--cfg-accent);
+  padding: 11px 0;
+}
+.live-studio .cfgModel {
+  border-bottom: 1px solid var(--cfg-line);
+}
+.live-studio .cfgModel summary {
+  padding: 17px 0;
+  font-size: 16px;
+  color: inherit;
+}
+.live-studio .cfgModel summary small {
+  display: inline-block;
+  margin-left: 10px;
+}
+.live-studio .settingsDesk .cfgModel ol {
+  padding: 0 0 12px 18px;
+  border-left: 2px solid #ece9e2;
+}
+.live-studio .cfgModel .cfgRow:last-child {
+  border-bottom: none;
+}
+.live-studio .cfgRegistry form {
+  margin-top: 10px;
+}
+.live-studio .settingsDesk .cfgEmpty {
+  padding: 28px 0 34px;
+}
+.live-studio .cfgEmpty h3 {
+  margin: 8px 0;
+}
+.live-studio :is(.settingsDesk, .cfgForm) :is(.cfgPreview, .cfgNotice, .cfgWarn) {
+  padding: 12px 15px;
+  border-radius: 8px;
+  max-width: 100%;
+  background: #faf7f0;
+}
+.live-studio :is(.settingsDesk, .cfgForm) .cfgWarn {
+  background: #fff0eb;
+  color: #972d1e;
+}
+.live-studio .settingsDesk .cfgNotice {
+  background: #eef7f1;
+  color: #195a48;
+  margin: 12px 0;
+}
+.live-studio .cfgGood {
+  color: #195a48;
+}
+.live-studio :is(.settingsDesk, .cfgForm) :focus-visible {
+  outline: 2px solid #19604e;
+  outline-offset: 3px;
+}
+@media (max-width: 850px) {
+  .live-studio .cfgColumns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .live-studio .cfgGroup {
+    margin: 22px 0 8px;
+  }
+  .live-studio .cfgEntry {
+    padding: 14px 0;
+  }
+}
+@media (max-width: 620px) {
+  .live-studio .cfgForm .cfgPair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .live-studio .settingsDesk .cfgTools :is(input[type="search"], select) {
+    width: 100%;
+  }
+  .live-studio .cfgTabs button {
+    font-size: 14px;
+  }
+  .live-studio .cfgRow {
+    gap: 7px 12px;
+  }
+  .live-studio .cfgGrow {
+    flex-basis: 100%;
+  }
+  .live-studio .cfgForm table input[type="number"] {
+    padding: 7px 4px;
+  }
+  .live-studio .cfgForm .cfgBtn {
+    flex: 1 1 auto;
+  }
+  .live-studio .cfgModel summary small {
+    display: block;
+    margin-left: 18px;
+  }
+}

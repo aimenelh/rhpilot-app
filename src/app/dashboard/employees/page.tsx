@@ -1,3 +1,5 @@
+import { siteCalendar } from "@/lib/workSitesData";
+import { locationOn } from "@/lib/workSites";
 import { Directory } from "@/components/atelier/Directory";
 import { Icon, dateText } from "@/components/atelier/Studio";
 import { dateKey } from "@/lib/pilotPlanning";
@@ -19,7 +21,7 @@ export const metadata = { title: "Salariés" };
 
 export const dynamic = "force-dynamic";
 
-export default async function EmployeesPage({ searchParams }: { searchParams: { status?: string; q?: string } }) {
+export default async function EmployeesPage({ searchParams }: { searchParams: { status?: string; q?: string; site?:string } }) {
   const membership = await getCurrentMembership();
   if (!membership) redirect("/dashboard");
 
@@ -47,6 +49,12 @@ export default async function EmployeesPage({ searchParams }: { searchParams: { 
   });
 
   const archived = status === "archived";
+  const today=dateKey(new Date());
+  const sites = await siteCalendar(
+    membership.organizationId,
+    canManageBulkData && !archived ? undefined : employees.map((e) => e.id),
+    today,
+  );
   const rows = employees.map((e) => {
     const name = e.firstName + " " + e.lastName;
     const events = e.events.filter(
@@ -56,6 +64,7 @@ export default async function EmployeesPage({ searchParams }: { searchParams: { 
     return {
       id: e.id,
       name,
+      siteId:locationOn(sites.history[e.id],today),
       job: e.position || "Poste non renseigné",
       manager: e.managerMembership ? getUserDisplayName(e.managerMembership.user) : "—",
       contract:
@@ -121,7 +130,8 @@ export default async function EmployeesPage({ searchParams }: { searchParams: { 
         </div>
       </div>
       <div id="board">
-        <Directory archived={archived} rows={rows} query={query}>
+        <Directory sites={sites.options} initialSite={searchParams.site} archived={archived} rows={rows} query={query}>
+          {canManageBulkData&&!archived?<Link className="textAction" href="/dashboard/configuration/sites">Sites <Icon name="right"/></Link>:null}
           <Link href={"/dashboard/employees" + (archived ? "" : "?status=archived")} className="textAction">
             {archived ? "Actifs" : "Archivés"} <Icon name="right" />
           </Link>

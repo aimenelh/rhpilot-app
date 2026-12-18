@@ -11,12 +11,15 @@ import { parisDayWindow } from "@/lib/parisDate";
 import { getUserDisplayName } from "@/lib/displayName";
 import { isAiEnabled } from "@/lib/ai";
 import { PageTop, Icon, Face, theme, symbol, longDay, dateText } from "@/components/atelier/Studio";
+import { SiteFilter } from "@/components/atelier/SiteFilter";
+import { siteCalendar } from "@/lib/workSitesData";
+import { atSite, filterSite } from "@/lib/workSites";
 import { CalendarTabs } from "./CalendarTabs";
 import { paletteFor } from "@/lib/presence";
 import { MonthSummaryButton } from "./MonthSummaryButton";
 export const metadata = { title: "Calendrier" };
 export const dynamic = "force-dynamic";
-type Query = { month?: string; view?: string; day?: string; category?: string };
+type Query = { site?: string; month?: string; view?: string; day?: string; category?: string };
 export default async function CalendarPage({ searchParams: q }: { searchParams: Query }) {
   const m = await getCurrentMembership();
   if (!m) redirect("/dashboard");
@@ -46,7 +49,7 @@ export default async function CalendarPage({ searchParams: q }: { searchParams: 
     AND: [ACTIVE_TASK_SCOPE, taskAccessWhere(m)],
     ...(view === "mine" ? { assignedMembershipId: m.id } : {}),
   };
-  const [tasks, leaves, late] = await Promise.all([
+  const [tasks, leaves, late, locations] = await Promise.all([
     prisma.task.findMany({
       where: {
         ...base,
@@ -93,13 +96,21 @@ export default async function CalendarPage({ searchParams: q }: { searchParams: 
         })
       : Promise.resolve([]),
     prisma.task.count({
-      where: { ...base, status: { notIn: ["CANCELLED", "DONE"] }, dueDate: { lt: parisDayWindow(asDay(today)).start } },
+      where: {
+        ...base,
+        status: { notIn: ["CANCELLED", "DONE"] },
+        dueDate: { lt: parisDayWindow(asDay(today)).start },
+      },
     }),
+    admin ? siteCalendar(m.organizationId) : null,
   ]);
+  const site = filterSite(q.site, locations?.options ?? []);
+  const isHere = (id: string, d: string) => atSite(locations?.history[id], d, site);
   const ordered = tasks
     .map((t) => ({ ...t, day: dateKey(t.dueDate) }))
     .filter(
       (t) =>
+        isHere(t.employeeEvent.employee.id, t.day) &&
         view !== "off" &&
         (!category || category === t.employeeEvent.eventTemplate.label) &&
         (view !== "todo" || t.status !== "DONE"),
@@ -127,11 +138,17 @@ export default async function CalendarPage({ searchParams: q }: { searchParams: 
     ...leaves
       .filter(
         (l) =>
+          isHere(l.employeeId, d) &&
           !category &&
           view !== "todo" &&
           dateKey(l.startDate) <= d &&
           dateKey(l.endDate) >= d &&
-          !(l.returnDate && l.returnReasonCode !== "02" && l.returnDate > l.startDate && dateKey(l.returnDate) <= d),
+          !(
+            l.returnDate &&
+            l.returnReasonCode !== "02" &&
+            l.returnDate > l.startDate &&
+            dateKey(l.returnDate) <= d
+          ),
       )
       .map((l) => ({
         id: l.id,
@@ -147,7 +164,7 @@ export default async function CalendarPage({ searchParams: q }: { searchParams: 
   ];
   const chosen = eventList(selected);
   const url = (day: string, mode = view, cat = category) =>
-    `/dashboard/calendar?month=${day.slice(0, 7)}&day=${day}&view=${mode}${cat ? "&category=" + encodeURIComponent(cat) : ""}`;
+    `/dashboard/calendar?month=${day.slice(0, 7)}&day=${day}&view=${mode}${site ? "&site=" + encodeURIComponent(site) : ""}${cat ? "&category=" + encodeURIComponent(cat) : ""}`;
   const modes = [
     ["all", "Tout le planning"],
     ["mine", "Mes tâches"],
@@ -196,6 +213,7 @@ export default async function CalendarPage({ searchParams: q }: { searchParams: 
                   <input type="hidden" name="month" value={raw} />
                   <input type="hidden" name="day" value={selected} />
                   <input type="hidden" name="view" value={view} />
+                  {site ? <input type="hidden" name="site" value={site} /> : null}
                   <select aria-label="Parcours affichés" id="calFilters" name="category" defaultValue={category}>
                     <option value="">Tous les parcours</option>
                     {categories.map((c) => (
@@ -210,7 +228,7 @@ export default async function CalendarPage({ searchParams: q }: { searchParams: 
             </div>
           </div>
           <div className="row between rosterTabs">
-            {admin ? <CalendarTabs active="month" day={selected} /> : <span />}
+            {admin ? <CalendarTabs active="month" day={selected} site={site} /> : <span />}
             <details className="monthModes">
               <summary>
                 {modes.find(([key]) => key === view)?.[1]} <Icon name="down" />
@@ -229,6 +247,7 @@ export default async function CalendarPage({ searchParams: q }: { searchParams: 
               </div>
             </details>
           </div>
+          {locations ? <SiteFilter options={locations.options} value={site} href={url(selected)} /> : null}
           <div className="calendarBody">
             <div className="calList">
               <div className="dategrid">
@@ -304,11 +323,13 @@ export default async function CalendarPage({ searchParams: q }: { searchParams: 
               </Link>
             </section>
           </div>
-          <div className="studioFilters">
-            <Link href="/dashboard?filter=overdue">En retard · {late}</Link>
-            <Link href="/dashboard?filter=soon">Sous 7 jours</Link>
-            {isAiEnabled() ? <MonthSummaryButton year={year} month={month} /> : null}
-          </div>
+          {!site ? (
+            <div className="studioFilters">
+              <Link href="/dashboard?filter=overdue">En retard · {late}</Link>
+              <Link href="/dashboard?filter=soon">Sous 7 jours</Link>
+              {isAiEnabled() ? <MonthSummaryButton year={year} month={month} /> : null}
+            </div>
+          ) : null}
         </div>
       </div>
     </>

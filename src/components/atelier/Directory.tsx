@@ -1,12 +1,15 @@
 "use client";
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
+import { siteLabel, filterSite, type LocationOption } from "@/lib/workSites";
+import { SiteFilter } from "./SiteFilter";
 import { Face, Icon, theme } from "./Studio";
 type Entry = {
   id: string;
   name: string;
   job: string;
   manager: string;
+  siteId?: string;
   contract: string;
   date: string;
   track: string;
@@ -20,20 +23,28 @@ const match = (s: string) =>
     .replace(/[\u0300-\u036f]/g, "");
 export function Directory({
   rows,
+  sites = [],
+  initialSite,
   archived = false,
   portal = false,
   query = "",
   children,
 }: {
   rows: Entry[];
+  sites?: LocationOption[];
+  initialSite?: string;
   archived?: boolean;
   portal?: boolean;
   query?: string;
   children?: ReactNode;
 }) {
   const [filter, set] = useState(query);
-  const list = rows.filter((r) =>
-    match([r.name, r.job, r.manager, r.contract, r.track].join(" ")).includes(match(filter.trim())),
+  const [site, pick] = useState(() => filterSite(initialSite, sites));
+  const label = (r: Entry) => (sites.length && r.siteId ? siteLabel(sites, r.siteId) : "");
+  const list = rows.filter(
+    (r) =>
+      (!site || r.siteId === site) &&
+      match([r.name, r.job, r.manager, r.contract, r.track, label(r)].join(" ")).includes(match(filter.trim())),
   );
   return (
     <div className="allPeople">
@@ -49,6 +60,7 @@ export function Directory({
             aria-label="Rechercher dans les salariés"
           />
         </label>
+        {sites.length ? <SiteFilter options={sites} value={site} onChange={pick} /> : null}
         <span id="personCount" aria-live="polite">
           {list.length} salarié{list.length > 1 ? "s" : ""}
         </span>
@@ -70,7 +82,10 @@ export function Directory({
                 <Face id={r.id} size={51} />
                 <span>
                   <b>{r.name}</b>
-                  <small>{r.job}</small>
+                  <small title={[r.job, label(r)].filter(Boolean).join(" · ")}>
+                    {r.job}
+                    {label(r) ? " · " + label(r) : ""}
+                  </small>
                 </span>
               </span>
               <span>{r.manager}</span>
@@ -100,7 +115,7 @@ export function Directory({
         })}
         {!list.length ? (
           <p id="noMatch">
-            {filter
+            {filter || site
               ? "Aucun salarié ne correspond à la recherche."
               : archived
                 ? "Aucun salarié archivé."

@@ -20,6 +20,8 @@ import {
 import type { Employee } from "../absences/AbsencesWorkspace";
 import { dailyPlan, forecastLabel, inTeam, managerOptions } from "@/lib/teamSchedule";
 import type { HolidayOptions } from "@/lib/payroll/bulletin/calendar";
+import { atSite, filterSite, locationOn, siteLabel, type LocationMap, type LocationOption } from "@/lib/workSites";
+import { SiteFilter } from "@/components/atelier/SiteFilter";
 import { CalendarTabs } from "./CalendarTabs";
 import "./teamForecast.css";
 
@@ -39,6 +41,8 @@ export function Attendance({
   markers,
   holidays,
   initialDay,
+  locations,
+  initialSite,
   onRange,
   onOpen,
   onFocus,
@@ -48,6 +52,8 @@ export function Attendance({
   coverage: PresenceLeave[];
   markers: Milestone[];
   initialDay?: string;
+  locations?: { history: LocationMap; options: LocationOption[] };
+  initialSite?: string;
   onRange: (range: DayRange) => void;
   onOpen: (id: string) => void;
   onFocus: (d: string) => void;
@@ -109,19 +115,35 @@ export function Attendance({
   }
   const visible = useMemo(
     () =>
-      coverage.filter((a) => a.start <= last && a.end >= first).sort((a, b) => Number(b.approved) - Number(a.approved)),
+      coverage
+        .filter((a) => a.start <= last && a.end >= first)
+        .sort((a, b) => Number(b.approved) - Number(a.approved)),
     [coverage, first, last],
   );
   const byPerson = useMemo(() => groupByPerson(visible), [visible]);
   const events = useMemo(() => groupByPerson(markers), [markers]);
+  const [location, pickSite] = useState(() => filterSite(initialSite, locations?.options ?? []));
+  const matches = (p: Employee, d: string) => atSite(locations?.history[p.id], d, location);
   const [manager, selectManager] = useState("");
   const managers = useMemo(() => managerOptions(employees), [employees]);
   const team = useMemo(() => employees.filter((p) => inTeam(p, manager)), [employees, manager]);
   const plans = useMemo(
-    () => new Map(days.map((d) => [d, dailyPlan(team, byPerson, d, holiday(d, holidays))])),
-    [team, byPerson, days, holidays],
+    () =>
+      new Map(
+        days.map((d) => [
+          d,
+          dailyPlan(
+            team.filter((p) => atSite(locations?.history[p.id], d, location)),
+            byPerson,
+            d,
+            holiday(d, holidays),
+          ),
+        ]),
+      ),
+    [team, byPerson, days, holidays, locations, location],
   );
-  const rows = team.filter((p) => {
+  const visibleTeam = team.filter((p) => !location || days.some((d) => matches(p, d)));
+  const rows = visibleTeam.filter((p) => {
     if (search && !norm(name(p) + " " + (p.position || "")).includes(norm(search.trim()))) return false;
     if (!only && !status && !type) return true;
     return byPerson
@@ -130,14 +152,16 @@ export function Attendance({
         (l) =>
           (!type || l.type === type) &&
           (!status || l.approved === (status === "yes")) &&
-          days.some((d) => l.start <= d && d <= l.end && employed(p, d)),
+          days.some((d) => l.start <= d && d <= l.end && employed(p, d) && matches(p, d)),
       );
   });
   const summary = plans.get(day)!;
   const waiting = team
-    .filter((p) => employed(p, day))
+    .filter((p) => employed(p, day) && matches(p, day))
     .flatMap((p) =>
-      (byPerson.get(p.id) ?? []).filter((q) => !q.approved && q.start <= day && q.end >= day).map((q) => ({ q, p })),
+      (byPerson.get(p.id) ?? [])
+        .filter((q) => !q.approved && q.start <= day && q.end >= day)
+        .map((q) => ({ q, p })),
     );
   const kinds = [...new Set(["PAID_LEAVE", "PATERNITY", ...visible.map((q) => q.type)])];
   const month = dateText(day, { month: "long" });
@@ -145,19 +169,31 @@ export function Attendance({
     const cell = document.elementFromPoint(x, y)?.closest<HTMLElement>("[data-slot]")?.dataset;
     if (!drag.current || !cell?.slot || cell.person !== drag.current.person.id) return null;
     const { person, day: start } = drag.current;
+    const [from, to] = [start, cell.slot].sort();
+    if (
+      location &&
+      locations?.history[person.id]?.some((m) => m.from > from && m.from <= to && !matches(person, m.from))
+    )
+      return null;
     return canSelect(person, byPerson.get(person.id) ?? [], start, cell.slot);
   }
   function renderRow(p: Employee) {
     const leaves = byPerson.get(p.id) ?? [],
       milestones = events.get(p.id) ?? [];
-    const slots = days.map((d) => (employed(p, d) ? leaves.find((a) => a.start <= d && a.end >= d) : undefined));
+    const slots = days.map((d) =>
+      employed(p, d) && matches(p, d) ? leaves.find((a) => a.start <= d && a.end >= d) : undefined,
+    );
     return (
       <div key={p.id} className="rosterRow">
         <button className="rosterName" onClick={() => router.push("/dashboard/employees/" + p.id)} title={name(p)}>
           <Face id={p.id} size={38} />
           <span>
             <b>{name(p)}</b>
-            <small>{p.position}</small>
+            <small>
+              {!location && locations?.options.length
+                ? siteLabel(locations.options, locationOn(locations.history[p.id], day))
+                : p.position}
+            </small>
           </span>
         </button>
         {days.map((d, i) => {
@@ -167,6 +203,16 @@ export function Attendance({
           const base = "rosterCell " + (d === day ? "lookAt " : "");
           if (!employed(p, d))
             return <button key={d} disabled aria-label={label + "Hors contrat"} className={base + "prehire"} />;
+          if (!matches(p, d))
+            return (
+              <button
+                key={d}
+                disabled
+                aria-label={label + "Hors du site"}
+                title="Hors du site"
+                className={base + "otherLocation"}
+              />
+            );
           if (q) {
             const palette = paletteFor(q.type),
               title = label + palette.label + (q.approved ? " · Validée" : " · En attente");
@@ -286,7 +332,7 @@ export function Attendance({
         </div>
       </div>
       <div className="row between rosterTabs">
-        <CalendarTabs day={day} active="attendance" />
+        <CalendarTabs day={day} active="attendance" site={location} />
         <button
           className="tool"
           aria-label="Filtrer les présences"
@@ -343,6 +389,16 @@ export function Attendance({
         </div>
       ) : null}
       <div className="teamForecast">
+        {locations ? (
+          <SiteFilter
+            options={locations.options}
+            value={location}
+            onChange={(s) => {
+              pickSite(s);
+              clear();
+            }}
+          />
+        ) : null}
         {managers.some(([id]) => id !== "none") ? (
           <label>
             Équipe
@@ -377,7 +433,9 @@ export function Attendance({
               {summary.unknown.length} horaire{summary.unknown.length > 1 ? "s" : ""} à confirmer (hors décompte).
             </span>
           ) : null}
-          {rows.length !== team.length ? <span>Le calcul porte sur toute l’équipe sélectionnée.</span> : null}
+          {rows.length !== visibleTeam.length ? (
+            <span>Le calcul porte sur toute l’équipe sélectionnée.</span>
+          ) : null}
         </div>
       </div>
       <div className="rosterSheet" style={{ "--ndays": count } as CSSProperties}>
@@ -427,6 +485,11 @@ export function Attendance({
         </div>
       </div>
       <div className="legend">
+        {location ? (
+          <span>
+            <i style={{ background: "#d6e0e5" }} /> Hors du site
+          </span>
+        ) : null}
         <span>
           <i className="restKey" /> Non travaillé
         </span>
@@ -471,7 +534,9 @@ export function Attendance({
         <div>
           <h3>{longDay(day)}</h3>
           <p>
-            {summary.off.length ? "Absences validées · " + summary.off.map(name).join(", ") : "Aucune absence validée"}
+            {summary.off.length
+              ? "Absences validées · " + summary.off.map(name).join(", ")
+              : "Aucune absence validée"}
           </p>
           {summary.unknown.length > 0 ? (
             <details className="teamMissing">
@@ -496,7 +561,9 @@ export function Attendance({
               <Face key={p.id} id={p.id} size={37} />
             ))}
           </span>
-          <b>{summary.total ? summary.active.length + " / " + summary.total : summary.unknown.length ? "?" : "–"}</b>
+          <b>
+            {summary.total ? summary.active.length + " / " + summary.total : summary.unknown.length ? "?" : "–"}
+          </b>
         </div>
       </div>
       <Link className="textAction" href="/dashboard/absences">
