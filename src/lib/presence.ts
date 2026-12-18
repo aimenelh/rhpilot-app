@@ -1,5 +1,5 @@
 import { asDay, addDays } from "./pilotPlanning";
-import { publicHolidays } from "./payroll/bulletin/calendar";
+import { publicHolidays, type HolidayOptions } from "./payroll/bulletin/calendar";
 import { employed, type ContractSpan, type LeaveSpan } from "./absenceCoverage";
 
 export type PresenceLeave = LeaveSpan & { id: string; type: string };
@@ -17,25 +17,27 @@ export const leavePalette: Record<string, { label: string; code: string; color: 
   OTHER: { label: "Autre absence", code: "AUT", color: "#52504c", wash: "#eeece8" },
 };
 export const paletteFor = (code: string) => leavePalette[code] ?? leavePalette.OTHER;
-const years = new Map<number, ReturnType<typeof publicHolidays>>();
-export function weekday(day: string) {
-  const date = asDay(day),
-    y = date.getUTCFullYear(),
-    n = date.getUTCDay();
-  if (n === 0 || n === 6) return false;
-  if (!years.has(y)) years.set(y, publicHolidays(y));
-  return !years.get(y)!.has(day);
+const years = new Map<string, ReturnType<typeof publicHolidays>>();
+export function holiday(day: string, options?: HolidayOptions) {
+  const year = Number(day.slice(0, 4));
+  const key = [year, !!options?.workedSolidarityDay, !!options?.alsaceMoselle].join("-");
+  if (!years.has(key)) years.set(key, publicHolidays(year, options));
+  return years.get(key)!.has(day);
 }
-export function advance(day: string, steps: number, all: boolean) {
+export function weekday(day: string, options?: HolidayOptions) {
+  const n = asDay(day).getUTCDay();
+  return n !== 0 && n !== 6 && !holiday(day, options);
+}
+export function advance(day: string, steps: number, all: boolean, options?: HolidayOptions) {
   if (all) return addDays(day, steps);
   for (let n = 0; n < Math.abs(steps); ) {
     day = addDays(day, Math.sign(steps));
-    if (weekday(day)) n++;
+    if (weekday(day, options)) n++;
   }
   return day;
 }
-export function dateStrip(first: string, count: number, all: boolean) {
-  return Array.from({ length: count }, (_, i) => advance(first, i, all));
+export function dateStrip(first: string, count: number, all: boolean, options?: HolidayOptions) {
+  return Array.from({ length: count }, (_, i) => advance(first, i, all, options));
 }
 export function canSelect(person: ContractSpan, occupied: LeaveSpan[], a: string, b: string): DayRange | null {
   const [start, end] = [a, b].sort();

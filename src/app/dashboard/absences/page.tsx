@@ -1,3 +1,5 @@
+import { teamPatterns } from "@/lib/teamScheduleData";
+import { territoryFromDepartment } from "@/lib/payroll/bulletin/period-loader";
 import { dateKey, asDay } from "@/lib/pilotPlanning";
 import { absenceCount } from "@/lib/absenceCoverage";
 import type { PresenceLeave } from "@/lib/presence";
@@ -38,7 +40,7 @@ export default async function AbsencesPage({
       select: { id: true, status: true, fileName: true, mimeType: true, sizeBytes: true, rejectionReason: true },
     },
   };
-  const [staff, recent, requested, milestones] = await Promise.all([
+  const [staff, recent, requested, milestones, patterns] = await Promise.all([
     prisma.employee.findMany({
       where: { organizationId: membership.organizationId, deletedAt: null },
       select: { id: true, firstName: true, lastName: true, position: true, hireDate: true, contractEndDate: true },
@@ -57,9 +59,11 @@ export default async function AbsencesPage({
           select: { id: true, employeeId: true, triggerDate: true, eventTemplate: { select: { label: true } } },
         })
       : Promise.resolve([]),
+    searchParams.vue === "planning" ? teamPatterns(membership.organizationId) : null,
   ]);
   const employees = staff.map(({ hireDate, contractEndDate, ...person }) => ({
     ...person,
+    pattern: patterns?.get(person.id),
     from: dateKey(hireDate),
     until: contractEndDate ? dateKey(contractEndDate) : null,
   }));
@@ -196,6 +200,14 @@ export default async function AbsencesPage({
       view={searchParams.vue}
       initialDay={searchParams.date}
       employees={employees}
+      holidays={
+        patterns
+          ? {
+              workedSolidarityDay: membership.organization.workedSolidarityDay,
+              alsaceMoselle: territoryFromDepartment(membership.organization.payrollDepartment ?? "").alsaceMoselle,
+            }
+          : undefined
+      }
       initialId={requested?.id}
       markers={milestones
         .filter((m) => !/absence|congé|arrêt/i.test(m.eventTemplate.label))

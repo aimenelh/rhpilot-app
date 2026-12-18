@@ -11,13 +11,17 @@ import {
   dateStrip,
   groupByPerson,
   weekday,
+  holiday,
   paletteFor,
   type PresenceLeave,
   type DayRange,
   type Milestone,
 } from "@/lib/presence";
 import type { Employee } from "../absences/AbsencesWorkspace";
+import { dailyPlan, forecastLabel, inTeam, managerOptions } from "@/lib/teamSchedule";
+import type { HolidayOptions } from "@/lib/payroll/bulletin/calendar";
 import { CalendarTabs } from "./CalendarTabs";
+import "./teamForecast.css";
 
 const norm = (s: string) =>
   s
@@ -33,12 +37,14 @@ export function Attendance({
   employees,
   coverage,
   markers,
+  holidays,
   initialDay,
   onRange,
   onOpen,
   onFocus,
 }: {
   employees: Employee[];
+  holidays?: HolidayOptions;
   coverage: PresenceLeave[];
   markers: Milestone[];
   initialDay?: string;
@@ -50,9 +56,9 @@ export function Attendance({
   const today = dateKey(new Date()),
     target = initialDay || today;
   const [count, setCount] = useState(9),
-    [all, showAll] = useState(!weekday(target)),
+    [all, showAll] = useState(!weekday(target, holidays)),
     [picked, select] = useState(target);
-  const [first, begin] = useState(() => advance(target, -1, !weekday(target)));
+  const [first, begin] = useState(() => advance(target, -1, all, holidays));
   const [only, showOnly] = useState(false),
     [search, find] = useState(""),
     [filters, filter] = useState(false);
@@ -73,7 +79,7 @@ export function Attendance({
   }
   function center(day: string, withClosed = all) {
     showAll(withClosed);
-    begin(advance(day, -1, withClosed));
+    begin(advance(day, -1, withClosed, holidays));
     choose(day);
   }
   useEffect(() => {
@@ -93,13 +99,13 @@ export function Attendance({
       window.removeEventListener("blur", clear);
     };
   }, []);
-  const days = useMemo(() => dateStrip(first, count, all), [first, count, all]);
+  const days = useMemo(() => dateStrip(first, count, all, holidays), [first, count, all, holidays]);
   const last = days[count - 1],
     day = days.includes(picked) ? picked : days[0];
   function jump(delta: number) {
-    const start = advance(first, delta * count, all);
+    const start = advance(first, delta * count, all, holidays);
     begin(start);
-    choose(advance(start, Math.max(0, days.indexOf(day)), all));
+    choose(advance(start, Math.max(0, days.indexOf(day)), all, holidays));
   }
   const visible = useMemo(
     () =>
@@ -108,7 +114,14 @@ export function Attendance({
   );
   const byPerson = useMemo(() => groupByPerson(visible), [visible]);
   const events = useMemo(() => groupByPerson(markers), [markers]);
-  const rows = employees.filter((p) => {
+  const [manager, selectManager] = useState("");
+  const managers = useMemo(() => managerOptions(employees), [employees]);
+  const team = useMemo(() => employees.filter((p) => inTeam(p, manager)), [employees, manager]);
+  const plans = useMemo(
+    () => new Map(days.map((d) => [d, dailyPlan(team, byPerson, d, holiday(d, holidays))])),
+    [team, byPerson, days, holidays],
+  );
+  const rows = team.filter((p) => {
     if (search && !norm(name(p) + " " + (p.position || "")).includes(norm(search.trim()))) return false;
     if (!only && !status && !type) return true;
     return byPerson
@@ -120,14 +133,12 @@ export function Attendance({
           days.some((d) => l.start <= d && d <= l.end && employed(p, d)),
       );
   });
-  function details(d: string) {
-    const people = employees.filter((p) => employed(p, d));
-    const off = people.filter((p) => byPerson.get(p.id)?.some((l) => l.approved && l.start <= d && d <= l.end));
-    const ids = new Set(off.map((p) => p.id));
-    return { total: people.length, off, active: people.filter((p) => !ids.has(p.id)) };
-  }
-  const summary = details(day);
-  const waiting = visible.filter((q) => !q.approved && q.start <= day && q.end >= day);
+  const summary = plans.get(day)!;
+  const waiting = team
+    .filter((p) => employed(p, day))
+    .flatMap((p) =>
+      (byPerson.get(p.id) ?? []).filter((q) => !q.approved && q.start <= day && q.end >= day).map((q) => ({ q, p })),
+    );
   const kinds = [...new Set(["PAID_LEAVE", "PATERNITY", ...visible.map((q) => q.type)])];
   const month = dateText(day, { month: "long" });
   function read(x: number, y: number) {
@@ -204,15 +215,22 @@ export function Attendance({
                 </span>
               </button>
             );
+          const note = plans.get(d)?.statuses.get(p.id);
+          const hint = label + (note ?? "Présence prévue") + " · Saisir une absence";
           const active = range?.employeeId === p.id && range.start <= d && range.end >= d;
           return (
             <button
               key={d}
               data-person={p.id}
               data-slot={d}
-              className={base + "freeSlot" + (active ? " inking" : "")}
-              aria-label={label + "Saisir une absence"}
-              title={label + "Saisir une absence"}
+              className={
+                base +
+                "freeSlot" +
+                (note === "Horaire à confirmer" ? " needsPlan" : note ? " restDay" : "") +
+                (active ? " inking" : "")
+              }
+              aria-label={hint}
+              title={hint}
               onPointerDown={(e) => {
                 touch.current = e.pointerType === "touch";
                 if (e.button !== 0 || !e.isPrimary || touch.current) return;
@@ -240,7 +258,7 @@ export function Attendance({
               }}
             >
               <span>
-                <i />
+                <i>{note === "Horaire à confirmer" ? "?" : null}</i>
                 <Icon name="plus" />
               </span>
             </button>
@@ -307,7 +325,7 @@ export function Attendance({
             <input
               type="checkbox"
               checked={all}
-              onChange={() => center(all && !weekday(day) ? advance(day, 1, false) : day, !all)}
+              onChange={() => center(all && !weekday(day, holidays) ? advance(day, 1, false, holidays) : day, !all)}
             />{" "}
             Week-ends et jours fériés
           </label>
@@ -319,14 +337,52 @@ export function Attendance({
             max="2199-12-31"
             onChange={(e) => {
               const d = e.target.value;
-              if (d && e.target.validity.valid) center(d, all || !weekday(d));
+              if (d && e.target.validity.valid) center(d, all || !weekday(d, holidays));
             }}
           />
         </div>
       ) : null}
+      <div className="teamForecast">
+        {managers.some(([id]) => id !== "none") ? (
+          <label>
+            Équipe
+            <select
+              aria-label="Filtrer par responsable"
+              value={manager}
+              onChange={(e) => {
+                selectManager(e.target.value);
+                clear();
+              }}
+            >
+              <option value="">Tous les responsables</option>
+              {managers.map(([id, label]) => (
+                <option key={id} value={id}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : null}
+        <div aria-live="polite">
+          <b>
+            {mini(day)} · {forecastLabel(summary)}
+          </b>
+          {summary.pending.length > 0 ? (
+            <span>
+              Si toutes les demandes sont acceptées, l’effectif prévu passe à {summary.after} sur {summary.total}.
+            </span>
+          ) : null}
+          {summary.unknown.length > 0 ? (
+            <span>
+              {summary.unknown.length} horaire{summary.unknown.length > 1 ? "s" : ""} à confirmer (hors décompte).
+            </span>
+          ) : null}
+          {rows.length !== team.length ? <span>Le calcul porte sur toute l’équipe sélectionnée.</span> : null}
+        </div>
+      </div>
       <div className="rosterSheet" style={{ "--ndays": count } as CSSProperties}>
         <div className="rosterRow dayLabels">
-          <button onClick={() => center(today, all || !weekday(today))}>Aujourd’hui</button>
+          <button onClick={() => center(today, all || !weekday(today, holidays))}>Aujourd’hui</button>
           {days.map((d) => (
             <button key={d} aria-label={longDay(d)} onClick={() => choose(d)} aria-pressed={d === day}>
               {weekName(d).slice(0, 3)} <b>{num(d)}</b>
@@ -346,24 +402,37 @@ export function Attendance({
           </p>
         ) : null}
         <div className="rosterRow totals">
-          <b title="Effectif prévu dans toute l’équipe">{rows.length === employees.length ? "Présents" : "Équipe"}</b>
+          <b title="Présences prévues sur les horaires connus de l’équipe">Prévus</b>
           {days.map((d) => {
-            const { total, active } = details(d);
+            const plan = plans.get(d)!;
             return (
               <button
                 key={d}
-                aria-label={longDay(d) + " · " + active.length + " présents prévus sur " + total}
+                aria-label={
+                  longDay(d) + " · " + forecastLabel(plan) + (plan.unknown.length ? " · Horaires à confirmer" : "")
+                }
                 className={d === day ? "lookAt" : ""}
                 onClick={() => choose(d)}
               >
-                <b>{active.length}</b>
-                <small>/ {total}</small>
+                <b>{plan.total ? plan.active.length : plan.unknown.length ? "?" : "–"}</b>
+                {plan.total ? (
+                  <small>
+                    / {plan.total}
+                    {plan.unknown.length ? "*" : ""}
+                  </small>
+                ) : null}
               </button>
             );
           })}
         </div>
       </div>
       <div className="legend">
+        <span>
+          <i className="restKey" /> Non travaillé
+        </span>
+        {Array.from(plans.values()).some((p) => p.unknown.length > 0) ? (
+          <span>? ou * · Horaires à confirmer</span>
+        ) : null}
         {kinds.map((k) => (
           <span key={k}>
             <i style={{ background: paletteFor(k).color }} />
@@ -404,9 +473,19 @@ export function Attendance({
           <p>
             {summary.off.length ? "Absences validées · " + summary.off.map(name).join(", ") : "Aucune absence validée"}
           </p>
-          {waiting.map((q) => (
+          {summary.unknown.length > 0 ? (
+            <details className="teamMissing">
+              <summary>Vérifier les horaires ({summary.unknown.length})</summary>
+              {summary.unknown.map((p) => (
+                <Link key={p.id} href={"/dashboard/employees/" + p.id}>
+                  {name(p)} <Icon name="arrow" />
+                </Link>
+              ))}
+            </details>
+          ) : null}
+          {waiting.map(({ q, p }) => (
             <button className="textAction openWaiting" key={q.id} onClick={() => onOpen(q.id)}>
-              Demande de {employees.find((p) => p.id === q.employeeId)?.firstName}
+              Demande de {name(p)}
               <Icon name="arrow" />
             </button>
           ))}
@@ -417,9 +496,7 @@ export function Attendance({
               <Face key={p.id} id={p.id} size={37} />
             ))}
           </span>
-          <b>
-            {summary.active.length} / {summary.total}
-          </b>
+          <b>{summary.total ? summary.active.length + " / " + summary.total : summary.unknown.length ? "?" : "–"}</b>
         </div>
       </div>
       <Link className="textAction" href="/dashboard/absences">
