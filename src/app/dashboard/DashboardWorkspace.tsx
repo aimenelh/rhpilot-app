@@ -269,6 +269,7 @@ export function DashboardWorkspace(props: DashboardWorkspaceProps) {
         ) : null}
       </PageTop>
       <div id="board">
+        {onboarding}
         <div
           className="morning arrive"
           style={
@@ -395,7 +396,6 @@ export function DashboardWorkspace(props: DashboardWorkspaceProps) {
               </aside>
             )}
           </div>
-          {onboarding}
         </div>
       </div>
       {panel ? (

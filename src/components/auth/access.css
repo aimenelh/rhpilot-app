@@ -222,12 +222,14 @@
   font-size: clamp(34px, 3.8vw, 52px);
   margin-bottom: 10px;
 }
-.accessCompany input,
+.accessCompany input:not([type=radio]),
 .accessCompany form button {
   min-height: 46px;
   font-size: 16px;
   border-radius: 8px;
 }
+.accessCompany label:has(input[type="radio"]:checked) { border-color:#ae3c2a; background:#fff6f1 }
+.accessCompany input[type="radio"] { width:17px; height:17px; flex:none; accent-color:#ae3c2a }
 .accessCompany button[type="submit"] {
   background: var(--ink);
   color: white;

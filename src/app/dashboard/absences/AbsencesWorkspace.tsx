@@ -9,6 +9,7 @@ import { busiestDay, employed, type LeaveSpan } from "@/lib/absenceCoverage";
 import { dateKey as parisDay } from "@/lib/pilotPlanning";
 import { type CSSProperties, FormEvent, ReactNode, useRef, useEffect, useMemo, useState, useTransition } from "react";
 import Link from "next/link";
+import { LeaveEstimate } from "@/components/espace/LeaveEstimate";
 import { useRouter } from "next/navigation";
 import { Check, CircleAlert, Loader2, Pencil, Search, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/Button";
@@ -433,6 +434,7 @@ export default function AbsencesWorkspace({
                   {label}
                 </button>
               ))}
+              <Link className="studioTab" href="/dashboard/cabinet?vue=soldes">Soldes de congés</Link>
               <Link className="studioTab" href="/dashboard/regles">
                 <Icon name="sliders" />
                 Règles de congés
@@ -519,6 +521,9 @@ export default function AbsencesWorkspace({
                       </p>
                     </div>
                     <WeekOff from={selected.startDate.slice(0, 10)} to={selected.endDate.slice(0, 10)} />
+                    {selected.type === "PAID_LEAVE" && selected.status === "TO_VALIDATE" && isAdmin ? (
+                      <LeaveEstimate key={selected.id} request={selected.id} employee={selected.employeeId}/>
+                    ) : null}
                     {selected.notes ? <p className="quoted">{selected.notes}</p> : null}
                     {selected.ruleVerdict || selected.ruleDecision ? <HouseRulePanel absence={selected} /> : null}
                     {preview && selected.status === "TO_VALIDATE" ? (

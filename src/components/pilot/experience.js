@@ -2510,7 +2510,7 @@ export function pilotExperience(host, section, template = "") {
     if (view === "leave") absenceTab = state === "wait" ? "wait" : "all";
     changed(
       state === "yes"
-        ? "Congés validés. Planning, solde et variables mis à jour."
+        ? "Congés validés dans la démo. Les variables restent à vérifier avant la remise."
         : state === "no"
           ? "Réponse disponible dans l’espace salarié."
           : state === "withdraw"
@@ -2976,7 +2976,7 @@ export function pilotExperience(host, section, template = "") {
   </section>
  </div>
  <div class="pocket">
- <section><div class="row between"><h3>Mes soldes</h3><span>Décembre 2026</span></div>
+ <section><div class="row between"><h3>Mes soldes</h3><span>Exemple · décembre 2026</span></div>
  ${[0, 1]
    .map((k) => {
      const left = leftDays(i, k),

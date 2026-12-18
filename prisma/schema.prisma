@@ -20,6 +20,7 @@ datasource db {
 }
 
 model Organization {
+  cabinetBatches               CabinetBatch[]
   id                           String                         @id @default(cuid())
   name                         String
   createdAt                    DateTime                       @default(now())
@@ -149,6 +150,9 @@ model Membership {
 }
 
 model Employee {
+  cabinetProfiles               CabinetProfile[]
+  cabinetBalances               CabinetBalance[]
+  cabinetVariables              CabinetVariable[]
   id                            String                         @id @default(cuid())
   organizationId                String
   firstName                     String
@@ -1149,4 +1153,69 @@ model hr_rule_decisions {
 
   @@index([organizationId, absenceId], map: "hr_rule_decisions_absence_idx")
   @@index([organizationId, createdAt], map: "hr_rule_decisions_created_idx")
+}
+
+// Les données du cabinet restent séparées du moteur de paie interne.
+model CabinetProfile {
+  organizationId String
+  employeeId     String
+  reference      String
+  weekdays       String?
+  updatedAt      DateTime @default(now()) @updatedAt
+  employee       Employee @relation(fields: [organizationId, employeeId], references: [organizationId, id], onDelete: Cascade)
+
+  @@id([organizationId, employeeId])
+  @@unique([organizationId, reference])
+  @@map("cabinet_profiles")
+}
+
+model CabinetBalance {
+  id             String   @id @default(cuid())
+  organizationId String
+  employeeId     String
+  reference      String
+  asOf           DateTime @db.Date
+  unit           String
+  companyWeek    String?
+  remaining      Decimal  @db.Decimal(7, 2)
+  accruing       Decimal? @db.Decimal(7, 2)
+  actorUserId    String
+  createdAt      DateTime @default(now())
+  employee       Employee @relation(fields: [organizationId, employeeId], references: [organizationId, id], onDelete: Cascade)
+
+  @@index([organizationId, employeeId, asOf, createdAt])
+  @@map("cabinet_balances")
+}
+
+model CabinetVariable {
+  id             String   @id @default(cuid())
+  organizationId String
+  employeeId     String
+  month          String
+  code           String
+  amount         Decimal  @db.Decimal(12, 2)
+  updatedAt      DateTime @default(now()) @updatedAt
+  employee       Employee @relation(fields: [organizationId, employeeId], references: [organizationId, id], onDelete: Cascade)
+
+  @@unique([organizationId, month, employeeId, code])
+  @@map("cabinet_variables")
+}
+
+model CabinetBatch {
+  id              String       @id
+  organizationId  String
+  month           String
+  version         Int
+  destination     String
+  format          String
+  revision        String
+  checksum        String
+  payload         Json
+  includesPayroll Boolean
+  actorUserId     String
+  createdAt       DateTime     @default(now())
+  organization    Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, month, version])
+  @@map("cabinet_batches")
 }
