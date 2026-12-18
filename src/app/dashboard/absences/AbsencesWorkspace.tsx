@@ -48,6 +48,8 @@ type Justification = {
 };
 
 export type AbsenceWorkspaceItem = {
+  version?: string;
+  reviewer?: string;
   id: string;
   employeeId: string;
   employeeName: string;
@@ -348,7 +350,7 @@ export default function AbsencesWorkspace({
         required: true,
       },
     }).then((reason) => {
-      if (reason) runAction(() => rejectAbsence(absence.id, reason));
+      if (reason) runAction(() => rejectAbsence(absence.id, reason, absence.version));
     });
   }
 
@@ -439,6 +441,7 @@ export default function AbsencesWorkspace({
                 </button>
               ))}
               <Link className="studioTab" href="/dashboard/cabinet?vue=soldes">Soldes de congés</Link>
+              <Link className="studioTab" href="/dashboard/manager">Délégations</Link>
               <Link className="studioTab" href="/dashboard/regles">
                 <Icon name="sliders" />
                 Règles de congés
@@ -537,13 +540,14 @@ export default function AbsencesWorkspace({
                         Ce calcul exclut les autres demandes en attente.
                       </p>
                     ) : null}
+                    {selected.reviewer ? <p className="decisionText">Décision de {selected.reviewer}</p> : null}
                     {selected.rejectedReason ? <p className="decisionText">{selected.rejectedReason}</p> : null}
                     <div className="row wrapBtns">
                       {isAdmin && selected.payrollImpactStatus !== "INTEGRATED" && selected.status === "TO_VALIDATE" ? (
                         <button
                           className="button"
                           disabled={isPending}
-                          onClick={() => runAction(() => validateAbsence(selected.id))}
+                          onClick={() => runAction(() => validateAbsence(selected.id, selected.version))}
                         >
                           <Icon name="check" />
                           Valider la demande
@@ -658,7 +662,7 @@ export default function AbsencesWorkspace({
                     isPending={isPending}
                     onOpen={(absence) => setEditor({ mode: "edit", absence })}
                     onDelete={(absence) => confirmDelete(absence)}
-                    onValidate={(absence) => runAction(() => validateAbsence(absence.id))}
+                    onValidate={(absence) => runAction(() => validateAbsence(absence.id, absence.version))}
                     onReject={reject}
                   />
                 )}
@@ -699,7 +703,7 @@ export default function AbsencesWorkspace({
               );
             }}
             onDelete={(absence) => confirmDelete(absence, () => setEditor(null))}
-            onValidate={(absence) => runAction(() => validateAbsence(absence.id))}
+            onValidate={(absence) => runAction(() => validateAbsence(absence.id, absence.version))}
             onReject={reject}
             runAction={runAction}
             askReason={askJustificationRejection}
@@ -1395,6 +1399,7 @@ function AbsenceDrawer({
                 <JustificationPill absence={absence} />
                 <PayrollPill value={absence.payrollImpactStatus} />
               </div>
+              {absence.reviewer ? <p className="text-sm">Décision de {absence.reviewer}</p> : null}
               {absence.rejectedReason && (
                 <p className="mt-3 rounded-lg bg-accent-rose/5 px-3 py-2 text-xs text-accent-rose">
                   Motif du refus : {absence.rejectedReason}

@@ -172,7 +172,7 @@ export type RequestInput = {
 };
 
 /** Les jours de la demande que la règle gouverne, ou null si elle ne s'applique pas. */
-export function governedDays(spec: LeaveRuleSpec, request: RequestInput, employee: EngineEmployee): string[] | null {
+export function governedDays(spec: LeaveRuleSpec, request: RequestInput, employee: Pick<EngineEmployee, "contractType" | "professionalCategory">): string[] | null {
   if (!(spec.absenceTypes as readonly string[]).includes(request.type)) return null;
   if (spec.employees.contractTypes.length > 0 && !(spec.employees.contractTypes as readonly string[]).includes(employee.contractType ?? "")) return null;
   if (spec.employees.categories.length > 0 && !(spec.employees.categories as readonly string[]).includes(employee.professionalCategory ?? "")) return null;

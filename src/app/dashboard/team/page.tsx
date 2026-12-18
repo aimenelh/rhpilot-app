@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Mail, Clock, Users, UserPlus } from "lucide-react";
 import { prisma } from "@/lib/prisma";
@@ -84,6 +85,9 @@ export default async function TeamPage() {
         {members.length} membre{members.length > 1 ? "s" : ""} dans votre organisation.
       </p>
 
+      <Link href="/dashboard/manager" className="mt-3 inline-flex min-h-[44px] items-center text-sm font-semibold text-brand-primary underline underline-offset-4">
+        Gérer les délégations de congés
+      </Link>
       {canInvite && (
         <Card className="mt-6">
           <div className="flex items-center gap-2">

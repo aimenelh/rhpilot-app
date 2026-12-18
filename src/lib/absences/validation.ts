@@ -19,6 +19,7 @@ export async function validateAbsenceInTransaction(
     organizationId: string;
     absenceId: string;
     actorUserId: string | null;
+    expectedVersion?: string;
     auditMetadata?: Record<string, unknown>;
   },
 ): Promise<{ invalidatedPeriods: number; alreadyValidated: boolean }> {
@@ -29,6 +30,8 @@ export async function validateAbsenceInTransaction(
     include: { justifications: { orderBy: { createdAt: "desc" }, take: 1 } },
   });
   if (!absence) throw new Error("Absence introuvable.");
+  if (input.expectedVersion && absence.updatedAt.toISOString() !== input.expectedVersion)
+    throw new Error("Cette demande a changé. Actualisez la page avant de décider.");
   if (absence.status === "VALIDATED" && ["READY", "INTEGRATED"].includes(absence.payrollImpactStatus))
     return { invalidatedPeriods: 0, alreadyValidated: true };
   if (absence.payrollImpactStatus === "INTEGRATED")

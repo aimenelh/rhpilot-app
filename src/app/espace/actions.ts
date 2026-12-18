@@ -139,6 +139,7 @@ export async function requestAbsence(_state: EspaceActionState, formData: FormDa
 
   revalidatePath("/espace/absences");
   revalidatePath("/dashboard/absences");
+  revalidatePath("/dashboard/manager");
   if (houseRules.autoApproved) return { success: houseRules.employeeExplanation ?? "Demande accordée." };
   return { success: type === "SICK_LEAVE" ? "Arrêt déclaré. Votre employeur a reçu votre avis d'arrêt." : "Demande envoyée. Vous verrez ici la réponse de votre employeur." };
 }
@@ -149,17 +150,24 @@ export async function cancelAbsenceRequest(absenceId: string): Promise<EspaceAct
   if ("error" in session) return session;
   const { account, user } = session;
   if (account.organizationClosedAt) return { error: REQUESTS_CLOSED_MESSAGES["employer-closed"] };
-  const absence = await prisma.absence.findFirst({ where: { id: absenceId, organizationId: account.organizationId, employeeId: account.employeeId }, select: { id: true, status: true, payrollImpactStatus: true, type: true } });
+  const absence = await prisma.absence.findFirst({ where: { id: absenceId, organizationId: account.organizationId, employeeId: account.employeeId }, select: { id: true, status: true, payrollImpactStatus: true, type: true, updatedAt: true } });
   if (!absence) return { error: "Demande introuvable." };
   const requestedByEmployee = await prisma.auditLog.findFirst({ where: { organizationId: account.organizationId, action: "absence.requested_by_employee", entityType: "Absence", entityId: absence.id, actorUserId: user.id, metadata: { path: ["employeeId"], equals: account.employeeId } }, select: { id: true } });
   if (!requestedByEmployee) return { error: "Cette absence a été saisie par votre employeur : contactez-le pour la modifier." };
   if (!canEmployeeCancelAbsence(absence)) return { error: "Cette absence a déjà été traitée : contactez votre employeur pour la modifier." };
-  await prisma.$transaction(async (tx) => {
-    await tx.absence.delete({ where: { id: absence.id } });
+  const cancelled = await prisma.$transaction(async (tx) => {
+    const result = await tx.absence.deleteMany({ where: {
+      id: absence.id, organizationId: account.organizationId, employeeId: account.employeeId,
+      status: absence.status, payrollImpactStatus: absence.payrollImpactStatus, updatedAt: absence.updatedAt,
+    } });
+    if (!result.count) return false;
     await tx.auditLog.create({ data: { id: randomUUID(), organizationId: account.organizationId, actorUserId: user.id, action: "absence.cancelled_by_employee", entityType: "Absence", entityId: absence.id, metadata: { employeeId: account.employeeId, type: absence.type } } });
+    return true;
   });
+  if (!cancelled) return { error: "La demande a changé. Actualisez la page." };
   revalidatePath("/espace/absences");
   revalidatePath("/dashboard/absences");
+  revalidatePath("/dashboard/manager");
   return { success: "Demande annulée." };
 }
 

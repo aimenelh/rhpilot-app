@@ -251,6 +251,7 @@ export async function createEmployee(
 
   revalidatePath("/dashboard");
   revalidatePath("/dashboard/employees");
+  revalidatePath("/dashboard/manager");
   redirect(
     `/dashboard/employees/${employee.id}?flash=${encodeURIComponent("Salarié créé")}&welcome=1`
   );
@@ -338,6 +339,7 @@ export async function updateEmployee(
 
   revalidatePath("/dashboard");
   revalidatePath("/dashboard/employees");
+  revalidatePath("/dashboard/manager");
   redirect(
     `/dashboard/employees/${employeeId}?flash=${encodeURIComponent("Modifications enregistrées")}`
   );
@@ -386,6 +388,7 @@ export async function archiveEmployee(employeeId: string) {
 
   revalidatePath("/dashboard");
   revalidatePath("/dashboard/employees");
+  revalidatePath("/dashboard/manager");
   redirect(
     `/dashboard/employees?flash=${encodeURIComponent("Salarié archivé")}`
   );
@@ -434,6 +437,7 @@ export async function reactivateEmployee(employeeId: string) {
 
   revalidatePath("/dashboard");
   revalidatePath("/dashboard/employees");
+  revalidatePath("/dashboard/manager");
   redirect(
     `/dashboard/employees?flash=${encodeURIComponent("Salarié réactivé")}`
   );
@@ -490,5 +494,6 @@ export async function anonymizeEmployee(employeeId: string) {
   });
 
   revalidatePath("/dashboard/employees");
+  revalidatePath("/dashboard/manager");
   redirect(`/dashboard/employees?status=archived&flash=${encodeURIComponent("Salarié anonymisé")}`);
 }

@@ -31,6 +31,7 @@ export default async function AbsencesPage({
     typeof searchParams.demande === "string" && searchParams.demande.length <= 120 ? searchParams.demande : "";
   const scope = { organizationId: membership.organizationId, employee: { deletedAt: null } };
   const detail = {
+    validatedBy: { select: { firstName: true, lastName: true } },
     employee: { select: { firstName: true, lastName: true, position: true } },
     // Jamais le fichier lui-même (stocké en base, jusqu'à plusieurs Mo) : la page n'a besoin
     // que de savoir s'il existe. Il s'ouvre via /api/absences/justifications/[id].
@@ -132,6 +133,8 @@ export default async function AbsencesPage({
     const decision = decisions.get(absence.id);
     return {
       id: absence.id,
+      version: absence.updatedAt?.toISOString(),
+      reviewer: [absence.validatedBy?.firstName, absence.validatedBy?.lastName].filter(Boolean).join(" "),
       employeeId: absence.employeeId,
       employeeName: `${absence.employee.firstName} ${absence.employee.lastName}`.trim(),
       employeePosition: absence.employee.position,

@@ -1,0 +1,220 @@
+.live-studio .managerWorkspace {
+  --mgr-muted: #635e56;
+  --mgr-red: #a53320;
+  --mgr-rule: var(--hair, #e6e3dd);
+  font-size: 15px;
+  line-height: 1.5;
+  max-width: 1100px;
+  min-width: 0;
+  padding-top: clamp(8px, 2.4vw, 36px);
+  overflow-wrap: anywhere;
+}
+.live-studio .managerWorkspace :is(h3, p, ul) {
+  margin: 0;
+}
+.live-studio .managerWorkspace h3 {
+  font-weight: 620;
+  font-size: 17px;
+  line-height: 1.35;
+  letter-spacing: -0.02em;
+}
+.live-studio .managerWorkspace :is(p, small, .mgrTools > span) {
+  color: var(--mgr-muted);
+}
+.live-studio .managerWorkspace small {
+  display: block;
+  font-size: 14px;
+  line-height: 1.48;
+}
+.live-studio .managerWorkspace .mgrIntro {
+  font-size: 16px;
+  max-width: 76ch;
+  margin: 6px 0 8px;
+}
+.live-studio .mgrHelp summary {
+  cursor: pointer;
+  min-height: 44px;
+  padding: 11px 0;
+  color: var(--mgr-red);
+  font-weight: 550;
+  font-size: 14px;
+}
+.live-studio .mgrHelp p {
+  max-width: 76ch;
+  padding: 0 0 10px;
+}
+.live-studio .mgrTools,
+.live-studio .mgrButtons,
+.live-studio .mgrPerson,
+.live-studio .mgrStaff li,
+.live-studio .mgrSaved {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.live-studio .mgrTools {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  margin-top: 24px;
+  padding-bottom: 13px;
+  border-bottom: 1px solid var(--mgr-rule);
+}
+.live-studio .managerWorkspace .mgrLine {
+  padding: 20px 0;
+  border-bottom: 1px solid var(--mgr-rule);
+}
+.live-studio .managerWorkspace .mgrRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 20px;
+}
+.live-studio .mgrPerson > div,
+.live-studio .mgrStaff li div {
+  min-width: 0;
+}
+.live-studio .mgrRow .mgrActive {
+  color: #116454;
+}
+.live-studio .mgrButtons {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.live-studio .managerWorkspace .mgrButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  border-radius: 8px;
+  border: 1px solid #cac7bf;
+  padding: 9px 16px;
+  font-size: 14px;
+  font-weight: 600;
+  background: #fff;
+  cursor: pointer;
+}
+.live-studio .managerWorkspace .mgrButton:hover {
+  background: #f6f4f0;
+}
+.live-studio .managerWorkspace .mgrButton.mgrPrimary {
+  color: white;
+  background: var(--mgr-red);
+  border-color: var(--mgr-red);
+}
+.live-studio .managerWorkspace .mgrPrimary:hover {
+  background: #812919;
+}
+.live-studio .managerWorkspace .mgrCancel {
+  color: var(--mgr-red);
+  background: none;
+  border-color: transparent;
+}
+.live-studio .managerWorkspace button:disabled {
+  opacity: 0.55;
+  cursor: progress;
+}
+.live-studio .managerWorkspace .mgrForm {
+  display: grid;
+  gap: 14px;
+  padding: 20px;
+  border-radius: 10px;
+  background: #f8f6f1;
+  margin-top: 14px;
+}
+.live-studio .mgrForm label {
+  display: grid;
+  gap: 5px;
+  font-weight: 550;
+  min-width: 0;
+  font-size: 14px;
+}
+.live-studio .managerWorkspace :is(input, textarea) {
+  border: 1px solid #c9c6be;
+  border-radius: 8px;
+  min-height: 44px;
+  min-width: 0;
+  padding: 9px 12px;
+  font-size: 16px;
+  font-weight: 400;
+  background: #fff;
+  color: inherit;
+  width: 100%;
+  max-width: 100%;
+}
+.live-studio .managerWorkspace .mgrTools input {
+  width: min(310px, 100%);
+}
+.live-studio .managerWorkspace textarea {
+  max-width: 64ch;
+  resize: vertical;
+}
+.live-studio .mgrDates {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 230px));
+  gap: 16px;
+}
+.live-studio .managerWorkspace .mgrStaff {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+  gap: 16px;
+  list-style: none;
+  padding: 16px 0;
+}
+.live-studio .managerWorkspace .mgrEmpty {
+  padding: 24px 0;
+}
+.live-studio .managerWorkspace .mgrEmpty p {
+  max-width: 68ch;
+  margin: 10px 0;
+}
+.live-studio .managerWorkspace :is(.mgrError, .mgrSaved, .mgrWarning) {
+  padding: 12px 14px;
+  border-radius: 8px;
+  margin-top: 12px;
+  font-size: 14px;
+}
+.live-studio .managerWorkspace .mgrError {
+  color: #90271d;
+  background: #ffede9;
+}
+.live-studio .managerWorkspace .mgrSaved {
+  color: #145c4c;
+  background: #e7f6ee;
+}
+.live-studio .managerWorkspace .mgrWarning {
+  background: #fff5da;
+  color: #754411;
+}
+.live-studio .managerWorkspace :focus-visible {
+  outline: 2px solid #17584e;
+  outline-offset: 3px;
+}
+@media (max-width: 980px) {
+  .live-studio .managerWorkspace .mgrRow {
+    grid-template-columns: 1fr 1fr;
+  }
+  .live-studio .mgrRow .mgrButtons {
+    grid-column: 1/-1;
+  }
+}
+@media (max-width: 650px) {
+  .live-studio .managerWorkspace .mgrRow,
+  .live-studio .mgrDates {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 13px;
+  }
+  .live-studio .managerWorkspace .mgrForm {
+    padding: 14px;
+  }
+  .live-studio .managerWorkspace .mgrTools input {
+    width: 100%;
+  }
+  .live-studio .managerWorkspace .mgrButtons button {
+    flex: 1 1 auto;
+  }
+  .live-studio .managerWorkspace .officeTitle {
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+}
