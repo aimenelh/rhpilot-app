@@ -137,6 +137,7 @@ model Membership {
   deletedAt             DateTime?
   notificationFrequency NotificationFrequency @default(DAILY)
   uploadedAttachments   Attachment[]
+  leaveDelegation       LeaveDelegation?
   managedEmployees      Employee[]            @relation("EmployeeManager")
   organization          Organization          @relation(fields: [organizationId], references: [id])
   user                  User                  @relation(fields: [userId], references: [id])
@@ -147,6 +148,18 @@ model Membership {
   @@unique([organizationId, id])
   @@index([organizationId, functionalRole])
   @@map("memberships")
+}
+
+model LeaveDelegation {
+  organizationId String
+  membershipId   String
+  revision       String
+  startsOn       DateTime   @db.Date
+  endsOn         DateTime   @db.Date
+  manager        Membership @relation(fields: [organizationId, membershipId], references: [organizationId, id], onDelete: Cascade)
+
+  @@id([organizationId, membershipId])
+  @@map("leave_delegations")
 }
 
 model Employee {

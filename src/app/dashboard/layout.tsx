@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import { UserButton } from "@clerk/nextjs";
 import { NEW_ORGANIZATION_COOKIE, hasEmployeeSpace } from "@/lib/employee-space/session";
+import { teamScope } from "./manager/data";
 import { getCurrentMemberships } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { getUserDisplayName } from "@/lib/displayName";
@@ -58,7 +59,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
 
   const currentMembership = memberships[0];
 
-  const [rhNews, oldestDemoEmployee, organizationSubscription, pendingRequestsCount] = await Promise.all([
+  const [rhNews, oldestDemoEmployee, organizationSubscription, pendingRequestsCount, report] = await Promise.all([
     getRhNews(),
     // Salarié de démo le plus ancien encore actif — sert à calculer
     // la date de purge automatique (createdAt + 48h) pour la bannière.
@@ -86,6 +87,12 @@ export default async function DashboardLayout({ children }: { children: React.Re
           },
         })
       : Promise.resolve(0),
+    currentMembership.accessRole === "MEMBER"
+      ? prisma.employee.findFirst({
+          where: teamScope({ ...currentMembership, user }),
+          select: { id: true },
+        })
+      : null,
   ]);
 
   const isOnGratuit = organizationSubscription?.subscriptionStatus !== "active";
@@ -106,6 +113,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
       rhNews={rhNews}
       demoExpiresAt={demoExpiresAt}
       pendingRequestsCount={pendingRequestsCount}
+      hasTeam={Boolean(report)}
     >
       {children}
     </AppShell>

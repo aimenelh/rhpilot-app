@@ -62,6 +62,7 @@ export function AppShell({
   children,
   preview = false,
 
+  hasTeam = false,
   pendingRequestsCount = 0,
 }: {
   organizationName: string;
@@ -74,6 +75,7 @@ export function AppShell({
   demoExpiresAt: Date | null;
   children: React.ReactNode;
   preview?: boolean;
+  hasTeam?: boolean;
   pendingRequestsCount?: number;
 }) {
   const pathname = usePathname();
@@ -111,6 +113,7 @@ export function AppShell({
     ["timeline", "Parcours RH", "route", "/dashboard/events"],
     ["people", "Salariés", "users", "/dashboard/employees"],
     ["calendar", "Calendrier", "calendar", "/dashboard/calendar"],
+    ["manager", "Mon équipe", "users", "/dashboard/manager", !admin && hasTeam],
     ["leave", "Congés et absences", "sun", "/dashboard/absences", admin],
     ["docs", "Documents", "folder", "/dashboard/documents", admin],
     ["cabinet", "Mon cabinet", "table", "/dashboard/cabinet", admin],
@@ -133,6 +136,7 @@ export function AppShell({
     pathname.startsWith("/dashboard/payroll/dsn/") ||
     /^\/dashboard\/payroll\/(?!dsn$|social-test$)[^/]+$/.test(pathname) ||
     pathname === "/dashboard/regles" ||
+    pathname === "/dashboard/manager" ||
     items.some((item) => item[3] === pathname) ||
     /^\/dashboard\/employees\/(?!new$|import$|archives$)[^/]+$/.test(pathname);
   return (
@@ -168,7 +172,7 @@ export function AppShell({
                         data-tip={label}
                         aria-label={label}
                         aria-current={
-                          active(href) || (id === "leave" && pathname === "/dashboard/regles") ? "page" : undefined
+                          active(href) || (id === "leave" && ["/dashboard/regles", "/dashboard/manager"].includes(pathname)) ? "page" : undefined
                         }
                       >
                         <Icon name={icon} />

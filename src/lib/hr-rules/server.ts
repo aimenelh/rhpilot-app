@@ -18,8 +18,8 @@ export type ActiveRule = EngineRule & { lineageId: string; mode: RuleMode; effec
 const DAY_MS = 86_400_000;
 
 /** Les règles en vigueur à une date (par défaut aujourd'hui, à Paris). */
-export async function loadActiveRules(organizationId: string, at = new Date()): Promise<ActiveRule[]> {
-  const rows = await prisma.hr_rules.findMany({
+export async function loadActiveRules(organizationId: string, at = new Date(), db: Prisma.TransactionClient = prisma): Promise<ActiveRule[]> {
+  const rows = await db.hr_rules.findMany({
     where: { organizationId, status: "ACTIVE", domain: "LEAVE", effectiveFrom: { lte: new Date(`${parisDayKey(at)}T00:00:00.000Z`) } },
     orderBy: { createdAt: "asc" },
   });
@@ -149,7 +149,7 @@ export async function recordRuleDecision(
  * clôturée, justificatif attendu…) laisse simplement la demande au RH.
  */
 export async function applyHouseRulesToNewRequest(organizationId: string, absenceId: string): Promise<{ autoApproved: boolean; employeeExplanation: string | null }> {
-  const absence = await prisma.absence.findFirst({ where: { id: absenceId, organizationId }, select: { id: true, employeeId: true, type: true, startDate: true, endDate: true, createdAt: true, status: true } });
+  const absence = await prisma.absence.findFirst({ where: { id: absenceId, organizationId }, select: { id: true, employeeId: true, type: true, startDate: true, endDate: true, createdAt: true, updatedAt: true, status: true } });
   if (!absence || absence.status !== "TO_VALIDATE") return { autoApproved: false, employeeExplanation: null };
   const result = await verdictForAbsence(organizationId, absence);
   if (!result || result.verdict.outcome !== "APPROVE") return { autoApproved: false, employeeExplanation: null };
@@ -158,7 +158,7 @@ export async function applyHouseRulesToNewRequest(organizationId: string, absenc
   if (!allAutomatic) return { autoApproved: false, employeeExplanation: null };
   try {
     await prisma.$transaction(async (tx) => {
-      const outcome = await validateAbsenceInTransaction(tx, { organizationId, absenceId, actorUserId: null, auditMetadata: { by: "house_rule", ruleIds: [...applicable] } });
+      const outcome = await validateAbsenceInTransaction(tx, { organizationId, absenceId, actorUserId: null, expectedVersion: absence.updatedAt.toISOString(), auditMetadata: { by: "house_rule", ruleIds: [...applicable] } });
       if (outcome.alreadyValidated) return;
       await recordRuleDecision(tx, { organizationId, absenceId, employeeId: absence.employeeId, verdict: result.verdict, decision: "VALIDATED", decidedBy: "RULE", actorUserId: null });
     }, { maxWait: 10000, timeout: 20000 });

@@ -37,6 +37,7 @@ async function houseRuleVerdict(organizationId: string, absenceId: string) {
 }
 
 function revalidateAbsenceViews() {
+  revalidatePath("/dashboard/manager");
   revalidatePath("/dashboard/absences");
   revalidatePath("/dashboard/calendar");
   revalidatePath("/dashboard/payroll");
@@ -478,7 +479,7 @@ export async function rejectAbsenceJustification(justificationId: string, reason
   return { success: "Justificatif refusé." };
 }
 
-export async function validateAbsence(absenceId: string): Promise<AbsenceActionState> {
+export async function validateAbsence(absenceId: string, expectedVersion?: string): Promise<AbsenceActionState> {
   const membership = await getCurrentMembership();
   const user = await getCurrentUser();
   if (!membership || !user) return { error: "Session expirée, veuillez recharger la page." };
@@ -488,7 +489,7 @@ export async function validateAbsence(absenceId: string): Promise<AbsenceActionS
   let invalidatedPeriods = 0;
   try {
     await prisma.$transaction(async (tx) => {
-      const outcome = await validateAbsenceInTransaction(tx, { organizationId: membership.organizationId, absenceId, actorUserId: user.id });
+      const outcome = await validateAbsenceInTransaction(tx, { organizationId: membership.organizationId, absenceId, actorUserId: user.id, expectedVersion });
       invalidatedPeriods = outcome.invalidatedPeriods;
       if (!outcome.alreadyValidated && ruleContext) {
         await recordRuleDecision(tx, { organizationId: membership.organizationId, absenceId, employeeId: ruleContext.employeeId, verdict: ruleContext.verdict, decision: "VALIDATED", decidedBy: "HR", actorUserId: user.id });
@@ -499,7 +500,7 @@ export async function validateAbsence(absenceId: string): Promise<AbsenceActionS
   return { success: invalidatedPeriods > 0 ? "Absence validée. Recalculez les périodes ouvertes concernées avant validation de la paie." : "Absence validée et prête pour le traitement paie." };
 }
 
-export async function rejectAbsence(absenceId: string, reason: string): Promise<AbsenceActionState> {
+export async function rejectAbsence(absenceId: string, reason: string, expectedVersion?: string): Promise<AbsenceActionState> {
   const membership = await getCurrentMembership();
   const user = await getCurrentUser();
   if (!membership || !user) return { error: "Session expirée, veuillez recharger la page." };
@@ -508,17 +509,20 @@ export async function rejectAbsence(absenceId: string, reason: string): Promise<
   if (!cleanReason) return { error: "Un motif est obligatoire pour refuser l'absence." };
   const absence = await prisma.absence.findFirst({
     where: { id: absenceId, organizationId: membership.organizationId },
-    select: { id: true, payrollImpactStatus: true, status: true },
+    select: { id: true, payrollImpactStatus: true, status: true, updatedAt: true },
   });
   if (!absence) return { error: "Absence introuvable." };
   if (absence.payrollImpactStatus === "INTEGRATED") return { error: "Cette absence est déjà intégrée à la paie." };
   const ruleContext = absence.status === "REJECTED" ? null : await houseRuleVerdict(membership.organizationId, absence.id);
 
-  await prisma.$transaction(async (tx) => {
-    await tx.absence.update({
-      where: { id: absence.id },
+  const stale = { error: "Cette demande a changé. Actualisez la page avant de décider." };
+  if (expectedVersion && absence.updatedAt.toISOString() !== expectedVersion) return stale;
+  const rejected = await prisma.$transaction(async (tx) => {
+    const result = await tx.absence.updateMany({
+      where: { id: absence.id, organizationId: membership.organizationId, updatedAt: absence.updatedAt, status: absence.status, payrollImpactStatus: absence.payrollImpactStatus },
       data: { status: "REJECTED", payrollImpactStatus: "PENDING", validatedByUserId: user.id, validatedAt: new Date(), rejectedReason: cleanReason },
     });
+    if (!result.count) return false;
     if (ruleContext) {
       await recordRuleDecision(tx, { organizationId: membership.organizationId, absenceId: absence.id, employeeId: ruleContext.employeeId, verdict: ruleContext.verdict, decision: "REJECTED", decidedBy: "HR", actorUserId: user.id, employeeExplanation: cleanReason });
     }
@@ -533,7 +537,9 @@ export async function rejectAbsence(absenceId: string, reason: string): Promise<
         metadata: { reason: cleanReason, payrollImpactStatus: "PENDING" },
       },
     });
+    return true;
   });
+  if (!rejected) return stale;
   revalidateAbsenceViews();
   return { success: "Absence refusée." };
 }
