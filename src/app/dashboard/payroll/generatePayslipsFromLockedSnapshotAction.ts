@@ -1,5 +1,7 @@
 "use server";
 
+import { parseIsoDateOnly } from "@/lib/dateOnly";
+import { assertLockedPaymentDate, payrollPeriodBlocker } from "@/lib/payroll/bulletin/coverage";
 import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { getCurrentUser } from "@/lib/auth";
@@ -32,6 +34,7 @@ type SnapshotContribution = {
 };
 
 type Snapshot = {
+  inputs?: { paymentDate?: string };
   profile?: {
     id?: unknown;
     monthlyHours?: unknown;
@@ -413,14 +416,22 @@ export async function generatePayslipsFromLockedSnapshotAction(
 
   const period = await prisma.payrollPeriod.findFirst({
     where: { id: periodId, organizationId: membership.organizationId },
-    select: { id: true, year: true, month: true, status: true, paymentDate: true },
+    select: { id: true, year: true, month: true, status: true, paymentDate: true, updatedAt: true },
   });
   if (!period) return { error: "Période de paie introuvable." };
   if (period.status !== "LOCKED") {
     return { error: "Les bulletins ne peuvent être générés qu'après verrouillage de la période." };
   }
-  if (!period.paymentDate) {
-    return { error: "La date de paiement doit être renseignée avant de générer les bulletins." };
+  const blocker = payrollPeriodBlocker(period);
+  if (blocker) return { error: blocker };
+  const existingDate = period.paymentDate?.toISOString().slice(0, 10);
+  const paymentDate = String(formData.get("paymentDate") ?? existingDate ?? "").trim();
+  const paidOn = parseIsoDateOnly(paymentDate);
+  if (!paidOn) return { error: "Indiquez une date de paiement valide." };
+  // Anciennes clôtures sans date de versement : seul le jour peut encore être précisé.
+  if (existingDate ? paymentDate !== existingDate :
+    paidOn.getUTCFullYear() !== period.year || paidOn.getUTCMonth() + 1 !== period.month) {
+    return { error: "Le versement diffère du calcul verrouillé. Rouvrez le mois et recalculez la paie avec la nouvelle date." };
   }
 
   const calculations = await prisma.payrollCalculation.findMany({
@@ -493,7 +504,7 @@ export async function generatePayslipsFromLockedSnapshotAction(
     prisma.collectiveAgreement.findMany({ select: { id: true, name: true, idcc: true } }),
     prisma.payslip.findMany({
       where: { organizationId: membership.organizationId, payrollPeriodId: period.id },
-      select: { id: true, employeeId: true, documentStatus: true, storageKey: true },
+      select: { id: true, employeeId: true, documentStatus: true, storageKey: true, publishedAt: true, updatedAt: true },
     }),
   ]);
 
@@ -511,7 +522,10 @@ export async function generatePayslipsFromLockedSnapshotAction(
   const agreementById = new Map(agreements.map((agreement) => [agreement.id, agreement]));
   const payslipByEmployee = new Map(existingPayslips.map((payslip) => [payslip.employeeId, payslip]));
   const periodEnd = new Date(Date.UTC(period.year, period.month, 0, 12, 0, 0, 0));
-  const paymentDate = period.paymentDate.toISOString().slice(0, 10);
+  if (existingPayslips.some((p) => p.publishedAt || p.documentStatus === "PUBLISHED")) {
+    return { error: "Des bulletins ont déjà été remis. Téléchargez les originaux depuis le mois clôturé." };
+  }
+  const documents: Array<{ calculationId: string; employeeId: string; storageKey: string }> = [];
   const employerAddress = [
     organization.payrollAddress,
     [organization.payrollPostalCode, organization.payrollCity].filter(Boolean).join(" "),
@@ -529,6 +543,14 @@ export async function generatePayslipsFromLockedSnapshotAction(
       const snapshot = normalizeSnapshot(calculation.calculationSnapshot);
       const bulletin = bulletinFromSnapshot(calculation.calculationSnapshot);
       if (bulletin) {
+        assertLockedPaymentDate(bulletin.period.paymentDate, paymentDate, snapshot.inputs?.paymentDate);
+        if (bulletin.withholding.mode === "PERSONALIZED") {
+          const start = asString(snapshot.withholdingTax?.validFrom).slice(0, 10);
+          const end = asString(snapshot.withholdingTax?.validUntil).slice(0, 10);
+          if (!parseIsoDateOnly(start) || paymentDate < start || (end && (!parseIsoDateOnly(end) || paymentDate > end))) {
+            throw new Error("Le taux de prélèvement enregistré ne couvre pas la date de paiement. Vérifiez le taux puis recalculez la paie.");
+          }
+        }
         reconcileBulletin(bulletin, calculation, paymentDate);
         modelVersions.add(bulletin.engineVersion);
         const lockedProfileId = asString(snapshot.profile?.id);
@@ -565,13 +587,7 @@ export async function generatePayslipsFromLockedSnapshotAction(
           paymentDate,
           contractMonthlyHours: asNumber(snapshot.profile?.monthlyHours ?? profile.monthlyHours),
         });
-        const stored = storePayslipDocument(pdf);
-        const generatedAt = new Date();
-        await prisma.payslip.upsert({
-          where: { calculationId: calculation.id },
-          create: { id: existing?.id ?? randomUUID(), organizationId: membership.organizationId, payrollPeriodId: period.id, employeeId: employee.id, calculationId: calculation.id, documentStatus: "GENERATED", storageKey: stored.storageKey, generatedAt },
-          update: { documentStatus: "GENERATED", storageKey: stored.storageKey, generatedAt },
-        });
+        documents.push({ calculationId: calculation.id, employeeId: employee.id, storageKey: storePayslipDocument(pdf).storageKey });
         continue;
       }
       // Ancien moteur : son bulletin suit le modèle adapté, admis seulement jusqu'au 31 décembre 2026
@@ -675,27 +691,47 @@ export async function generatePayslipsFromLockedSnapshotAction(
         annualCumuls,
       });
 
-      const stored = storePayslipDocument(pdf);
-      const generatedAt = new Date();
-      await prisma.payslip.upsert({
-        where: { calculationId: calculation.id },
-        create: {
-          id: existing?.id ?? randomUUID(),
-          organizationId: membership.organizationId,
-          payrollPeriodId: period.id,
-          employeeId: employee.id,
-          calculationId: calculation.id,
-          documentStatus: "GENERATED",
-          storageKey: stored.storageKey,
-          generatedAt,
-        },
-        update: {
-          documentStatus: "GENERATED",
-          storageKey: stored.storageKey,
-          generatedAt,
-        },
-      });
+      documents.push({ calculationId: calculation.id, employeeId: employee.id, storageKey: storePayslipDocument(pdf).storageKey });
     }
+
+    // Tous les PDF doivent être prêts avant la première écriture. Une publication
+    // ou une réouverture concurrente annule la transaction sans détruire un original.
+    const organizationId = membership.organizationId;
+    await prisma.$transaction(async (tx) => {
+      const current = await tx.payrollPeriod.updateMany({
+        where: { id: period.id, organizationId, status: "LOCKED", updatedAt: period.updatedAt },
+        data: { paymentDate: paidOn },
+      });
+      if (current.count !== 1) throw new Error("Le mois a changé. Rechargez la page avant de générer les bulletins.");
+      const generatedAt = new Date();
+      for (const document of documents) {
+        const previous = payslipByEmployee.get(document.employeeId);
+        const data = { documentStatus: "GENERATED", storageKey: document.storageKey, generatedAt };
+        if (previous) {
+          const saved = await tx.payslip.updateMany({
+            where: {
+              id: previous.id, calculationId: document.calculationId, organizationId, payrollPeriodId: period.id,
+              documentStatus: { not: "PUBLISHED" }, publishedAt: null, updatedAt: previous.updatedAt,
+            },
+            data,
+          });
+          if (saved.count !== 1) throw new Error("Un bulletin a changé ou a déjà été remis. Rechargez le mois.");
+        } else {
+          await tx.payslip.create({ data: {
+            id: randomUUID(), organizationId, payrollPeriodId: period.id,
+            employeeId: document.employeeId, calculationId: document.calculationId, ...data,
+          } });
+        }
+      }
+      await tx.auditLog.create({ data: {
+        id: randomUUID(), organizationId, actorUserId: user.id, action: "payroll.payslips.generated",
+        entityType: "PayrollPeriod", entityId: period.id,
+        metadata: {
+          year: period.year, month: period.month, paymentDate, employeeCount: calculations.length,
+          source: "LOCKED_CALCULATION_SNAPSHOT", socialModelVersions: Array.from(modelVersions).sort(),
+        },
+      } });
+    }, { timeout: 30000 });
   } catch (error) {
     if (error instanceof PayslipPdfPrerequisiteError || error instanceof BulletinPdfPrerequisiteError) {
       return { error: `Génération bloquée. Données manquantes : ${error.missing.join(", ")}.` };
@@ -703,24 +739,7 @@ export async function generatePayslipsFromLockedSnapshotAction(
     return { error: userFacingError(error, "La génération des bulletins a échoué.") };
   }
 
-  await prisma.auditLog.create({
-    data: {
-      id: randomUUID(),
-      organizationId: membership.organizationId,
-      actorUserId: user.id,
-      action: "payroll.payslips.generated",
-      entityType: "PayrollPeriod",
-      entityId: period.id,
-      metadata: {
-        year: period.year,
-        month: period.month,
-        employeeCount: calculations.length,
-        source: "LOCKED_CALCULATION_SNAPSHOT",
-        socialModelVersions: Array.from(modelVersions).sort(),
-      },
-    },
-  });
-
+  revalidatePath("/dashboard/payroll/dsn");
   revalidatePath(`/dashboard/payroll/${periodId}`);
   revalidatePath(`/dashboard/payroll/${periodId}/payslips`);
   return undefined;

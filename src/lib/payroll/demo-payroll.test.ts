@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { DEMO_EMPLOYEES } from "@/lib/demo-employees";
+import { DEMO_EMPLOYEES, demoHireDate } from "@/lib/demo-employees";
 import { FULL_TIME_SCHEDULE, daysBetweenInclusive } from "./bulletin/calendar";
 import { computePayslip, BULLETIN_ENGINE_VERSION } from "./bulletin/compute";
 import { BULLETIN_SNAPSHOT_ENGINE, assertPriorPayrollCoverage, resolvePriorState } from "./bulletin/prior-state";
@@ -84,14 +84,20 @@ describe("données de la paie de démonstration", () => {
   });
 });
 
+it("évite une première paie sans jour travaillé le dernier week-end du mois", () => {
+  expect(iso(demoHireDate(new Date("2026-12-17T12:00:00Z"), -200))).toBe("2026-05-29");
+  expect(iso(demoHireDate(new Date("2026-05-30T12:00:00Z"), 0))).toBe("2026-05-29");
+  expect(iso(demoHireDate(new Date("2026-05-29T12:00:00Z"), 0))).toBe("2026-05-29");
+  expect(iso(demoHireDate(new Date("2026-05-16T12:00:00Z"), 0))).toBe("2026-05-16");
+});
+
 /** Reproduit le calcul du mois tel que le fait la période de paie, à partir des reprises de démonstration. */
 function demoMonth() {
   const year = 2026;
   const month = 10;
   const employees = DEMO_EMPLOYEES.map((template, position) => {
     const data = demoPayrollEmployee(template.firstName)!;
-    const hire = new Date(today);
-    hire.setUTCDate(hire.getUTCDate() + template.hireOffset);
+    const hire = demoHireDate(today, template.hireOffset);
     const hireDate = iso(hire);
     const contractEndDate = demoContractEndDate(data.contract, hireDate, year, month);
     return { id: `employee-${position}`, firstName: template.firstName, lastName: template.lastName, position: template.position, hireDate: new Date(`${hireDate}T00:00:00.000Z`), contractEndDate, contractType: data.contract, data, index: DEMO_PAYROLL_EMPLOYEES.indexOf(data) };

@@ -1,5 +1,6 @@
 "use client";
 
+import { dsnDeclaresApeCodes, dsnNormForMonth } from "@/lib/payroll/dsn-norm";
 import { useFormState, useFormStatus } from "react-dom";
 import { saveDsnOrganizationSettings, type DsnFormState } from "./dsnActions";
 
@@ -12,10 +13,11 @@ function SubmitButton() {
   );
 }
 
-export default function DsnOrganizationForm({ initial }: { initial: { contactName: string; contactEmail: string; contactPhone: string; declaredContactType: string; enterpriseApenCode: string; urssafSiret: string; retirementSiret: string; paymentBic: string; paymentAccountConfigured: boolean; subrogationBic: string; subrogationAccountConfigured: boolean; sepaMandatesConfirmed: boolean } }) {
+export default function DsnOrganizationForm({ initial, year }: { year: number; initial: { contactName: string; contactEmail: string; contactPhone: string; declaredContactType: string; enterpriseApenCode: string; urssafSiret: string; retirementSiret: string; paymentBic: string; paymentAccountConfigured: boolean; subrogationBic: string; subrogationAccountConfigured: boolean; sepaMandatesConfirmed: boolean } }) {
   const [state, action] = useFormState<DsnFormState, FormData>(saveDsnOrganizationSettings, undefined);
   return (
     <form action={action} className="mt-4 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+      <input type="hidden" name="dsnYear" value={year} />
       <h3 className="dsnGroup">Contact DSN</h3>
       <label className="text-sm text-ink-soft">Nom du contact DSN<input name="contactName" required defaultValue={initial.contactName} className="mt-1.5 w-full rounded-lg border border-surface-border px-3 py-2.5 text-sm text-ink" /></label>
       <label className="text-sm text-ink-soft">E-mail du contact<input name="contactEmail" type="email" required defaultValue={initial.contactEmail} className="mt-1.5 w-full rounded-lg border border-surface-border px-3 py-2.5 text-sm text-ink" /></label>
@@ -27,7 +29,17 @@ export default function DsnOrganizationForm({ initial }: { initial: { contactNam
         <span className="mt-1 block text-xs leading-5 text-ink-faint">Pour un contact paie/charges sociales classique, le type 04 est généralement le plus proche. Le choix reste sous votre responsabilité déclarative.</span>
       </label>
       <h3 className="dsnGroup">Organismes</h3>
-      <label className="text-sm text-ink-soft">Code APEN · S21.G00.06.003<input name="enterpriseApenCode" required defaultValue={initial.enterpriseApenCode} placeholder="6201Z" maxLength={5} className="mt-1.5 w-full rounded-lg border border-surface-border px-3 py-2.5 text-sm uppercase text-ink" /><span className="mt-1 block text-xs leading-5 text-ink-faint">Code NAF de l'entreprise, distinct de l'APET de l'établissement si nécessaire. La DSN des mois de 2027 ne le demande plus. Pour la DSN de décembre 2026, gardez le code actuel : l'outil officiel de contrôle n'accepte pas encore le code NAF 2025 (affiché sur sirene.gouv.fr).</span></label>
+      {dsnDeclaresApeCodes(dsnNormForMonth(year)) ? (
+        <label className="text-sm text-ink-soft">
+          Code APEN · S21.G00.06.003
+          <input name="enterpriseApenCode" required defaultValue={initial.enterpriseApenCode} placeholder="6201Z" maxLength={5} className="mt-1.5 w-full rounded-lg border border-surface-border px-3 py-2.5 text-sm uppercase text-ink" />
+          <span className="mt-1 block text-xs leading-5 text-ink-faint">
+            Code de l’entreprise. Pour décembre 2026, vérifiez la nomenclature acceptée par votre version de Dsn-Val.
+          </span>
+        </label>
+      ) : (
+        <p>La norme {dsnNormForMonth(year)} ne demande plus le code APEN. Celui des anciens mois est conservé.</p>
+      )}
       <label className="text-sm text-ink-soft">SIRET de votre Urssaf<input name="urssafSiret" defaultValue={initial.urssafSiret} inputMode="numeric" maxLength={14} className="mt-1.5 w-full rounded-lg border border-surface-border px-3 py-2.5 text-sm text-ink" /><span className="mt-1 block text-xs text-ink-faint">Recopiez l'identifiant de votre notification d'affiliation.</span></label>
       <label className="text-sm text-ink-soft">SIRET de la caisse de retraite<input name="retirementSiret" defaultValue={initial.retirementSiret} inputMode="numeric" maxLength={14} className="mt-1.5 w-full rounded-lg border border-surface-border px-3 py-2.5 text-sm text-ink" /><span className="mt-1 block text-xs text-ink-faint">Identifiant de paiement Agirc-Arrco fourni par la caisse, distinct du code du groupe.</span></label>
       <h3 className="dsnGroup">Prélèvement</h3>

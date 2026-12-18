@@ -10,26 +10,36 @@ function ErrorBox({ message }: { message: string | null }) {
   return <p role="alert" className="mt-3 rounded-lg border border-accent-rose/30 bg-accent-rose/5 px-3 py-2 text-sm leading-6 text-accent-rose">{message}</p>;
 }
 
-export function RunCalculationButton({ periodId, ruleCode, ruleScope, alreadyCalculated, disabled, nextHref }: { periodId: string; ruleCode: string; ruleScope: string; alreadyCalculated: boolean; disabled?: boolean; nextHref: string }) {
+export function RunCalculationButton({ periodId, ruleCode, ruleScope, alreadyCalculated, disabled, nextHref, initialDate, earliestDate }: { initialDate: string; earliestDate: string; periodId: string; ruleCode: string; ruleScope: string; alreadyCalculated: boolean; disabled?: boolean; nextHref: string }) {
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const router = useRouter();
+  const [paymentDate, changeDate] = useState(initialDate);
   return (
-    <div>
+    <form className="flex min-w-0 flex-col items-start gap-2" onSubmit={(event) => {
+      event.preventDefault();
+      startTransition(async () => {
+        const result = await runPayrollCalculation(periodId, ruleCode, ruleScope, paymentDate);
+        if ("error" in result) setError(result.error);
+        else { setError(null); router.push(nextHref); router.refresh(); }
+      });
+    }}>
+      <label className="flex flex-col gap-1 text-sm font-medium text-ink">
+        Date de paiement prévue
+        <input type="date" name="paymentDate" min={earliestDate} value={paymentDate} required
+          disabled={pending || disabled}
+          onChange={(event) => { changeDate(event.target.value); setError(null); }}
+          className="h-11 rounded-lg border border-surface-border bg-white px-3" />
+      </label>
       <button
-        type="button"
+        type="submit"
         disabled={disabled || pending}
-        onClick={() => startTransition(async () => {
-          const result = await runPayrollCalculation(periodId, ruleCode, ruleScope);
-          if ("error" in result) setError(result.error);
-          else { setError(null); router.push(nextHref); router.refresh(); }
-        })}
         className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-brand-primary px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-50"
       >
         <Calculator size={17} /> {pending ? "Calcul en cours…" : alreadyCalculated ? "Recalculer la paie" : "Calculer la paie"}
       </button>
       <ErrorBox message={error} />
-    </div>
+    </form>
   );
 }
 
@@ -56,7 +66,7 @@ export function RemoveOutOfPeriodEntriesButton({ periodId, employeeId, count }: 
   );
 }
 
-export function ClosePeriodButton({ periodId, employeeCount }: { periodId: string; employeeCount: number }) {
+export function ClosePeriodButton({ periodId, employeeCount, reviewedAt }: { periodId: string; employeeCount: number; reviewedAt: string }) {
   const [confirmed, setConfirmed] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -71,7 +81,7 @@ export function ClosePeriodButton({ periodId, employeeCount }: { periodId: strin
         type="button"
         disabled={!confirmed || pending}
         onClick={() => startTransition(async () => {
-          const result = await closePayrollPeriodAction(periodId);
+          const result = await closePayrollPeriodAction(periodId, reviewedAt);
           if ("error" in result) setError(result.error);
           else { setError(null); router.refresh(); }
         })}

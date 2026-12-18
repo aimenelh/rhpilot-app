@@ -1,3 +1,19 @@
+import { getParisDateParts } from "./parisDate";
+
+/** Évite un premier mois sans aucune heure rémunérée avec une mutuelle mensuelle
+ * à déduire quand le dernier week-end fictif précède le premier lundi du mois suivant. */
+export function demoHireDate(today: Date, offset: number): Date {
+  const { year, month, day } = getParisDateParts(today);
+  const date = new Date(Date.UTC(year, month - 1, day + offset, 9));
+  const weekday = date.getUTCDay();
+  if (weekday === 0 || weekday === 6) {
+    const monday = new Date(date);
+    monday.setUTCDate(date.getUTCDate() + (weekday === 6 ? 2 : 1));
+    if (monday.getUTCMonth() !== date.getUTCMonth()) date.setUTCDate(date.getUTCDate() - (weekday === 6 ? 1 : 2));
+  }
+  return date;
+}
+
 /**
  * Salariés fictifs de l'entreprise de démonstration. Partagés entre le générateur
  * (onglet Salariés), la paie de démonstration et ses tests de bout en bout.

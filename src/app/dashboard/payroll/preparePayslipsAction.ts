@@ -73,23 +73,17 @@ export async function preparePayrollPayslipsAction(
   await prisma.$transaction(async (tx) => {
     for (const calculation of calculations) {
       const existing = existingPayslips.find((payslip) => payslip.calculationId === calculation.id);
-      if (existing) {
-        await tx.payslip.update({
-          where: { id: existing.id },
-          data: { documentStatus: "PREPARED" },
-        });
-      } else {
-        await tx.payslip.create({
-          data: {
-            id: randomUUID(),
-            organizationId: membership.organizationId,
-            payrollPeriodId: period.id,
-            employeeId: calculation.employeeId,
-            calculationId: calculation.id,
-            documentStatus: "PREPARED",
-          },
-        });
-      }
+      if (existing) continue;
+      await tx.payslip.create({
+        data: {
+          id: randomUUID(),
+          organizationId: membership.organizationId,
+          payrollPeriodId: period.id,
+          employeeId: calculation.employeeId,
+          calculationId: calculation.id,
+          documentStatus: "PREPARED",
+        },
+      });
     }
 
     await tx.auditLog.create({

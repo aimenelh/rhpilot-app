@@ -3,9 +3,9 @@
 import { useEffect, useRef } from "react";
 import { useFormState, useFormStatus } from "react-dom";
 import {
-  regeneratePayslipsWithPaymentDateAction,
+  generatePayslipsFromLockedSnapshotAction,
   type PayrollPayslipGenerationFormState,
-} from "./regeneratePayslipsWithPaymentDateAction";
+} from "./generatePayslipsFromLockedSnapshotAction";
 
 const bundleUrl = (periodId: string) => `/api/payroll/periods/${encodeURIComponent(periodId)}/payslips`;
 
@@ -40,9 +40,9 @@ function DownloadAfterGeneration({ periodId, state }: { periodId: string; state:
   return null;
 }
 
-export default function PayrollPayslipGenerateButton({ periodId }: { periodId: string }) {
+export default function PayrollPayslipGenerateButton({ periodId, paymentDay }: { periodId: string; paymentDay?: string }) {
   const [state, formAction] = useFormState<PayrollPayslipGenerationFormState, FormData>(
-    regeneratePayslipsWithPaymentDateAction,
+    generatePayslipsFromLockedSnapshotAction,
     undefined,
   );
 
@@ -55,7 +55,9 @@ export default function PayrollPayslipGenerateButton({ periodId }: { periodId: s
             <span className="rounded-full bg-white px-2.5 py-1 text-[11px] font-semibold text-ink-faint ring-1 ring-surface-border">PDF</span>
           </div>
           <p className="mt-1 max-w-2xl text-xs leading-5 text-ink-faint">
-            Renseignez la date prévue du versement, puis RH Pilot génère les bulletins à partir des calculs verrouillés et prépare un dossier PDF unique.
+            {paymentDay
+              ? "Le versement reprend la date du calcul. Pour la modifier, rouvrez le mois et recalculez la paie."
+              : "Indiquez le jour du versement dans le mois calculé. Si le mois de paiement change, rouvrez et recalculez la paie."}
           </p>
         </div>
 
@@ -68,6 +70,8 @@ export default function PayrollPayslipGenerateButton({ periodId }: { periodId: s
               id={`payment-date-${periodId}`}
               name="paymentDate"
               type="date"
+              defaultValue={paymentDay}
+              readOnly={Boolean(paymentDay)}
               required
               className="h-[42px] w-full rounded-lg border border-surface-border bg-white px-3 text-sm text-ink outline-none transition focus:border-brand-primary focus:ring-2 focus:ring-brand-primary/10"
             />

@@ -5,6 +5,7 @@ import { buildDsnP26WorkEvent, type DsnWorkEventInput, type DsnWorkEventNature }
 import { decryptDsnSensitiveValue } from "./dsn-pii";
 import { sealDsnWorkEventArchive } from "./dsn-work-event-archive";
 import { selectWorkEventEpisode } from "./dsn-work-event-source";
+import { dsnFileDay } from "./dsn-period";
 import { dsnNormForEventFile } from "./dsn-norm";
 
 type CreateInput = { organizationId: string; absenceId: string; nature: DsnWorkEventNature; actorUserId: string; requestKey: string; fileDate?: Date };
@@ -53,7 +54,7 @@ export async function archiveWorkEventInTransaction(tx: Prisma.TransactionClient
   const id = randomUUID();
   const businessId = id.replace(/-/g, "").slice(0, 15).toUpperCase();
   const event: DsnWorkEventInput = {
-    nature: input.nature, testMode: true, declarationOrder: Number(declarationOrder), businessId, fileDate: input.fileDate ?? new Date(),
+    nature: input.nature, testMode: true, declarationOrder: Number(declarationOrder), businessId, fileDate: input.fileDate ?? dsnFileDay(),
     emitter: { siret: required(organization.siret, "le SIRET"), name: organization.name,
       address: required(organization.payrollAddress, "l'adresse employeur"), postalCode: required(organization.payrollPostalCode, "le code postal employeur"), city: required(organization.payrollCity, "la ville employeur"),
       contactName: settings.contactName, contactEmail: settings.contactEmail, contactPhone: settings.contactPhone, declaredContactType: required(settings.declaredContactType, "le type de contact DSN") },

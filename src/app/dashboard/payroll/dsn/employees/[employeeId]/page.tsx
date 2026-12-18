@@ -1,5 +1,6 @@
 import { PageTop, Icon } from "@/components/atelier/Studio";
 import "../../dsn.css";
+import { DSN_YEARS, dsnNormForMonth } from "@/lib/payroll/dsn-norm";
 import DsnComplementaryForm from "../../DsnComplementaryForm";
 import { normalizeDsnComplementaryAffiliations } from "@/lib/payroll/dsn-complementary-affiliations";
 import Link from "next/link";
@@ -49,7 +50,8 @@ function dateInput(date: Date | null | undefined): string {
   return date instanceof Date && !Number.isNaN(date.getTime()) ? date.toISOString().slice(0, 10) : "";
 }
 
-export default async function DsnEmployeeSetupPage({ params }: { params: { employeeId: string } }) {
+export default async function DsnEmployeeSetupPage({ params, searchParams }: { params: { employeeId: string }; searchParams: { annee?: string } }) {
+  const year = DSN_YEARS.find((item) => String(item) === searchParams.annee);
   const membership = await getPayrollMembership();
   if (!membership) return null;
   if (!["OWNER", "ADMIN"].includes(membership.accessRole))
@@ -134,7 +136,7 @@ export default async function DsnEmployeeSetupPage({ params }: { params: { emplo
   return (
     <>
       <PageTop title="Profil DSN" icon="file">
-        <Link className="textAction" href="/dashboard/payroll/dsn#salaries">
+        <Link className="textAction" href={year ? `/dashboard/payroll/dsn?annee=${year}#salaries` : "/dashboard/payroll/dsn#salaries"}>
           <Icon name="left" />
           Salariés
         </Link>
@@ -147,7 +149,7 @@ export default async function DsnEmployeeSetupPage({ params }: { params: { emplo
             </h2>
           </div>
           <p>
-            {employee.position || "Poste non renseigné"} · {employee.contractType || "Contrat non renseigné"} · P26V01
+            {employee.position || "Poste non renseigné"} · {employee.contractType || "Contrat non renseigné"}{year ? " · " + dsnNormForMonth(year) : ""}
           </p>
           <nav className="dsnTabs" aria-label="Rubriques du profil">
             <a href="#identite">Identité</a>

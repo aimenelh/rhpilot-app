@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { payrollPeriodBlocker } from "@/lib/payroll/bulletin/coverage";
 import { calculatePayrollPeriod } from "@/lib/payroll/payroll-period-calculation";
 import { ENGINE_COMPUTED_VARIABLES, getBulletinVariable } from "@/lib/payroll/bulletin/variables";
 import { getPayrollMembership } from "@/lib/payrollAccess";
@@ -147,6 +148,8 @@ export async function movePayrollPeriodToReviewAction(_prevState: PayrollReviewF
   if (!periodId) return { error: "La période de paie est obligatoire." };
   const period = await prisma.payrollPeriod.findFirst({ where: { id: periodId, organizationId: membership.organizationId }, select: { id: true, year: true, month: true, status: true } });
   if (!period) return { error: "Période de paie introuvable." };
+  const blocker = payrollPeriodBlocker(period);
+  if (blocker) return { error: blocker };
   if (period.status !== "CALCULATED") return { error: "La période doit être calculée avant de passer au contrôle." };
   const [employeeCount, calculationCount] = await Promise.all([
     prisma.employee.count({ where: activeEmployeeWhere(membership.organizationId, period.year, period.month) }),
@@ -176,6 +179,8 @@ export async function validatePayrollPeriodAction(_prevState: PayrollValidationF
   if (!periodId) return { error: "La période de paie est obligatoire." };
   const period = await prisma.payrollPeriod.findFirst({ where: { id: periodId, organizationId: membership.organizationId }, select: { id: true, year: true, month: true, status: true } });
   if (!period) return { error: "Période de paie introuvable." };
+  const blocker = payrollPeriodBlocker(period);
+  if (blocker) return { error: blocker };
   if (period.status !== "REVIEW") return { error: "La période doit être en contrôle avant d'être validée." };
   const employeeCount = await prisma.employee.count({ where: activeEmployeeWhere(membership.organizationId, period.year, period.month) });
   if (employeeCount === 0) return { error: "Aucun salarié actif n'est disponible pour cette période." };
@@ -211,6 +216,8 @@ export async function lockPayrollPeriodAction(_prevState: PayrollLockFormState, 
   if (!periodId) return { error: "La période de paie est obligatoire." };
   const period = await prisma.payrollPeriod.findFirst({ where: { id: periodId, organizationId: membership.organizationId }, select: { id: true, year: true, month: true, status: true } });
   if (!period) return { error: "Période de paie introuvable." };
+  const blocker = payrollPeriodBlocker(period);
+  if (blocker) return { error: blocker };
   if (period.status !== "VALIDATED") return { error: "La période doit être validée avant d'être verrouillée." };
   const employeeCount = await prisma.employee.count({ where: activeEmployeeWhere(membership.organizationId, period.year, period.month) });
   const calculationCount = await prisma.payrollCalculation.count({ where: { organizationId: membership.organizationId, payrollPeriodId: period.id } });
@@ -238,51 +245,36 @@ export async function reopenPayrollPeriodAction(_prevState: PayrollReopenFormSta
 
   const period = await prisma.payrollPeriod.findFirst({
     where: { id: periodId, organizationId: membership.organizationId },
-    select: { id: true, year: true, month: true, status: true },
+    select: { id: true, year: true, month: true, status: true, updatedAt: true },
   });
   if (!period) return { error: "Période de paie introuvable." };
   if (period.status !== "LOCKED") return { error: "Seule une période verrouillée peut être rouverte pour correction." };
 
-  // Tant qu'aucun bulletin n'a été remis aux salariés, on peut rouvrir : les bulletins préparés sont
-  // supprimés (ils se régénèrent après correction). Une fois publiés, l'erreur se corrige par une
-  // régularisation sur la paie du mois suivant.
-  const payslips = await prisma.payslip.findMany({
-    where: { organizationId: membership.organizationId, payrollPeriodId: period.id },
-    select: { id: true, documentStatus: true, publishedAt: true },
-  });
-  if (payslips.some((payslip) => payslip.documentStatus === "PUBLISHED" || payslip.publishedAt)) {
-    return { error: "Des bulletins de ce mois ont déjà été remis aux salariés : il ne peut plus être rouvert. Corrigez l'erreur par une régularisation sur la paie du mois suivant." };
+  // L'état du mois et les originaux sont vérifiés dans la même transaction.
+  // Une publication concurrente doit empêcher la suppression de tous les PDF.
+  try {
+    await prisma.$transaction(async (tx) => {
+      const current = await tx.payrollPeriod.updateMany({
+        where: { id: period.id, organizationId: membership.organizationId, status: "LOCKED", updatedAt: period.updatedAt },
+        data: { status: "DRAFT", lockedAt: null, validatedAt: null },
+      });
+      if (current.count !== 1) throw new Error("Le mois a changé. Rechargez la page avant de le rouvrir.");
+      const scope = { organizationId: membership.organizationId, payrollPeriodId: period.id };
+      const discarded = await tx.payslip.deleteMany({
+        where: { ...scope, documentStatus: { not: "PUBLISHED" }, publishedAt: null },
+      });
+      if (await tx.payslip.count({ where: scope })) {
+        throw new Error("Des bulletins de ce mois ont déjà été remis aux salariés. La réouverture est impossible. Corrigez l'erreur par une régularisation sur la paie du mois suivant.");
+      }
+      await tx.auditLog.create({ data: {
+        id: randomUUID(), organizationId: membership.organizationId, actorUserId: user.id,
+        action: "payroll.period.reopened", entityType: "PayrollPeriod", entityId: period.id,
+        metadata: { year: period.year, month: period.month, reason, reopenedAt: new Date().toISOString(), discardedPayslips: discarded.count },
+      } });
+    });
+  } catch (error) {
+    return { error: userFacingError(error, "La réouverture de la période a échoué.") };
   }
-
-  const reopenedAt = new Date();
-  await prisma.$transaction(async (tx) => {
-    if (payslips.length > 0) await tx.payslip.deleteMany({ where: { organizationId: membership.organizationId, payrollPeriodId: period.id } });
-    await tx.payrollPeriod.update({
-      where: { id: period.id },
-      data: {
-        status: "DRAFT",
-        lockedAt: null,
-        validatedAt: null,
-      },
-    });
-    await tx.auditLog.create({
-      data: {
-        id: randomUUID(),
-        organizationId: membership.organizationId,
-        actorUserId: user.id,
-        action: "payroll.period.reopened",
-        entityType: "PayrollPeriod",
-        entityId: period.id,
-        metadata: {
-          year: period.year,
-          month: period.month,
-          reason,
-          reopenedAt: reopenedAt.toISOString(),
-          discardedPayslips: payslips.length,
-        },
-      },
-    });
-  });
 
   revalidatePath(`/dashboard/payroll/${periodId}`);
   revalidatePath("/dashboard/payroll");
@@ -340,10 +332,8 @@ export async function preparePayrollPayslipsAction(_prevState: PayrollPayslipPre
           documentStatus: "PREPARED",
           generatedAt: preparedAt,
         },
-        update: {
-          documentStatus: "PREPARED",
-          generatedAt: preparedAt,
-        },
+        // Un bulletin déjà créé conserve son état et son document.
+        update: {},
       });
     }
 

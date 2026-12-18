@@ -51,7 +51,7 @@ export default function DsnEmployeeForm({ employeeId, initial }: { employeeId: s
       </section>
 
       <section id="contrat">
-        <h2 className="font-semibold text-ink">Codes du contrat</h2><p className="mt-1 text-xs leading-5 text-ink-faint">Les codes déclaratifs doivent correspondre à la nomenclature P26V01 et aux notifications reçues par l’entreprise.</p>
+        <h2 className="font-semibold text-ink">Codes du contrat</h2><p className="mt-1 text-xs leading-5 text-ink-faint">Les codes déclaratifs doivent correspondre à la nomenclature du mois déclaré et aux notifications reçues par l’entreprise.</p>
         <div className="mt-4 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
           <Field name="contractNumber" label="Numéro du contrat" defaultValue={initial.contractNumber} help="Entre 5 et 20 caractères." />
           <SelectField name="contractNatureCode" label="Nature du contrat" defaultValue={initial.contractNatureCode} options={[["01", "CDI de droit privé"], ["02", "CDD de droit privé"]]} help="Un contrat d'apprentissage à durée limitée est un CDD." onChange={(event) => setContractNature(event.target.value)} />

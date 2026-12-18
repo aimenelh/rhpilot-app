@@ -7,6 +7,9 @@ import { dsnExpectedPublicPolicies } from "./dsn-fixed-term";
 import { prisma } from "@/lib/prisma";
 import type { DsnP26MonthlyInput } from "./dsn-p26v01";
 import { buildDsnP26V01Complete } from "./dsn-p26v01-complete";
+import { assertLockedPaymentDate } from "./bulletin/coverage";
+import { toIsoDay } from "./bulletin/calendar";
+import { dsnFileDay, dsnMonthBlocker } from "./dsn-period";
 import { dsnDeclaresApeCodes, dsnNormForMonth, type DsnNormVersion } from "./dsn-norm";
 import { mapLockedContributions, mergeLockedAggregates, readLockedContributionSnapshot, type LockedContributionData } from "./dsn-locked-contributions";
 import { dsnOpsSiret, dsnPaymentIban, dsnPaymentBic } from "./dsn-payment-settings";
@@ -89,8 +92,9 @@ export async function prepareDsnP26V01(input: { organizationId: string; periodId
   if (period.status !== "LOCKED") throw new Error("DSN bloquée : la période de paie doit être validée et verrouillée avant préparation de la DSN.");
   if (!period.paymentDate) throw new Error("DSN bloquée : la date de paiement de la période est absente.");
   const normVersion = dsnNormForMonth(period.year);
-  // Les bulletins de 2027 ne peuvent pas encore être calculés : la DSN suit le moteur de paie.
-  if (period.year !== 2026) throw new Error(`DSN bloquée : la paie de ${period.year} n’est pas encore ouverte. La DSN ${normVersion} le sera avec les paramètres légaux de ${period.year}.`);
+  const blocker = dsnMonthBlocker(period);
+  if (blocker) throw new Error(blocker);
+  const paymentDay = toIsoDay(period.paymentDate);
 
   const organizationRows = await prisma.$queryRaw<OrganizationDsnRow[]>`
     SELECT o."id", o."name", o."siret", o."payrollAddress", o."payrollPostalCode", o."payrollCity", o."payrollNafCode", o."payrollDepartment", o."atmpRate",
@@ -124,7 +128,6 @@ export async function prepareDsnP26V01(input: { organizationId: string; periodId
   if (!organization.sepaMandatesConfirmed) throw new Error("DSN bloquée : confirmez les mandats SEPA enregistrés auprès des organismes et de la DGFiP.");
   const testMode = input.testMode ?? organization.defaultTestMode ?? true;
   if (!testMode) throw new Error("DSN réelle bloquée : le raccordement des cotisations est en cours de validation. Les affiliations complémentaires, événements et retours métier doivent être validés avant l’ouverture du dépôt réel.");
-  if (period.month === 4) throw new Error("DSN bloquée : la DSN d'avril nécessite également les contributions annuelles de l'établissement au titre de l'exercice précédent.");
 
 
   const calculations = await prisma.payrollCalculation.findMany({
@@ -180,6 +183,7 @@ export async function prepareDsnP26V01(input: { organizationId: string; periodId
     const snapshot = asSnapshot(calculation.calculationSnapshot);
     const locked = readLockedContributionSnapshot(calculation.calculationSnapshot);
     if (locked.bulletin.period.year !== period.year || locked.bulletin.period.month !== period.month || locked.bulletin.employee.id !== employee.id) throw new Error("DSN bloquée : le bulletin détaillé ne correspond pas à la période et au salarié.");
+    assertLockedPaymentDate(locked.bulletin.period.paymentDate, paymentDay, locked.inputs.paymentDate);
     if (locked.inputs.employee.contract !== employee.contractType || locked.inputs.employee.hireDate !== employee.hireDate.toISOString().slice(0, 10) ||
         (locked.inputs.employee.contractEndDate ?? null) !== (employee.contractEndDate?.toISOString().slice(0, 10) ?? null)) throw new Error("DSN bloquée : le contrat actuel diverge du contrat du bulletin verrouillé. Vérifiez les changements déclaratifs.");
     const previousSnapshot = previousByEmployee.get(employee.id);
@@ -211,6 +215,10 @@ export async function prepareDsnP26V01(input: { organizationId: string; periodId
     assertPayrollOutputConsistency({ grossAmount, employeeContributions, employerContributions, netBeforeTax, netTaxableAmount, netSocialAmount, withholdingTax, netPaid, ...(Number.isFinite(employerCost) ? { employerCost } : {}) });
 
     const withholdingProfile = snapshotWithholdingTax(snapshot, employee.id);
+    if (withholdingProfile.source === "DGFIP" && (paymentDay < toIsoDay(withholdingProfile.validFrom) ||
+        (withholdingProfile.validUntil && paymentDay > toIsoDay(withholdingProfile.validUntil)))) {
+      throw new Error("DSN bloquée : le taux PAS verrouillé ne couvre pas la date de paiement. Vérifiez le taux puis recalculez la paie.");
+    }
     const subrogatedIjssNetAmount = Math.round(locked.bulletin.lines.filter((line) => line.code === "IJSS_SUBROGATION").reduce((total, line) => {
       const amount = Number(line.amount ?? 0);
       if (!Number.isFinite(amount) || amount < 0) throw new Error("DSN bloquée : une IJSS subrogée du bulletin verrouillé est invalide.");
@@ -218,7 +226,7 @@ export async function prepareDsnP26V01(input: { organizationId: string; periodId
     }, 0) * 100) / 100;
     const { fiscalNet, pas, fiscalBreakdown } = dsnPasFromLockedBulletin({ withholding: (snapshot.bulletin as { withholding?: unknown } | undefined)?.withholding, profile: withholdingProfile, payrollDepartment, contractType: employee.contractType, netTaxableAmount, withholdingAmount: withholdingTax });
     assertPasDsnScopeSupported({ source: withholdingProfile.source, contractType: employee.contractType, hireDate: employee.hireDate, contractEndDate: employee.contractEndDate, hasSubrogatedDailyAllowances: subrogatedIjssNetAmount > 0,
-      lockedFiscalBreakdown: fiscalBreakdown, period: locked.bulletin.period, paymentDate: locked.bulletin.period.paymentDate, plannedContractDays: locked.inputs.employee.plannedContractDays });
+      lockedFiscalBreakdown: fiscalBreakdown, period: locked.bulletin.period, paymentDate: paymentDay, plannedContractDays: locked.inputs.employee.plannedContractDays });
 
     const nir = assertNirFormat(decryptDsnSensitiveValue(dsnProfile.nirCiphertext));
     assertNirBirthYear(nir, dsnProfile.birthDate, employee.id);
@@ -342,7 +350,7 @@ export async function prepareDsnP26V01(input: { organizationId: string; periodId
     ...complementaryGroups.values(),
   ];
   const adhesions = [...new Map(financial.flatMap((item) => item.complementaryAdhesions).map((adhesion) => [adhesion.id, adhesion])).values()];
-  const fileDate = input.fileDate ?? new Date();
+  const fileDate = input.fileDate ?? dsnFileDay();
   // DSN de décembre 2026 constituée en 2027 : la nomenclature des codes APE n'est pas encore tranchée.
   const apeWarning = dsnDeclaresApeCodes(normVersion) && fileDate.getUTCFullYear() >= 2027
     ? [`Codes APE (${enterpriseApenCode} / ${organization.payrollNafCode}) : net-entreprises applique la NAF 2025 dès la production de janvier 2027, mais l’outil officiel Dsn-Val 2026.1.0.19 n’accepte encore que la NAF rév. 2 dans un fichier P26V01. Le code saisi est déclaré tel quel : contrôlez le fichier avec la dernière version de Dsn-Val avant tout dépôt.`]

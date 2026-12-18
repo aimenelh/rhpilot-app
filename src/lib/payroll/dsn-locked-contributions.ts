@@ -1,5 +1,6 @@
 import type { IdentifiedDsnAffiliation } from "./dsn-complementary-affiliations";
 import { readLockedRemunerationDeclaration, type LockedRemunerationDeclaration } from "./dsn-locked-remuneration";
+import { payrollPeriodBlocker } from "./bulletin/coverage";
 import type { PayslipInput, PayslipLine, PayslipResult } from "./bulletin/types";
 import type { DsnAggregatedContribution, DsnAssessedBase, DsnIndividualContribution } from "./dsn-p26v01-complete";
 import { dsnNormForMonth, type DsnNormVersion } from "./dsn-norm";
@@ -61,11 +62,15 @@ export function readLockedContributionSnapshot(value: unknown): LockedSnapshot {
     throw new Error("DSN bloquée : le bulletin détaillé et ses entrées verrouillées sont nécessaires pour ventiler les cotisations.");
   }
   const result = value as unknown as LockedSnapshot;
-  if (result.bulletin.period.year !== 2026 || result.inputs.period.year !== 2026 ||
+  if (result.bulletin.period.year !== result.inputs.period.year ||
+      result.bulletin.yearToDate.year !== result.bulletin.period.year ||
+      (result.inputs.yearToDate != null && result.inputs.yearToDate.year !== result.bulletin.period.year) ||
       result.inputs.period.month !== result.bulletin.period.month ||
       result.inputs.employee.id !== result.bulletin.employee.id) {
     throw new Error("DSN bloquée : la période ou le salarié du bulletin et de ses entrées verrouillées divergent.");
   }
+  const blocker = payrollPeriodBlocker(result.bulletin.period);
+  if (blocker) throw new Error(`DSN bloquée. ${blocker}`);
   return result;
 }
 
@@ -377,7 +382,7 @@ export function splitLockedRgdu(current: unknown, previous?: unknown): { urssaf:
     if (priorUrssaf < 0 || priorUrssaf > priorTotal + 0.005) throw new Error("DSN bloquée : la part Urssaf du cumul RGDU repris dépasse la réduction cumulée.");
   } else if (priorTotal !== 0) {
     const prior = readLockedContributionSnapshot(previous);
-    if (prior.bulletin.employee.id !== bulletin.employee.id || prior.bulletin.period.month !== bulletin.period.month - 1 ||
+    if (prior.bulletin.employee.id !== bulletin.employee.id || prior.bulletin.period.year !== bulletin.period.year || prior.bulletin.period.month !== bulletin.period.month - 1 ||
         cents(numeric(prior.bulletin.yearToDate.rgduAmount, "le cumul RGDU du bulletin antérieur")) !== cents(priorTotal)) {
       throw new Error("DSN bloquée : le bulletin antérieur ne correspond pas au cumul RGDU repris.");
     }
@@ -646,7 +651,7 @@ export function mapLockedContributions(input: {
   mapped.add("RGDU");
   if (byCode.has("TAXE_APPRENTISSAGE_SOLDE")) {
     const value = amount("TAXE_APPRENTISSAGE_SOLDE");
-    deferred.push({ employeeNir: input.employeeNir, code: "TAXE_APPRENTISSAGE_SOLDE", amount: value, declaration: "DSN avril 2027, exercice 2026, bloc 82 code 076 (CTP annuel à rapprocher)" });
+    deferred.push({ employeeNir: input.employeeNir, code: "TAXE_APPRENTISSAGE_SOLDE", amount: value, declaration: `DSN avril ${bulletin.period.year + 1}, exercice ${bulletin.period.year}, bloc 82 code 076 (CTP annuel à rapprocher)` });
     mapped.add("TAXE_APPRENTISSAGE_SOLDE");
   }
   // Une affiliation qui commence à l'embauche ou finit à la sortie couvre tout l'emploi du mois.

@@ -152,6 +152,11 @@ if (demoDirectory) {
 // que la NAF rév. 2 en APEN/APET (CRE-11), même pour un fichier de 2027 : le cas NAF 2025 doit
 // être refusé tant qu'une version de l'outil ne l'admet pas. Si ce témoin devient accepté, la NAF
 // 2025 est admise en P26V01 : mettre à jour apeNomenclaturesFor et l'avertissement de préparation.
+const paidInJanuary = computedDsnFixture(2500, 151.67, false, undefined, false, {
+  period: { year: 2026, month: 12 }, paymentDate: "2027-01-05",
+});
+paidInJanuary.fileDate = new Date("2027-01-06T09:00:00.000Z");
+accept("bulletin-decembre-2026-verse-janvier-2027", buildDsnP26V01Complete(paidInJanuary));
 const december = mappedDsnFixture();
 december.period = { year: 2026, month: 12, paymentDate: new Date("2026-12-31T00:00:00.000Z") };
 december.fileDate = new Date("2027-01-05T09:00:00.000Z");

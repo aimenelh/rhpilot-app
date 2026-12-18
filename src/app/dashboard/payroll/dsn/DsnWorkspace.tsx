@@ -18,13 +18,19 @@ export function DsnWorkspace({
   total,
   organizationReady,
   months,
+  monthReady,
   demo,
+  year,
+  norm,
 }: {
+  year: number;
+  norm: string;
   sections: Record<View, ReactNode>;
   missing: number;
   total: number;
   organizationReady: boolean;
   months: number;
+  monthReady: boolean;
   demo: boolean;
 }) {
   const start: View = !organizationReady ? "entreprise" : missing || !total ? "salaries" : "mois";
@@ -52,11 +58,11 @@ export function DsnWorkspace({
       <div className="office dsnOffice">
         <div className="officeTitle">
           <h2>
-            DSN <em>2026</em>
+            DSN {tab === "signalements" ? <em>des arrêts</em> : tab === "historique" ? <em>archivées</em> : <em>{year}</em>}
           </h2>
           <span className="dsnTest">
             <Icon name="file" />
-            Mode essai
+            Mode essai{tab !== "signalements" && tab !== "historique" ? " · " + norm : ""}
           </span>
         </div>
         <div className="dsnNotice">
@@ -71,7 +77,7 @@ export function DsnWorkspace({
         </div>
         <nav className="dsnSteps" aria-label="Préparation de la DSN">
           {(["entreprise", "salaries", "mois"] as const).map((id, i) => {
-            const done = [organizationReady, total > 0 && !missing, months > 0][i];
+            const done = [organizationReady, total > 0 && !missing, monthReady][i];
             return (
               <a
                 key={id}
@@ -87,7 +93,7 @@ export function DsnWorkspace({
                     {
                       [
                         organizationReady ? "Renseignée" : "À compléter",
-                        total ? total - missing + " sur " + total + " enregistrés" : "Aucun salarié",
+                        total ? total - missing + " sur " + total + (total - missing > 1 ? " enregistrés" : " enregistré") : "Aucun salarié",
                         months ? months + " clôturé" + (months === 1 ? "" : "s") : "Aucun mois clôturé",
                       ][i]
                     }
@@ -115,7 +121,7 @@ export function DsnWorkspace({
   );
 }
 type Person = { id: string; name: string; position: string; configured: boolean };
-export function DsnPeople({ people }: { people: Person[] }) {
+export function DsnPeople({ people, year }: { people: Person[]; year: number }) {
   const [query, filter] = useState("");
   const [pending, toggle] = useState(false);
   const match = (s: string) =>
@@ -151,7 +157,7 @@ export function DsnPeople({ people }: { people: Person[] }) {
         </button>
       </div>
       {rows.map((p) => (
-        <Link className="dsnLine" key={p.id} href={"/dashboard/payroll/dsn/employees/" + p.id}>
+        <Link className="dsnLine" key={p.id} href={`/dashboard/payroll/dsn/employees/${p.id}?annee=${year}`}>
           <Face size={40} id={p.id} />
           <span>
             <b>{p.name}</b>
