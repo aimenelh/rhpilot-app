@@ -28,6 +28,7 @@ import {
 } from "./actions";
 
 export type Employee = {
+  pattern?: import("@/lib/teamSchedule").TeamPattern;
   from: string;
   until: string | null;
   id: string;
@@ -82,6 +83,7 @@ type ActionResult = { error?: string; success?: string } | undefined;
 type Tab = "wait" | "yes" | "all" | "planning" | "list" | "justifications";
 
 type Props = {
+  holidays?: import("@/lib/payroll/bulletin/calendar").HolidayOptions;
   initialId?: string;
   view?: string;
   initialDay?: string;
@@ -201,6 +203,7 @@ export default function AbsencesWorkspace({
   view,
   initialDay,
   markers = [],
+  holidays,
   coverage,
 }: Props) {
   const { ask, dialog, isOpen: dialogOpen } = useAskDialog();
@@ -401,6 +404,7 @@ export default function AbsencesWorkspace({
 
         {tab === "planning" ? (
           <Attendance
+            holidays={holidays}
             coverage={coverage}
             markers={markers}
             employees={employees}

@@ -1,0 +1,83 @@
+.live-studio .attendance .teamForecast {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 6px 0 16px;
+}
+.live-studio .teamForecast label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  max-width: 100%;
+}
+.live-studio .teamForecast select {
+  width: auto;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 44px;
+  padding: 6px 12px;
+  color: inherit;
+  font: inherit;
+  font-size: 16px;
+  border: 1px solid var(--hair, #deded8);
+  border-radius: 7px;
+  background: white;
+}
+.live-studio .teamForecast > div {
+  display: grid;
+  gap: 3px;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.live-studio .teamForecast span {
+  color: #605d57;
+}
+.live-studio .teamMissing summary {
+  cursor: pointer;
+  min-height: 44px;
+  padding: 12px 0;
+}
+.live-studio .teamMissing a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  gap: 8px;
+  overflow-wrap: anywhere;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.live-studio .teamForecast select:focus-visible,
+.live-studio .teamMissing :focus-visible {
+  outline: 2px solid #225f55;
+  outline-offset: 2px;
+}
+.live-studio .attendance .rosterCell.needsPlan i {
+  width: 18px;
+  height: 18px;
+  background: #fff1d2;
+  color: #854811;
+  font-style: normal;
+  font-weight: 600;
+  font-size: 13px;
+  line-height: 18px;
+  text-align: center;
+}
+.live-studio .attendance .restDay:not(:hover):not(:focus-visible):not(.inking),
+.live-studio .attendance .legend i.restKey {
+  background: #f0f0eb;
+}
+.live-studio .attendance .restDay i {
+  opacity: 0;
+}
+@media (max-width: 740px) {
+  .live-studio .attendance .teamForecast {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .live-studio .teamForecast select {
+    flex: 1;
+  }
+}
