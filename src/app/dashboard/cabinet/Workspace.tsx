@@ -6,7 +6,7 @@ import { Panel } from "@/components/atelier/Panel";
 import { Icon, Face } from "@/components/atelier/Studio";
 import { BULLETIN_VARIABLES } from "@/lib/payroll/bulletin/variables";
 import { entryTabOf } from "@/lib/payroll/entry-grid";
-import { fmtDays, frDay, unitName } from "@/lib/cabinet/leave";
+import { durationLabel, fmtDays, frDay } from "@/lib/cabinet/leave";
 import {
   type Person,
   type CabinetRow,
@@ -403,7 +403,7 @@ export function Balances({
                       <p key={v.employeeId}>
                         {v.reference} · {people.find((p) => p.id === v.employeeId)?.name}
                         <br />
-                        {frDay(v.asOf)} · {fmtDays(v.remaining)} en {unitName(v.unit)}
+                        {frDay(v.asOf)} · {durationLabel(v.remaining, v.unit)}
                         {v.accruing !== null ? " · En acquisition " + fmtDays(v.accruing) : ""}
                       </p>
                     ))}

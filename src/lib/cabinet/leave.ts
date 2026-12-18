@@ -28,6 +28,10 @@ export type RequestDates = { start: string; end: string };
 export type LeaveRecord = RequestDates & { id: string; status: string };
 export type LeaveCount = { days: string[]; back: string | null; issue: string | null };
 export const unitName = (method: Method) => (method === "OUVRES" ? "jours ouvrés" : "jours ouvrables");
+export function durationLabel(days: number, method: Method) {
+  const unit = days === 1 ? (method === "OUVRES" ? "jour ouvré" : "jour ouvrable") : unitName(method);
+  return days.toLocaleString("fr-FR", { maximumFractionDigits: 2 }) + " " + unit;
+}
 export const fmtDays = (value: number | null) =>
   value === null ? "À confirmer" : value.toLocaleString("fr-FR", { maximumFractionDigits: 2 }) + " j";
 export const frDay = (day: string) => day.split("-").reverse().join("/");

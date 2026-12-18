@@ -1,4 +1,4 @@
-import { fmtDays, frDay, unitName, type LeaveView } from "@/lib/cabinet/leave";
+import { durationLabel, fmtDays, frDay, unitName, type LeaveView } from "@/lib/cabinet/leave";
 
 export function LeaveSummary({ view, detail = false }: { view: Omit<LeaveView, "rows">; detail?: boolean }) {
   const { reference, confirmed, pending, available, estimate } = view;
@@ -30,10 +30,13 @@ export function LeaveSummary({ view, detail = false }: { view: Omit<LeaveView, "
               <dd>{fmtDays(pending)}</dd>
             </div>
             <div className="flex justify-between gap-2 border-t border-surface-border pt-2 font-semibold">
-              <dt>Si tout est accepté</dt>
+              <dt>{estimate ? "Avant cette demande" : "Solde prévisionnel"}</dt>
               <dd>{fmtDays(available)}</dd>
             </div>
           </dl>
+          {pending !== null && pending > 0 ? (
+            <p className="text-ink-soft">Ce solde suppose que les demandes en attente seront acceptées.</p>
+          ) : null}
           {detail ? (
             <p className="text-ink-soft">
               En cours d’acquisition ·{" "}
@@ -52,7 +55,7 @@ export function LeaveSummary({ view, detail = false }: { view: Omit<LeaveView, "
         <div className="space-y-1 border-t border-surface-border pt-2">
           {estimate.requested !== null ? (
             <p>
-              Cette demande · <strong>{fmtDays(estimate.requested)}</strong> en {unitName(view.method)}
+              Cette demande · <strong>{durationLabel(estimate.requested, view.method)}</strong>
             </p>
           ) : null}
           {estimate.back ? <p>Reprise prévue le {frDay(estimate.back)}</p> : null}

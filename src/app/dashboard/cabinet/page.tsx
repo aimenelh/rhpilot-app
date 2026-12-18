@@ -45,7 +45,7 @@ export default async function CabinetPage({
   });
   const tab = balances ? "soldes" : history ? "historique" : "mois";
   const ids = people.map((p) => p.id);
-  const map = balances ? await balancesFor(prisma, organizationId, ids) : null;
+  const map = ready && balances ? await balancesFor(prisma, organizationId, ids) : null;
   const data =
     !balances && ready ? await sheet(prisma, { organizationId, userId, payroll }, month, people) : null;
   return (

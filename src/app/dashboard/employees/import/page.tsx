@@ -102,7 +102,7 @@ export default function ImportEmployeesPage() {
               />
             </label>
             <details className="text-sm leading-6 text-ink-soft">
-              <summary className="cursor-pointer">Comment renseigner les colonnes facultatives ?</summary>
+              <summary className="cursor-pointer">Colonnes facultatives et codes acceptés</summary>
               <p>
                 Utilisez les codes MME, M ou AUTRE pour la civilité. Les contrats acceptés sont CDI, CDD,
                 APPRENTISSAGE et PROFESSIONNALISATION. Les catégories sont CADRE, AGENT_DE_MAITRISE, EMPLOYE,
