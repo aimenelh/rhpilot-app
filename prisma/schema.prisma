@@ -20,6 +20,7 @@ datasource db {
 }
 
 model Organization {
+  workSites                    WorkSite[]
   cabinetBatches               CabinetBatch[]
   id                           String                         @id @default(cuid())
   name                         String
@@ -162,7 +163,42 @@ model LeaveDelegation {
   @@map("leave_delegations")
 }
 
+model WorkSite {
+  id             String           @id @default(cuid())
+  organizationId String
+  name           String
+  nameKey        String
+  address        String?
+  city           String?
+  postcode       String?
+  siret          String?
+  archivedOn     DateTime?        @db.Date
+  revision       String
+  organization   Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  assignments    SiteAssignment[]
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, nameKey])
+  @@unique([organizationId, siret])
+  @@map("work_sites")
+}
+
+model SiteAssignment {
+  organizationId String
+  employeeId     String
+  since          DateTime  @db.Date
+  siteId         String?
+  revision       String
+  employee       Employee  @relation(fields: [organizationId, employeeId], references: [organizationId, id], onDelete: Cascade)
+  site           WorkSite? @relation(fields: [organizationId, siteId], references: [organizationId, id], onDelete: Restrict)
+
+  @@id([organizationId, employeeId, since])
+  @@index([organizationId, siteId, since])
+  @@map("site_assignments")
+}
+
 model Employee {
+  siteAssignments               SiteAssignment[]
   cabinetProfiles               CabinetProfile[]
   cabinetBalances               CabinetBalance[]
   cabinetVariables              CabinetVariable[]

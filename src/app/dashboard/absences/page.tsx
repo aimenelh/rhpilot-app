@@ -1,3 +1,4 @@
+import { siteCalendar } from "@/lib/workSitesData";
 import { teamPatterns } from "@/lib/teamScheduleData";
 import { territoryFromDepartment } from "@/lib/payroll/bulletin/period-loader";
 import { dateKey, asDay } from "@/lib/pilotPlanning";
@@ -21,7 +22,7 @@ function isAdmin(role: string) {
 export default async function AbsencesPage({
   searchParams,
 }: {
-  searchParams: { demande?: string; vue?: string; date?: string };
+  searchParams: { demande?: string; vue?: string; date?: string; site?: string };
 }) {
   const membership = await getCurrentMembership();
   if (!membership) redirect("/dashboard");
@@ -41,7 +42,7 @@ export default async function AbsencesPage({
       select: { id: true, status: true, fileName: true, mimeType: true, sizeBytes: true, rejectionReason: true },
     },
   };
-  const [staff, recent, requested, milestones, patterns] = await Promise.all([
+  const [staff, recent, requested, milestones, patterns, locations] = await Promise.all([
     prisma.employee.findMany({
       where: { organizationId: membership.organizationId, deletedAt: null },
       select: { id: true, firstName: true, lastName: true, position: true, hireDate: true, contractEndDate: true },
@@ -61,6 +62,7 @@ export default async function AbsencesPage({
         })
       : Promise.resolve([]),
     searchParams.vue === "planning" ? teamPatterns(membership.organizationId) : null,
+    searchParams.vue === "planning" ? siteCalendar(membership.organizationId) : undefined,
   ]);
   const employees = staff.map(({ hireDate, contractEndDate, ...person }) => ({
     ...person,
@@ -202,6 +204,7 @@ export default async function AbsencesPage({
       key={[selected, searchParams.vue, searchParams.date].join("-")}
       view={searchParams.vue}
       initialDay={searchParams.date}
+      locations={locations} initialSite={searchParams.site}
       employees={employees}
       holidays={
         patterns

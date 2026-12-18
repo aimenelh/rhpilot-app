@@ -1,4 +1,6 @@
 import type { Membership, Prisma } from "@prisma/client";
+import { siteCalendar } from "@/lib/workSitesData";
+import { locationOn } from "@/lib/workSites";
 import { prisma } from "@/lib/prisma";
 import { getUserDisplayName } from "@/lib/displayName";
 import { dateKey } from "@/lib/pilotPlanning";
@@ -80,7 +82,13 @@ export async function eligibleRequests(db: Db, manager: Manager, now: Date, id?:
       endDate: true,
       type: true,
       employee: {
-        select: { ...person, contractType: true, professionalCategory: true, hireDate: true, contractEndDate: true },
+        select: {
+          ...person,
+          contractType: true,
+          professionalCategory: true,
+          hireDate: true,
+          contractEndDate: true,
+        },
       },
     },
     orderBy: [{ startDate: "asc" }, { createdAt: "asc" }],
@@ -152,7 +160,9 @@ async function ownerView(db: Db, actor: Manager) {
     }))
     .sort(
       (a, b) =>
-        Number(!!b.grant) - Number(!!a.grant) || b.staff.length - a.staff.length || a.name.localeCompare(b.name, "fr"),
+        Number(!!b.grant) - Number(!!a.grant) ||
+        b.staff.length - a.staff.length ||
+        a.name.localeCompare(b.name, "fr"),
     );
 }
 async function managerView(db: Db, actor: Manager, now: Date) {
@@ -183,7 +193,15 @@ async function managerView(db: Db, actor: Manager, now: Date) {
         .map((a) => a.employeeId),
     ).size,
   }));
-  return { staff, grant: period(grant), requests };
+  const today = dateKey(now);
+  const locations = await siteCalendar(
+    organizationId,
+    staff.map((p) => p.id),
+    today,
+    db,
+  );
+  const staffSites = Object.fromEntries(staff.map((p) => [p.id, locationOn(locations.history[p.id], today)]));
+  return { staff, grant: period(grant), requests, staffSites, sites: locations.options };
 }
 export async function loadWorkspace(current: Actor) {
   return prisma.$transaction(

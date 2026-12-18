@@ -76,15 +76,6 @@ export function CollectiveAgreementFields({
 
   return (
     <div className="space-y-4">
-      <div className="rounded-lg border border-surface-border p-4">
-        <button type="button" disabled={pending} onClick={suggest} className="font-semibold text-brand-primary-dark hover:underline disabled:opacity-50">{pending ? "Recherche…" : "Proposer des conventions à partir du code APE"}</button>
-        <p className="mt-2 text-xs leading-5 text-ink-soft">Candidats observés dans un échantillon d’entreprises du même code APE, via le registre officiel. Le code APE est un indice : vérifiez l’activité réelle et le champ de la convention avant de confirmer. Aucun choix n’est enregistré automatiquement.</p>
-        {suggestionError && <p role="alert" className="mt-2 text-sm text-accent-rose">{suggestionError}</p>}
-        {suggestions && <div className="mt-3 space-y-2">{suggestions.length === 0 ? <p className="text-sm text-ink-soft">Aucune convention retrouvée dans cet échantillon.</p> : suggestions.map(candidate => {
-          const known = options.find(option => option.idcc === candidate.idcc);
-          return <button key={candidate.idcc} type="button" onClick={() => applyAgreement({ id: `ccn-${candidate.idcc}`, ...candidate, name: known?.name ?? candidate.name })} className="block text-left text-sm text-ink hover:underline">{candidate.idcc} : {known?.name ?? candidate.name}</button>;
-        })}<a href="https://code.travail.gouv.fr/outils/convention-collective" target="_blank" rel="noopener noreferrer" className="block text-sm text-brand-primary-dark underline">Vérifier sur le Code du travail numérique</a></div>}
-      </div>
       <div>
         <Label htmlFor="collectiveAgreementSelect">Choisir une convention</Label>
         <select
@@ -93,7 +84,10 @@ export function CollectiveAgreementFields({
           onChange={(event) => {
             const match = options.find((agreement) => agreement.idcc === event.target.value);
             if (match) applyAgreement(match);
-            else setIdcc("");
+            else {
+              setIdcc("");
+              setName("");
+            }
           }}
           className="mt-1.5 w-full rounded-lg border border-surface-border bg-white px-3 py-2 text-sm text-ink"
         >
@@ -104,12 +98,12 @@ export function CollectiveAgreementFields({
             </option>
           ))}
         </select>
-        <FieldHint>Sélectionnez la convention pour renseigner automatiquement son IDCC et son intitulé.</FieldHint>
+        <FieldHint>Si elle ne figure pas dans la liste, saisissez son identifiant ou son nom ci-dessous.</FieldHint>
       </div>
 
       <div className="grid gap-4 md:grid-cols-2">
         <div>
-          <Label htmlFor="collectiveAgreementIdcc">IDCC</Label>
+          <Label htmlFor="collectiveAgreementIdcc">Identifiant de la convention (IDCC)</Label>
           <Input
             id="collectiveAgreementIdcc"
             name="collectiveAgreementIdcc"
@@ -131,9 +125,63 @@ export function CollectiveAgreementFields({
             onChange={(event) => handleNameChange(event.target.value)}
             placeholder="Ex. Syntec"
           />
-          <FieldHint>Vous pouvez aussi saisir « Syntec » : l’IDCC 1486 est alors renseigné automatiquement.</FieldHint>
         </div>
       </div>
+      <details>
+        <summary>Je ne connais pas ma convention</summary>
+        <button
+          type="button"
+          disabled={pending}
+          onClick={suggest}
+          className="font-semibold text-brand-primary-dark hover:underline disabled:opacity-50"
+        >
+          {pending ? "Recherche…" : "Proposer des conventions à partir du code APE"}
+        </button>
+        <p className="mt-2 text-xs leading-5 text-ink-soft">
+          Ces suggestions viennent d’entreprises ayant le même code APE. Vérifiez la convention qui correspond à
+          votre activité.
+        </p>
+        {suggestionError && (
+          <p role="alert" className="mt-2 text-sm text-accent-rose">
+            {suggestionError}
+          </p>
+        )}
+        {suggestions && (
+          <div className="mt-3 space-y-2">
+            {suggestions.length === 0 ? (
+              <p className="text-sm text-ink-soft">Aucune convention retrouvée dans cet échantillon.</p>
+            ) : (
+              suggestions.map((candidate) => {
+                const known = options.find((option) => option.idcc === candidate.idcc);
+                return (
+                  <button
+                    key={candidate.idcc}
+                    type="button"
+                    onClick={() =>
+                      applyAgreement({
+                        id: `ccn-${candidate.idcc}`,
+                        ...candidate,
+                        name: known?.name ?? candidate.name,
+                      })
+                    }
+                    className="block text-left text-sm text-ink hover:underline"
+                  >
+                    {candidate.idcc} : {known?.name ?? candidate.name}
+                  </button>
+                );
+              })
+            )}
+            <a
+              href="https://code.travail.gouv.fr/outils/convention-collective"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="block text-sm text-brand-primary-dark underline"
+            >
+              Vérifier sur le Code du travail numérique
+            </a>
+          </div>
+        )}
+      </details>
     </div>
   );
 }

@@ -2,6 +2,7 @@
 import { useState, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { SiteFilter } from "@/components/atelier/SiteFilter";
 import { Face, Icon, dateText } from "@/components/atelier/Studio";
 import { formatDateRange } from "@/lib/employee-space/labels";
 import { changeGrant, decideLeave } from "./actions";
@@ -84,19 +85,19 @@ export function Delegations({ managers, today }: AdminView) {
         </Link>
       </div>
       <p className="mgrIntro">
-        Un responsable peut accepter ou refuser les congés payés et RTT de son équipe. La période choisie précise quand
-        il peut décider, même si les congés ont lieu plus tard.
+        Un responsable peut accepter ou refuser les congés payés et RTT de son équipe. La période choisie précise
+        quand il peut décider, même si les congés ont lieu plus tard.
       </p>
       <details className="mgrHelp">
         <summary>Quelles demandes restent chez les RH ?</summary>
         <p>
           Les RH gardent les justificatifs, les autres absences, les demandes soumises à une règle et celles du
-          responsable lui-même. Seules les demandes envoyées par les salariés sont déléguées. Les RH peuvent toujours
-          intervenir.
+          responsable lui-même. Seules les demandes envoyées par les salariés sont déléguées. Les RH peuvent
+          toujours intervenir.
         </p>
         <p>
-          Pour rattacher un salarié, modifiez le responsable sur sa fiche. À la fin de la période ou dès le retrait de
-          l’accès, les demandes en attente restent dans Congés et absences.
+          Pour rattacher un salarié, modifiez le responsable sur sa fiche. À la fin de la période ou dès le retrait
+          de l’accès, les demandes en attente restent dans Congés et absences.
         </p>
       </details>
       {managers.length ? (
@@ -122,8 +123,8 @@ export function Delegations({ managers, today }: AdminView) {
         <div className="mgrEmpty">
           <h3>Aucun membre à qui déléguer</h3>
           <p>
-            Invitez le responsable avec le rôle Membre, puis renseignez son nom dans les fiches des salariés concernés.
-            Les administrateurs ont déjà accès aux demandes.
+            Invitez le responsable avec le rôle Membre, puis renseignez son nom dans les fiches des salariés
+            concernés. Les administrateurs ont déjà accès aux demandes.
           </p>
           <Link className="textAction" href="/dashboard/team">
             Inviter un membre <Icon name="arrow" />
@@ -239,8 +240,8 @@ export function Delegations({ managers, today }: AdminView) {
                       </label>
                     </div>
                     <p>
-                      Les nouveaux rattachements seront inclus. La délégation expire à la fin du dernier jour, heure de
-                      Paris.
+                      Les nouveaux rattachements seront inclus. La délégation expire à la fin du dernier jour, heure
+                      de Paris.
                     </p>
                   </>
                 ) : (
@@ -276,7 +277,10 @@ export function Delegations({ managers, today }: AdminView) {
   );
 }
 
-export function MyTeam({ staff, grant, requests }: TeamView) {
+export function MyTeam({ staff: members, grant, requests: all, sites, staffSites }: TeamView) {
+  const [site, pick] = useState("");
+  const staff = members.filter((p) => !site || staffSites[p.id] === site);
+  const requests = all.filter((q) => !site || staffSites[q.employeeId] === site);
   const [edit, setEdit] = useState<{ id: string; op: "approve" | "reject" } | null>(null);
   const { waiting, run, reset, notice } = useSave();
   return (
@@ -291,6 +295,20 @@ export function MyTeam({ staff, grant, requests }: TeamView) {
             " inclus. Les RH traitent les demandes soumises à une règle ou accompagnées d’un justificatif."
           : "Les RH traitent les demandes. Vous n’avez pas de délégation active."}
       </p>
+      {sites.length ? (
+        <div className="mgrTools">
+          <SiteFilter
+            options={sites}
+            value={site}
+            onChange={(s) => {
+              pick(s);
+              setEdit(null);
+              reset();
+            }}
+          />
+          <small>Selon le site actuel de chaque salarié</small>
+        </div>
+      ) : null}
       {!requests.some((r) => r.id === edit?.id) ? notice : null}
       {grant ? (
         <div className="mgrTools">
@@ -331,8 +349,8 @@ export function MyTeam({ staff, grant, requests }: TeamView) {
                 </div>
                 {q.overlap ? (
                   <p className="mgrWarning">
-                    {q.overlap === 1 ? "Un autre membre a" : q.overlap + " autres membres ont"} déjà un congé payé ou un
-                    RTT validé sur tout ou partie de cette période.
+                    {q.overlap === 1 ? "Un autre membre a" : q.overlap + " autres membres ont"} déjà un congé payé
+                    ou un RTT validé sur tout ou partie de cette période.
                   </p>
                 ) : null}
                 {open ? (
@@ -344,13 +362,20 @@ export function MyTeam({ staff, grant, requests }: TeamView) {
                       const reason = String(new FormData(e.currentTarget).get("reason") ?? "");
                       run(
                         () =>
-                          decideLeave({ id: q.id, op: edit.op, reason, revision: grant.revision, version: q.version }),
+                          decideLeave({
+                            id: q.id,
+                            op: edit.op,
+                            reason,
+                            revision: grant.revision,
+                            version: q.version,
+                          }),
                         () => setEdit(null),
                       );
                     }}
                   >
                     <b>
-                      {edit.op === "approve" ? "Accepter" : "Refuser"} la demande de {q.name} {range(q.start, q.end)} ?
+                      {edit.op === "approve" ? "Accepter" : "Refuser"} la demande de {q.name}{" "}
+                      {range(q.start, q.end)} ?
                     </b>
                     {edit.op === "reject" ? (
                       <label>

@@ -1,125 +1,105 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { PageTop, Icon, Face } from "@/components/atelier/Studio";
-import { getUserDisplayName } from "@/lib/displayName";
+import { PageTop, Icon } from "@/components/atelier/Studio";
 import { getCurrentMembership } from "@/lib/auth";
 import { canUsePayroll } from "@/lib/payrollAccess";
-import { prisma } from "@/lib/prisma";
+import { isOrganizationAdmin } from "@/lib/accessPolicy";
+import "./settings.css";
 
 export const metadata = { title: "Configuration" };
-
 export const dynamic = "force-dynamic";
-
 export default async function ConfigurationPage() {
-  const membership = await getCurrentMembership();
-  if (!membership) redirect("/dashboard");
-
-  const canManageData = membership.accessRole === "OWNER" || membership.accessRole === "ADMIN";
-  let organization: { conventionCollective: string | null } | null = null;
-  let eventTemplateCount = 0;
-  let overrideCount = 0;
-  let reminderRuleCount = 0;
-
-  if (canManageData) {
-    [organization, eventTemplateCount, overrideCount, reminderRuleCount] = await Promise.all([
-      prisma.organization.findUnique({
-        where: { id: membership.organizationId },
-        select: { conventionCollective: true },
-      }),
-      prisma.eventTemplate.count({ where: { archivedAt: null } }),
-      prisma.taskTemplateOverride.count({ where: { organizationId: membership.organizationId } }),
-      prisma.reminderRule.count({ where: { organizationId: membership.organizationId } }),
-    ]);
+  const member = await getCurrentMembership();
+  if (!member) redirect("/dashboard");
+  const admin = isOrganizationAdmin(member);
+  function row(url: string, label: string, hint: string) {
+    return (
+      <Link href={"/dashboard/" + url} className="cfgEntry" prefetch={false}>
+        <span>
+          <b>{label}</b>
+          <small>{hint}</small>
+        </span>
+        <Icon name="right" />
+      </Link>
+    );
   }
-
-  const organizationSectionIncomplete =
-    !membership.functionalRole || (canManageData && !organization?.conventionCollective);
-
-  const people = canManageData
-    ? await prisma.membership.findMany({
-        where: { organizationId: membership.organizationId, deletedAt: null },
-        select: { id: true, user: { select: { firstName: true, lastName: true, email: true } } },
-        orderBy: { createdAt: "asc" },
-      })
-    : [];
-  const settings = [
-    [
-      "/dashboard/configuration/organisation",
-      "Organisation",
-      organizationSectionIncomplete ? "Informations à compléter" : membership.organization.name,
-    ],
-    ...(canManageData
-      ? [
-          [
-            "/dashboard/configuration/parcours",
-            "Parcours RH",
-            eventTemplateCount + " modèles · " + overrideCount + " personnalisations",
-          ],
-          ["/dashboard/regles", "Règles de congés", "Périodes, délais et priorités"],
-          ["/dashboard/configuration/notifications", "Notifications", reminderRuleCount + " règles de rappel"],
-          ["/dashboard/obligations", "Obligations RH", "Suivi des échéances"],
-          ["/dashboard/billing", "Facturation", "Abonnement et factures"],
-          ...(canUsePayroll(membership) ? [["/dashboard/payroll", "Paie", "Profils et variables"]] : []),
-        ]
-      : []),
-    ["/dashboard/configuration/a-propos", "À propos", "RH Pilot"],
-    ["/dashboard/help", "Aide", "Contacter l’équipe"],
-  ];
   return (
     <>
-      <PageTop icon="sliders" title="Configuration" />
+      <PageTop title="Configuration" icon="sliders" />
       <div id="board">
-        <div className="office config">
+        <div className="office settingsDesk">
           <div className="officeTitle">
-            <h2>Mon entreprise</h2>
+            <h2>{member.organization.name}</h2>
           </div>
-          <div className="settingsBody">
-            <section>
-              {settings.map(([url, label, hint]) => (
-                <Link className="quickRow" key={url} href={url}>
-                  <span>
-                    <b>{label}</b>
-                    <small>{hint}</small>
-                  </span>
-                  <Icon name="right" />
-                </Link>
-              ))}
-              {canManageData ? (
-                <details className="studioSetup">
-                  <summary>Importer et exporter</summary>
-                  <div className="studioLinks">
-                    <Link href="/dashboard/employees/import">
-                      Importer les salariés
-                      <Icon name="right" />
-                    </Link>
-                    <a href="/api/export/employees">
-                      Exporter les salariés <Icon name="download" />
-                    </a>
-                    <a href="/api/export/organization">
-                      Exporter l’organisation
-                      <Icon name="download" />
-                    </a>
-                  </div>
-                </details>
+          <div className="cfgColumns">
+            <div>
+              {admin ? (
+                <>
+                  <section className="cfgGroup">
+                    <h3>Entreprise et équipe</h3>
+                    {row(
+                      "configuration/organisation",
+                      "Informations de l’entreprise",
+                      "Identité, convention, congés et paie",
+                    )}
+                    {row("configuration/sites", "Sites et établissements", "Rattacher ou transférer des salariés")}
+                    {row("team", "Équipe RH et accès", "Inviter un membre ou modifier ses droits")}
+                    {row("manager", "Délégations de congés", "Choisir qui peut accepter les demandes")}
+                  </section>
+                  <section className="cfgGroup">
+                    <h3>Parcours et rappels</h3>
+                    {row("configuration/parcours", "Modèles de parcours", "Consulter les étapes et les délais")}
+                    {row(
+                      "configuration/notifications",
+                      "Rappels automatiques",
+                      "Prévenir les bonnes personnes à temps",
+                    )}
+                    {row("regles", "Règles de congés", "Périodes, délais et priorités")}
+                    {row("obligations", "Obligations RH", "Suivre les échéances")}
+                  </section>
+                </>
               ) : null}
-            </section>
-            <aside>
-              <h3>{canManageData ? "Équipe RH" : "Mon compte"}</h3>
-              {people.map((p) => (
-                <div className="row" key={p.id}>
-                  <Face id={p.id} size={42} />
-                  {getUserDisplayName(p.user)}
-                </div>
-              ))}
-              {canManageData ? (
-                <Link className="textAction" href="/dashboard/team">
-                  Gérer les membres <Icon name="arrow" />
-                </Link>
+              {!admin ? (
+                <section className="cfgGroup">
+                  <h3>Mon compte</h3>
+                  {row("configuration/organisation", "Ma fonction", "Attribution des tâches")}
+                  {row("notifications", "Mes notifications", "Résumés par e-mail et historique")}
+                </section>
               ) : null}
-              <Link className="textAction" href="/dashboard/notifications">
-                Mes notifications <Icon name="bell" />
-              </Link>
-            </aside>
+            </div>
+            <div>
+              {admin ? (
+                <>
+                  <section className="cfgGroup">
+                    <h3>Mon compte</h3>
+                    {row("configuration/organisation?rubrique=role", "Ma fonction", "Attribution des tâches")}
+                    {row("notifications", "Mes notifications", "Résumés par e-mail et historique")}
+                    {row("billing", "Facturation", "Abonnement et factures")}
+                  </section>
+                  <section className="cfgGroup">
+                    <h3>Données</h3>
+                    {row("employees/import", "Importer des salariés", "Vérifier le fichier avant de l’ajouter")}
+                    {canUsePayroll(member) ? row("payroll", "Paie", "Profils et variables") : null}
+                    <details>
+                      <summary>Exporter des données</summary>
+                      <div className="cfgActions">
+                        <a className="cfgBtn" href="/api/export/employees">
+                          Salariés <Icon name="download" />
+                        </a>
+                        <a className="cfgBtn" href="/api/export/organization">
+                          Organisation <Icon name="download" />
+                        </a>
+                      </div>
+                    </details>
+                  </section>
+                </>
+              ) : null}
+              <section className="cfgGroup">
+                <h3>RH Pilot</h3>
+                {row("help", "Besoin d’aide ?", "Contacter l’équipe")}
+                {row("configuration/a-propos", "À propos", "Découvrir RH Pilot")}
+              </section>
+            </div>
           </div>
         </div>
       </div>

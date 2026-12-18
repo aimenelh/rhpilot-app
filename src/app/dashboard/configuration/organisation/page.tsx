@@ -2,14 +2,15 @@ import { validateMaintenanceRule } from "@/lib/payroll/bulletin/maintenance-sett
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
-import { ArrowLeft, ExternalLink, RefreshCw } from "lucide-react";
+import { PageTop, Icon } from "@/components/atelier/Studio";
+import { Editor } from "./Editor";
+import "../settings.css";
 import { getCurrentMembership } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { Card } from "@/components/ui/Card";
-import { Button } from "@/components/ui/Button";
-import { Input, Label, Select, FieldHint } from "@/components/ui/Field";
+
+import { Input, Select } from "@/components/ui/Field";
 import { countThresholdHeadcount } from "@/lib/payroll/headcount";
-import { refreshOrganizationFromRegistry, updateOrganizationSettings } from "../../settings/organizationActions";
+import { refreshOrganizationFromRegistry } from "../../settings/organizationActions";
 import { CollectiveAgreementFields } from "./CollectiveAgreementFields";
 import { PayrollSettingsFields, type PayrollSettingsValues } from "./PayrollSettingsFields";
 
@@ -26,7 +27,7 @@ const LEGAL_CATEGORY_LABELS: Record<(typeof LEGAL_CATEGORIES)[number], string> =
   autre: "Autre forme (SA, SNC, société civile...)",
 };
 
-type OrganisationConfigPageProps = { searchParams?: { saved?: string } };
+type OrganisationConfigPageProps = { searchParams?: { saved?: string; rubrique?: string } };
 type SocialRow = {
   legalCategory: string | null;
   atmpRate: unknown;
@@ -53,7 +54,12 @@ type SocialRow = {
   mealVoucherEmployerShare: unknown;
   transportEmployerShare: unknown;
 };
-type RegistrySnapshot = { legalNatureCode?: string | null; conventions?: Array<{ idcc: string; title: string | null }>; establishmentMatched?: boolean; active?: boolean };
+type RegistrySnapshot = {
+  legalNatureCode?: string | null;
+  conventions?: Array<{ idcc: string; title: string | null }>;
+  establishmentMatched?: boolean;
+  active?: boolean;
+};
 
 function asText(value: unknown, scale = 1): string {
   if (value === null || value === undefined || value === "") return "";
@@ -65,7 +71,11 @@ const frDate = (date: Date) => date.toLocaleDateString("fr-FR", { timeZone: "Eur
 const frNumber = (value: number) => value.toLocaleString("fr-FR", { maximumFractionDigits: 3 });
 const formatSiret = (siret: string) => siret.replace(/^(\d{3})(\d{3})(\d{3})(\d{5})$/, "$1 $2 $3 $4");
 
-function payrollSettingsValues(row: SocialRow | undefined, automaticHeadcount: number): PayrollSettingsValues {
+function payrollSettingsValues(
+  row: SocialRow | undefined,
+  automaticHeadcount: number,
+  includeMaintenance: boolean,
+): PayrollSettingsValues {
   const rates = (row?.prevoyanceRates ?? {}) as Record<string, Record<string, unknown> | undefined>;
   const population = (key: "cadre" | "nonCadre") => ({
     employeeT1: asText(rates[key]?.employeeT1, 100),
@@ -73,20 +83,28 @@ function payrollSettingsValues(row: SocialRow | undefined, automaticHeadcount: n
     employeeT2: asText(rates[key]?.employeeT2, 100),
     employerT2: asText(rates[key]?.employerT2, 100),
   });
-  const storedRate = row?.mobilityRate === null || row?.mobilityRate === undefined ? null : Number(row.mobilityRate);
+  const storedRate =
+    row?.mobilityRate === null || row?.mobilityRate === undefined ? null : Number(row.mobilityRate);
   const manual = row?.mobilityRateSource === "MANUEL";
   return {
-    sickPayRule: validateMaintenanceRule(row?.sickPayRule, "sickPayRule"),
-    workAccidentPayRule: validateMaintenanceRule(row?.workAccidentPayRule, "workAccidentPayRule"),
+    sickPayRule: includeMaintenance ? validateMaintenanceRule(row?.sickPayRule, "sickPayRule") : undefined,
+    workAccidentPayRule: includeMaintenance
+      ? validateMaintenanceRule(row?.workAccidentPayRule, "workAccidentPayRule")
+      : undefined,
     payrollHeadcount: asText(row?.payrollHeadcount),
     automaticHeadcount: frNumber(automaticHeadcount),
     mobilityRate: manual ? asText(row?.mobilityRate) : "",
-    mobilityAutomatic: !manual && storedRate !== null && Number.isFinite(storedRate)
-      ? { rate: frNumber(storedRate), detail: row?.mobilityRateDetail ?? null, checkedAt: row?.mobilityRateCheckedAt ? frDate(row.mobilityRateCheckedAt) : null }
-      : null,
+    mobilityAutomatic:
+      !manual && storedRate !== null && Number.isFinite(storedRate)
+        ? {
+            rate: frNumber(storedRate),
+            detail: row?.mobilityRateDetail ?? null,
+            checkedAt: row?.mobilityRateCheckedAt ? frDate(row.mobilityRateCheckedAt) : null,
+          }
+        : null,
     mobilityCommuneKnown: Boolean(row?.payrollCommuneCode),
     paidLeaveMethod: row?.paidLeaveMethod === "OUVRES" ? "OUVRES" : "OUVRABLES",
-    paidLeaveWorkingDays: Array.isArray(row?.paidLeaveWorkingDays) ? row.paidLeaveWorkingDays as boolean[] : null,
+    paidLeaveWorkingDays: Array.isArray(row?.paidLeaveWorkingDays) ? (row.paidLeaveWorkingDays as boolean[]) : null,
     ijssSubrogation: row?.ijssSubrogation !== false,
     workedSolidarityDay: row?.workedSolidarityDay === true,
     mealVoucherFaceValue: asText(row?.mealVoucherFaceValue),
@@ -107,165 +125,354 @@ function readRegistryFlash(): { ok: boolean; message: string } | null {
   }
 }
 
-function IdentityItem({ label, value, hint }: { label: string; value: string | null; hint?: string | null }) {
-  return (
-    <div>
-      <dt className="text-xs font-medium text-ink-faint">{label}</dt>
-      <dd className={`mt-0.5 text-sm ${value ? "text-ink" : "text-ink-faint"}`}>{value ?? "Non trouvé dans le répertoire"}</dd>
-      {hint ? <dd className="mt-0.5 text-xs text-ink-faint">{hint}</dd> : null}
-    </div>
-  );
+export const metadata = { title: "Informations de l’entreprise" };
+const base = "/dashboard/configuration/organisation";
+const sections = {
+  identite: "Identité et adresse",
+  convention: "Convention collective",
+  conges: "Congés et jours travaillés",
+  role: "Ma fonction",
+  mutuelle: "Mutuelle",
+  avantages: "Transport et titres-restaurant",
+  cotisations: "Cotisations de l’établissement",
+  arrets: "Arrêts et maintien du salaire",
+  prevoyance: "Prévoyance",
+} as const;
+type Section = keyof typeof sections;
+function sectionOf(key?: string) {
+  return typeof key === "string" && Object.prototype.hasOwnProperty.call(sections, key) ? (key as Section) : null;
 }
-
 export default async function OrganisationConfigPage({ searchParams }: OrganisationConfigPageProps) {
-  const membership = await getCurrentMembership();
-  if (!membership) redirect("/dashboard");
-  const canEditOrganization = membership.accessRole === "OWNER" || membership.accessRole === "ADMIN";
-  let organization: {
-    siret: string | null;
-    payrollAddress: string | null;
-    payrollPostalCode: string | null;
-    payrollCity: string | null;
-    payrollNafCode: string | null;
-    conventionCollective: string | null;
-    collectiveAgreement: { idcc: string; name: string } | null;
-  } | null = null;
-  let collectiveAgreements: Array<{ id: string; idcc: string; name: string }> = [];
-  let socialRows: SocialRow[] = [];
-  let automaticHeadcount = 0;
-
-  if (canEditOrganization) {
-    const today = new Date();
-    const lastDayOfMonth = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() + 1, 0, 12));
-    const [org, agreements, rows, employees, profiles] = await Promise.all([
-      prisma.organization.findUnique({
-        where: { id: membership.organizationId },
-        select: {
-          siret: true,
-          payrollAddress: true,
-          payrollPostalCode: true,
-          payrollCity: true,
-          payrollNafCode: true,
-          conventionCollective: true,
-          collectiveAgreement: { select: { idcc: true, name: true } },
+  const m = await getCurrentMembership();
+  if (!m) redirect("/dashboard");
+  const admin = m.accessRole === "ADMIN" || m.accessRole === "OWNER";
+  const section = admin ? sectionOf(searchParams?.rubrique) : "role";
+  const saved = sectionOf(searchParams?.saved);
+  const o = m.organization;
+  const role =
+    m.functionalRole === "RH"
+      ? "Ressources humaines"
+      : m.functionalRole === "DIRIGEANT"
+        ? "Direction"
+        : "À préciser";
+  const address = [o.payrollAddress, [o.payrollPostalCode, o.payrollCity].filter(Boolean).join(" ")]
+    .filter(Boolean)
+    .join(", ");
+  const snap = o.registrySnapshot as RegistrySnapshot | null;
+  const flash = readRegistryFlash();
+  const cc =
+    admin && o.collectiveAgreementId
+      ? await prisma.collectiveAgreement.findUnique({
+          where: { id: o.collectiveAgreementId },
+          select: { idcc: true, name: true },
+        })
+      : null;
+  const options =
+    section === "convention"
+      ? await prisma.collectiveAgreement.findMany({
+          where: { status: "ACTIVE" },
+          select: { id: true, idcc: true, name: true },
+          orderBy: { name: "asc" },
+        })
+      : [];
+  let count = 0;
+  if (section === "cotisations") {
+    const now = new Date(),
+      end = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 0, 12));
+    const employees = await prisma.employee.findMany({
+      where: { organizationId: o.id, deletedAt: null },
+      select: {
+        id: true,
+        contractType: true,
+        hireDate: true,
+        contractEndDate: true,
+        payroll_profiles: {
+          where: {
+            organizationId: o.id,
+            effectiveFrom: { lte: end },
+            OR: [{ effectiveUntil: null }, { effectiveUntil: { gte: end } }],
+          },
+          orderBy: { effectiveFrom: "desc" },
+          take: 1,
+          select: { monthlyHours: true },
         },
-      }),
-      prisma.collectiveAgreement.findMany({
-        where: { status: "ACTIVE" },
-        select: { id: true, idcc: true, name: true },
-        orderBy: { name: "asc" },
-      }),
-      prisma.$queryRaw<SocialRow[]>`SELECT "legalCategory", "atmpRate", "healthPlanMonthlyAmount", "healthPlanEmployerRate", "companyCreationDate", "payrollDepartment", "payrollCommuneCode", "payrollHeadcount", "mobilityRate", "mobilityRateSource", "mobilityRateCheckedAt", "mobilityRateDetail", "registrySyncedAt", "registrySnapshot", "paidLeaveMethod", "paidLeaveWorkingDays", "ijssSubrogation", "workedSolidarityDay", "sickPayRule", "workAccidentPayRule", "prevoyanceRates", "mealVoucherFaceValue", "mealVoucherEmployerShare", "transportEmployerShare" FROM "organizations" WHERE "id" = ${membership.organizationId} LIMIT 1`,
-      prisma.employee.findMany({ where: { organizationId: membership.organizationId, deletedAt: null }, select: { id: true, contractType: true, hireDate: true, contractEndDate: true } }),
-      prisma.payrollProfile.findMany({ where: { organizationId: membership.organizationId, effectiveFrom: { lte: lastDayOfMonth }, OR: [{ effectiveUntil: null }, { effectiveUntil: { gte: lastDayOfMonth } }] }, select: { employeeId: true, monthlyHours: true } }),
-    ]);
-    organization = org;
-    collectiveAgreements = agreements;
-    socialRows = rows;
-    const hoursByEmployee = new Map(profiles.map((profile) => [profile.employeeId, profile.monthlyHours === null ? null : Number(profile.monthlyHours)]));
-    automaticHeadcount = countThresholdHeadcount(employees.map((employee) => ({ ...employee, monthlyHours: hoursByEmployee.get(employee.id) ?? null })), lastDayOfMonth);
+      },
+    });
+    count = countThresholdHeadcount(
+      employees.map(({ payroll_profiles, ...p }) => ({
+        ...p,
+        monthlyHours: payroll_profiles[0]?.monthlyHours == null ? null : Number(payroll_profiles[0].monthlyHours),
+      })),
+      end,
+    );
   }
-  const social = socialRows[0];
-  const legalCategory = social?.legalCategory ?? "";
-  const atmpRate = social?.atmpRate === null || social?.atmpRate === undefined ? "" : String(social.atmpRate);
-  const healthPlanMonthlyAmount = social?.healthPlanMonthlyAmount === null || social?.healthPlanMonthlyAmount === undefined ? "" : String(social.healthPlanMonthlyAmount);
-  const healthPlanEmployerRate = social?.healthPlanEmployerRate === null || social?.healthPlanEmployerRate === undefined ? "" : String(social.healthPlanEmployerRate);
-  const companyCreationDate = social?.companyCreationDate ? social.companyCreationDate.toISOString().slice(0, 10) : "";
-  const payrollDepartment = social?.payrollDepartment ?? "";
-  const snapshot = (social?.registrySnapshot ?? null) as RegistrySnapshot | null;
-  const declaredConventions = snapshot?.conventions ?? [];
-  const saved = cookies().get("rhpilot-organization-saved")?.value === "1" || searchParams?.saved === "1";
-  const registryFlash = readRegistryFlash();
-  const place = [organization?.payrollAddress, [organization?.payrollPostalCode, organization?.payrollCity].filter(Boolean).join(" ")].filter(Boolean).join(", ");
-
+  function item(key: Section, hint: string) {
+    return (
+      <Link className="cfgEntry" href={base + "?rubrique=" + key} prefetch={false}>
+        <span>
+          <b>{sections[key]}</b>
+          <small>{hint}</small>
+        </span>
+        <Icon name="right" />
+      </Link>
+    );
+  }
+  const back = section && admin ? base : "/dashboard/configuration";
   return (
-    <div className="max-w-3xl">
-      <Link href="/dashboard/configuration" className="inline-flex items-center gap-1.5 text-sm font-medium text-ink-faint hover:text-ink"><ArrowLeft size={14} /> Configuration</Link>
-      <h1 className="mt-3 text-2xl font-semibold text-ink">Organisation</h1>
-      <p className="mt-1 text-sm text-ink-soft">{canEditOrganization ? "L’identité de l’entreprise est reprise à partir de son SIRET. Complétez les informations qui ne figurent pas dans les registres publics." : "Votre rôle dans l’organisation."}</p>
-      {saved && <div role="status" className="mt-4 rounded-lg border border-accent-teal/30 bg-accent-teal/10 px-4 py-3 text-sm font-medium text-accent-teal">✓ Modifications enregistrées.</div>}
-      {registryFlash && <div role="status" className={`mt-4 rounded-lg border px-4 py-3 text-sm ${registryFlash.ok ? "border-accent-teal/30 bg-accent-teal/10 text-accent-teal" : "border-amber-200 bg-amber-50 text-amber-900"}`}>{registryFlash.message}</div>}
-
-      {canEditOrganization && (
-        <Card className="mt-6">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-            <div>
-              <h2 className="text-sm font-semibold text-ink">Identité de l&apos;entreprise</h2>
-              <p className="mt-1 text-sm text-ink-soft">
-                {social?.registrySyncedAt
-                  ? <>Reprise du répertoire Sirene de l&apos;Insee le {frDate(social.registrySyncedAt)}{organization?.siret ? <> (SIRET {formatSiret(organization.siret)})</> : null}. Elle alimente les bulletins, la DSN et le calcul des cotisations.</>
-                  : <>Ces informations peuvent être reprises du répertoire Sirene de l&apos;Insee à partir de votre SIRET.</>}
+    <>
+      <PageTop title={admin ? "Mon entreprise" : "Ma fonction"} icon="home">
+        <Link className="textAction" href={back}>
+          <Icon name="left" />
+          {admin && section ? "Retour" : "Configuration"}
+        </Link>
+      </PageTop>
+      <div id="board">
+        <div className="office settingsDesk">
+          {saved && (admin || saved === "role") ? (
+            <p className="cfgNotice" role="status">
+              {sections[saved]} · Modifications enregistrées
+            </p>
+          ) : null}
+          {section ? (
+            <div className="cfgEditor">
+              <div className="officeTitle">
+                <h2>{sections[section]}</h2>
+              </div>
+              <Editor key={section} section={section} version={o.updatedAt.toISOString()}>
+                {section === "role" ? (
+                  <>
+                    <label>
+                      Quelle fonction occupez-vous ?
+                      <Select name="functionalRole" defaultValue={m.functionalRole ?? ""}>
+                        <option value="">Non renseignée</option>
+                        <option value="RH">Ressources humaines</option>
+                        <option value="DIRIGEANT">Direction</option>
+                      </Select>
+                    </label>
+                    <p>
+                      Ce choix aide à attribuer les tâches sans changer vos droits d’accès. Si plusieurs personnes
+                      occupent la fonction RH, il faudra choisir qui s’en charge.
+                    </p>
+                  </>
+                ) : section === "identite" ? (
+                  <>
+                    <p>
+                      {o.name} · {o.siret ? "SIRET " + formatSiret(o.siret) : "SIRET non renseigné"}
+                    </p>
+                    <div className="cfgPair">
+                      <label>
+                        Forme juridique
+                        <Select name="legalCategory" defaultValue={o.legalCategory ?? ""}>
+                          <option value="">Non renseignée</option>
+                          {LEGAL_CATEGORIES.map((k) => (
+                            <option key={k} value={k}>
+                              {LEGAL_CATEGORY_LABELS[k]}
+                            </option>
+                          ))}
+                        </Select>
+                      </label>
+                      <label>
+                        Date de création
+                        <Input
+                          type="date"
+                          name="companyCreationDate"
+                          defaultValue={o.companyCreationDate?.toISOString().slice(0, 10) ?? ""}
+                        />
+                      </label>
+                    </div>
+                    <label>
+                      Adresse utilisée sur les bulletins
+                      <Input name="payrollAddress" defaultValue={o.payrollAddress ?? ""} />
+                    </label>
+                    <div className="cfgPair">
+                      <label>
+                        Code postal
+                        <Input
+                          name="payrollPostalCode"
+                          maxLength={5}
+                          pattern="[0-9]{5}"
+                          inputMode="numeric"
+                          defaultValue={o.payrollPostalCode ?? ""}
+                        />
+                      </label>
+                      <label>
+                        Commune
+                        <Input name="payrollCity" defaultValue={o.payrollCity ?? ""} />
+                      </label>
+                    </div>
+                    <div className="cfgPair">
+                      <label>
+                        Code du département
+                        <Input name="payrollDepartment" defaultValue={o.payrollDepartment ?? ""} placeholder="34" />
+                      </label>
+                      <label>
+                        Code APE
+                        <Input
+                          name="payrollNafCode"
+                          id="payrollNafCode"
+                          defaultValue={o.payrollNafCode ?? ""}
+                          placeholder="6202A"
+                        />
+                      </label>
+                    </div>
+                    {o.payrollCommuneCode || snap?.legalNatureCode ? (
+                      <details>
+                        <summary>Références Insee</summary>
+                        {o.payrollCommuneCode ? <p>Commune · {o.payrollCommuneCode}</p> : null}
+                        {snap?.legalNatureCode ? <p>Catégorie juridique · {snap.legalNatureCode}</p> : null}
+                      </details>
+                    ) : null}
+                  </>
+                ) : section === "convention" ? (
+                  <>
+                    {snap?.conventions?.length ? (
+                      <p>Identifiants déclarés pour ce SIRET · {snap.conventions.map((c) => c.idcc).join(", ")}</p>
+                    ) : null}
+                    <CollectiveAgreementFields
+                      defaultNaf={o.payrollNafCode ?? ""}
+                      agreements={options}
+                      defaultIdcc={cc?.idcc ?? ""}
+                      defaultName={cc?.name ?? o.conventionCollective ?? ""}
+                    />
+                    <a
+                      href="https://code.travail.gouv.fr/outils/convention-collective/entreprise"
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      Vérifier la convention de l’entreprise
+                    </a>
+                  </>
+                ) : section === "mutuelle" ? (
+                  <>
+                    <p>Reprenez les montants de votre contrat de complémentaire santé.</p>
+                    <div className="cfgPair">
+                      <label>
+                        Cotisation mensuelle par salarié (€)
+                        <Input
+                          name="healthPlanMonthlyAmount"
+                          type="number"
+                          inputMode="decimal"
+                          min="0.01"
+                          max="10000"
+                          step="0.01"
+                          defaultValue={asText(o.healthPlanMonthlyAmount)}
+                          placeholder="40"
+                        />
+                      </label>
+                      <label>
+                        Part payée par l’entreprise (%)
+                        <Input
+                          name="healthPlanEmployerRate"
+                          type="number"
+                          inputMode="decimal"
+                          min="50"
+                          max="100"
+                          step="0.01"
+                          defaultValue={asText(o.healthPlanEmployerRate)}
+                          placeholder="50"
+                        />
+                      </label>
+                    </div>
+                  </>
+                ) : (
+                  <PayrollSettingsFields
+                    values={payrollSettingsValues(o, count, section === "arrets")}
+                    section={section}
+                    atmp={asText(o.atmpRate)}
+                  />
+                )}
+              </Editor>
+            </div>
+          ) : (
+            <>
+              <div className="officeTitle">
+                <h2>{o.name}</h2>
+              </div>
+              <p className="cfgLead">
+                {o.siret ? "SIRET " + formatSiret(o.siret) : "SIRET non renseigné"}
+                {o.payrollNafCode ? " · APE " + o.payrollNafCode : ""}
               </p>
-            </div>
-            <form action={refreshOrganizationFromRegistry} className="shrink-0">
-              <Button type="submit" variant="secondary"><RefreshCw size={14} /> Actualiser depuis le SIRET</Button>
-            </form>
-          </div>
-          <dl className="mt-5 grid gap-x-6 gap-y-4 sm:grid-cols-2">
-            <IdentityItem label="Forme juridique" value={legalCategory ? LEGAL_CATEGORY_LABELS[legalCategory as (typeof LEGAL_CATEGORIES)[number]] ?? legalCategory : null} hint={snapshot?.legalNatureCode ? `Catégorie juridique Insee ${snapshot.legalNatureCode}` : null} />
-            <IdentityItem label="Date de création" value={social?.companyCreationDate ? frDate(social.companyCreationDate) : null} />
-            <IdentityItem label="Code APE" value={organization?.payrollNafCode ?? null} />
-            <IdentityItem label="Établissement" value={place || null} hint={payrollDepartment ? `Département ${payrollDepartment}${social?.payrollCommuneCode ? `, code commune Insee ${social.payrollCommuneCode}` : ""}` : null} />
-            <IdentityItem label="Convention collective" value={organization?.collectiveAgreement ? `${organization.collectiveAgreement.name} (IDCC ${organization.collectiveAgreement.idcc})` : null} hint={declaredConventions.length > 1 ? `Conventions déclarées pour ce SIRET : IDCC ${declaredConventions.map((convention) => convention.idcc).join(", ")}` : declaredConventions.length === 1 ? "Déclarée en DSN pour cet établissement" : null} />
-          </dl>
-          {snapshot?.establishmentMatched === false && <p className="mt-4 text-xs text-amber-800">Ce SIRET n&apos;a pas été retrouvé tel quel : l&apos;adresse reprise est celle du siège. Corrigez-la plus bas si la paie concerne un autre établissement.</p>}
-          {snapshot?.active === false && <p className="mt-4 text-xs text-amber-800">Le répertoire Sirene indique que cet établissement est fermé.</p>}
-        </Card>
-      )}
-
-      <form action={updateOrganizationSettings}>
-        <Card className="mt-4">
-          <h2 className="text-sm font-semibold text-ink">Votre rôle dans l&apos;organisation</h2>
-          <p className="mt-1 text-sm text-ink-soft">Certaines tâches des parcours RH sont conçues pour être assignées automatiquement à &laquo;&nbsp;la personne RH&nbsp;&raquo; de l&apos;organisation. Indiquez ci-dessous votre rôle dans l’organisation.</p>
-          <div className="mt-4"><Label htmlFor="functionalRole">Mon rôle</Label><Select id="functionalRole" name="functionalRole" defaultValue={membership.functionalRole ?? ""}><option value="">Non renseigné</option><option value="RH">RH</option><option value="DIRIGEANT">Dirigeant</option></Select><FieldHint>Si plusieurs personnes sont marquées &laquo;&nbsp;RH&nbsp;&raquo;, l&apos;assignation automatique reste désactivée.</FieldHint></div>
-        </Card>
-        {canEditOrganization && (<>
-          <Card className="mt-4">
-            <h2 className="text-sm font-semibold text-ink">À renseigner par vous</h2>
-            <p className="mt-1 text-sm text-ink-soft">Ces deux informations ne figurent dans aucun registre public : elles dépendent de votre dossier auprès de la Carsat et de votre contrat de mutuelle.</p>
-            <div className="mt-4">
-              <Label htmlFor="atmpRate">Taux AT/MP de l&apos;établissement (%)</Label>
-              <Input id="atmpRate" name="atmpRate" type="number" min="0" max="100" step="0.01" defaultValue={atmpRate} placeholder="Ex. 0,90" />
-              <FieldHint>Il figure sur la notification annuelle de taux AT/MP, consultable dans le compte AT/MP de votre espace <Link href="https://www.net-entreprises.fr/" target="_blank" rel="noreferrer" className="font-medium text-brand-primary hover:underline">net-entreprises.fr</Link>. Il est propre à chaque entreprise et n’est pas estimé par le logiciel.</FieldHint>
-            </div>
-            <div className="mt-6 grid gap-5 sm:grid-cols-2">
-              <div>
-                <Label htmlFor="healthPlanMonthlyAmount">Cotisation mensuelle de la mutuelle (€)</Label>
-                <Input id="healthPlanMonthlyAmount" name="healthPlanMonthlyAmount" type="number" min="0.01" max="10000" step="0.01" defaultValue={healthPlanMonthlyAmount} placeholder="Ex. 40" />
-                <FieldHint>Montant par salarié prévu par votre contrat de complémentaire santé.</FieldHint>
+              {flash ? (
+                <p className={flash.ok ? "cfgNotice" : "cfgWarn"} role="status">
+                  {flash.message}
+                </p>
+              ) : null}
+              {snap?.active === false ? (
+                <p className="cfgWarn">Le répertoire Sirene indique que cet établissement est fermé.</p>
+              ) : null}
+              {snap?.establishmentMatched === false ? (
+                <p className="cfgWarn">
+                  Le SIRET est introuvable. L’adresse affichée est celle du siège. Vérifiez l’adresse utilisée sur
+                  vos bulletins.
+                </p>
+              ) : null}
+              <div className="cfgColumns">
+                <div>
+                  <section className="cfgGroup">
+                    <h3>Entreprise</h3>
+                    {item("identite", address || "Compléter l’adresse et la forme juridique")}
+                    {item(
+                      "convention",
+                      cc
+                        ? cc.name + " · IDCC " + cc.idcc
+                        : o.conventionCollective || "Choisir la convention applicable",
+                    )}
+                    <Link className="cfgEntry" href="/dashboard/configuration/sites">
+                      <span>
+                        <b>Sites et établissements</b>
+                        <small>Rattacher ou transférer des salariés</small>
+                      </span>
+                      <Icon name="right" />
+                    </Link>
+                  </section>
+                  <section className="cfgGroup">
+                    <h3>Vie de l’équipe</h3>
+                    {item(
+                      "conges",
+                      o.paidLeaveMethod === "OUVRES" ? "25 jours ouvrés par an" : "30 jours ouvrables par an",
+                    )}
+                    {item("avantages", "Transport public et repas")}
+                    {item(
+                      "mutuelle",
+                      o.healthPlanMonthlyAmount
+                        ? frNumber(Number(o.healthPlanMonthlyAmount)) + " € par mois et par salarié"
+                        : "Montant de la cotisation et part employeur",
+                    )}
+                  </section>
+                </div>
+                <div>
+                  <section className="cfgGroup">
+                    <h3>Paie</h3>
+                    {item("cotisations", "Accidents du travail, effectif et mobilité")}
+                    {item(
+                      "arrets",
+                      o.ijssSubrogation ? "L’entreprise reçoit les indemnités" : "Le salarié reçoit les indemnités",
+                    )}
+                    {item("prevoyance", "Taux du contrat pour les cadres et non-cadres")}
+                  </section>
+                  <section className="cfgGroup">
+                    <h3>Mon compte</h3>
+                    {item("role", role)}
+                  </section>
+                  <details className="cfgRegistry">
+                    <summary>Actualiser depuis le SIRET</summary>
+                    {o.registrySyncedAt ? <p>Dernière mise à jour le {frDate(o.registrySyncedAt)}.</p> : null}
+                    <p>
+                      Les données du répertoire Sirene remplaceront les corrections manuelles des informations
+                      publiques. Vérifiez le SIRET avant de continuer.
+                    </p>
+                    <form action={refreshOrganizationFromRegistry}>
+                      <button className="cfgBtn" disabled={!o.siret}>
+                        Actualiser les informations
+                      </button>
+                    </form>
+                  </details>
+                </div>
               </div>
-              <div>
-                <Label htmlFor="healthPlanEmployerRate">Part payée par l&apos;entreprise (%)</Label>
-                <Input id="healthPlanEmployerRate" name="healthPlanEmployerRate" type="number" min="50" max="100" step="0.01" defaultValue={healthPlanEmployerRate} placeholder="Ex. 50" />
-                <FieldHint>Au moins 50 %.</FieldHint>
-              </div>
-            </div>
-          </Card>
-
-          <Card className="mt-4">
-            <details>
-              <summary className="cursor-pointer text-sm font-semibold text-ink">Corriger l&apos;identité de l&apos;entreprise</summary>
-              <p className="mt-2 text-sm text-ink-soft">Seulement si le répertoire Sirene n&apos;est pas à jour, ou si la paie concerne un autre établissement que celui du SIRET. Le bouton « Actualiser depuis le SIRET » remplace ces valeurs.</p>
-              <div className="mt-4 grid gap-5 sm:grid-cols-2">
-                <div><Label htmlFor="legalCategory">Forme juridique</Label><Select id="legalCategory" name="legalCategory" defaultValue={legalCategory}><option value="">Non renseignée</option>{LEGAL_CATEGORIES.map((category) => <option key={category} value={category}>{LEGAL_CATEGORY_LABELS[category]}</option>)}</Select></div>
-                <div><Label htmlFor="companyCreationDate">Date de création</Label><Input id="companyCreationDate" name="companyCreationDate" type="date" defaultValue={companyCreationDate} /></div>
-                <div className="sm:col-span-2"><Label htmlFor="payrollAddress">Adresse de l&apos;établissement</Label><Input id="payrollAddress" name="payrollAddress" defaultValue={organization?.payrollAddress ?? ""} placeholder="Ex. 12 rue de la Loge" /></div>
-                <div><Label htmlFor="payrollPostalCode">Code postal</Label><Input id="payrollPostalCode" name="payrollPostalCode" inputMode="numeric" maxLength={5} defaultValue={organization?.payrollPostalCode ?? ""} placeholder="Ex. 34000" /></div>
-                <div><Label htmlFor="payrollCity">Commune</Label><Input id="payrollCity" name="payrollCity" defaultValue={organization?.payrollCity ?? ""} placeholder="Ex. Montpellier" /></div>
-                <div><Label htmlFor="payrollDepartment">Département (code)</Label><Input id="payrollDepartment" name="payrollDepartment" defaultValue={payrollDepartment} placeholder="Ex. 34" /></div>
-                <div><Label htmlFor="payrollNafCode">Code APE</Label><Input id="payrollNafCode" name="payrollNafCode" defaultValue={organization?.payrollNafCode ?? ""} placeholder="Ex. 6202A" /></div>
-              </div>
-            </details>
-          </Card>
-
-          <PayrollSettingsFields values={payrollSettingsValues(social, automaticHeadcount)} />
-          <Card className="mt-4">
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between"><div><h2 className="text-sm font-semibold text-ink">Convention collective</h2><p className="mt-1 text-sm text-ink-soft">Reprise automatiquement de la DSN de votre établissement quand elle y est déclarée. Changez-la ici si une autre convention s&apos;applique.</p></div><Link href="https://code.travail.gouv.fr/outils/convention-collective/entreprise" target="_blank" rel="noreferrer" className="inline-flex shrink-0 items-center gap-1.5 text-xs font-semibold text-brand-primary hover:underline"><ExternalLink size={13} /> Vérifier l&apos;IDCC</Link></div>
-            <div className="mt-4"><CollectiveAgreementFields defaultNaf={organization?.payrollNafCode ?? ""} agreements={collectiveAgreements} defaultIdcc={organization?.collectiveAgreement?.idcc ?? ""} defaultName={organization?.collectiveAgreement?.name ?? organization?.conventionCollective ?? ""} /></div>
-          </Card>
-        </>)}
-        <div className="mt-6 flex justify-end"><Button type="submit">Enregistrer les modifications</Button></div>
-      </form>
-    </div>
+            </>
+          )}
+        </div>
+      </div>
+    </>
   );
 }

@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { getCurrentMembership } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { createEmployee } from "../actions";
+import { siteOptions } from "@/lib/workSitesData";
 import { EmployeeForm } from "../EmployeeForm";
 import { getUserDisplayName } from "@/lib/displayName";
 import { isOrganizationAdmin } from "@/lib/accessPolicy";
@@ -35,6 +36,7 @@ export default async function NewEmployeePage() {
 
       <div className="mt-6">
         <EmployeeForm
+          sites={await siteOptions(membership.organizationId)}
           action={createEmployee}
           submitLabel="Enregistrer"
           potentialManagers={potentialManagers}
