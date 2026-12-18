@@ -1,0 +1,407 @@
+.live-studio .cabinetView {
+  --cab-action: #a73222;
+  --cab-text: #635f59;
+  padding-top: clamp(8px, 2.5vw, 36px);
+  max-width: 1280px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 15px;
+  line-height: 1.48;
+}
+.live-studio .cabinetView :is(h2, h3, p) {
+  margin: 0;
+}
+.live-studio .cabinetView h3 {
+  font-size: 19px;
+  line-height: 1.28;
+  letter-spacing: -0.025em;
+  font-weight: 650;
+}
+.live-studio .cabinetView p {
+  color: var(--cab-text);
+  line-height: 1.55;
+  max-width: 70ch;
+}
+.live-studio .cabinetView :is(.cabMuted, small) {
+  display: block;
+  font-size: 13px;
+  color: var(--cab-text);
+  margin-top: 3px;
+  line-height: 1.45;
+}
+.live-studio .cabinetView :is(.cabHeading, .cabTools, .cabActions, .cabFile, .cabWho, .cabPager, .cabSearch) {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.live-studio .cabinetView :is(.cabHeading, .cabTools, .cabFile) {
+  justify-content: space-between;
+  gap: 18px;
+}
+.live-studio .cabinetView .cabHeading h2 {
+  font: 500 clamp(36px, 3.8vw, 52px) / 1.07 var(--serif);
+  letter-spacing: -0.045em;
+}
+.live-studio .cabinetView .cabDesc {
+  margin: 10px 0 18px;
+}
+.live-studio .cabinetView :is(button, a, summary) {
+  cursor: pointer;
+}
+.live-studio .cabinetView :is(a, button) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  gap: 8px;
+  color: var(--ink);
+  font-weight: 550;
+  line-height: 1.32;
+  text-align: left;
+}
+.live-studio .cabinetView :is(a, button):hover {
+  color: var(--cab-action);
+}
+.live-studio .cabinetView :is(button, a, summary, select, input):focus-visible {
+  outline: 3px solid #2966b0;
+  outline-offset: 3px;
+}
+.live-studio .cabinetView .cabPager {
+  flex: none;
+  gap: 4px;
+}
+.live-studio .cabinetView .cabPager span {
+  min-width: 140px;
+  text-align: center;
+  font-weight: 600;
+  text-transform: capitalize;
+}
+.live-studio .cabinetView .cabPager a {
+  width: 44px;
+  border: 1px solid var(--hair);
+  border-radius: 50%;
+}
+.live-studio .cabinetView .cabPager a:hover {
+  background: var(--soft);
+}
+.live-studio .cabinetView .cabTabs {
+  display: flex;
+  gap: clamp(10px, 2.5vw, 32px);
+  border-bottom: 1px solid var(--hair);
+  margin: 8px 0 25px;
+}
+.live-studio .cabinetView .cabTabs a {
+  border-bottom: 2px solid transparent;
+  min-height: 52px;
+  color: var(--cab-text);
+  text-align: center;
+}
+.live-studio .cabinetView .cabTabs :is(a:hover, [aria-current="page"]) {
+  color: var(--cab-action);
+  border-color: var(--red, #ff5846);
+}
+.live-studio .cabinetView .cabActions {
+  flex-wrap: wrap;
+  gap: 10px 18px;
+}
+.live-studio .cabinetView :is(.cabActions, .cabTools) > :is(button, a) {
+  flex-shrink: 0;
+  max-width: 100%;
+}
+.live-studio .cabinetView .cabTools {
+  margin: 26px 0 18px;
+}
+.live-studio .cabinetView h3 + p {
+  margin-top: 5px;
+}
+.live-studio .cabinetView :is(button, a).cabPrimary {
+  border-radius: 8px;
+  background: var(--ink);
+  color: #fff;
+  padding: 11px 18px;
+  font-size: 15px;
+  transition: background 0.15s ease;
+}
+.live-studio .cabinetView .cabPrimary:hover {
+  background: #393431;
+  color: white;
+}
+.live-studio .cabinetView button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.live-studio .cabinetView .cabSearch {
+  border: 1px solid var(--hair);
+  padding: 0 12px;
+  border-radius: 8px;
+  max-width: 420px;
+  min-height: 44px;
+  color: var(--cab-text);
+  margin-bottom: 20px;
+}
+.live-studio .cabinetView .cabSearch input {
+  min-width: 0;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  font-size: 16px;
+  min-height: 42px;
+}
+.live-studio .cabinetView .cabList:not(:empty) {
+  border-top: 1px solid var(--hair);
+}
+.live-studio .cabinetView .cabItem {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 0.8fr) minmax(0, 1fr) minmax(115px, 0.66fr);
+  gap: 18px;
+  align-items: center;
+  padding: 17px 0;
+  border-bottom: 1px solid var(--hair);
+  font-variant-numeric: tabular-nums;
+}
+.live-studio .cabinetView .cabRow {
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1.4fr) minmax(0, 0.75fr) minmax(125px, 0.6fr);
+}
+.live-studio .cabinetView .cabItem > * {
+  min-width: 0;
+}
+.live-studio .cabinetView .cabWho > :first-child {
+  flex-shrink: 0;
+}
+.live-studio .cabinetView .cabEdit {
+  color: var(--cab-action);
+  font-size: 14px;
+  justify-self: start;
+}
+.live-studio .cabinetView .cabItem .cabEdit:last-child {
+  justify-self: end;
+}
+.live-studio .cabinetView .cabEdit:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.live-studio .cabinetView :is(.cabNotice, .cabSuccess, .cabError, .cabReview) {
+  padding: 16px 19px;
+  margin: 12px 0 20px;
+  border-radius: 8px;
+  background: #fff6e2;
+  color: #684515;
+}
+.live-studio .cabinetView .cabNotice a {
+  display: flex;
+  justify-content: flex-start;
+  width: fit-content;
+}
+.live-studio .cabinetView .cabReview {
+  margin: 0;
+  display: grid;
+  gap: 10px;
+  background: var(--soft);
+  color: var(--ink);
+}
+.live-studio .cabinetView .cabReview p {
+  border-top: 1px solid var(--hair);
+  padding-top: 10px;
+}
+.live-studio .cabinetView .cabError {
+  background: #fff0eb;
+  color: #992b18;
+}
+.live-studio .cabinetView .cabSuccess {
+  background: #e8f7f0;
+  color: #155a47;
+}
+.live-studio .cabinetView .cabEmpty {
+  padding: 36px 0;
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+}
+.live-studio .cabinetView :is(.cabPrepare, .cabForm, .cabForm fieldset) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+.live-studio .cabinetView .cabForm fieldset {
+  border: none;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+.live-studio .cabinetView .cabPrepare {
+  background: var(--soft);
+  padding: clamp(18px, 2.6vw, 32px);
+  border-radius: 12px;
+  gap: 13px;
+  margin: 26px 0;
+}
+.live-studio .cabinetView .cabPrepare button {
+  justify-self: start;
+}
+.live-studio .cabinetView :is(.cabPrepare, .cabForm) :is(legend, label) {
+  font-size: 14px;
+  font-weight: 600;
+}
+.live-studio .cabinetView :is(.cabPrepare, .cabForm) label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.live-studio .cabinetView :is(.cabPrepare, .cabForm) :is(input:not([type="checkbox"]), select) {
+  appearance: auto;
+  min-width: 0;
+  width: 100%;
+  max-width: 460px;
+  min-height: 46px;
+  color: var(--ink);
+  border: 1px solid #bcbab5;
+  line-height: 1.35;
+  font-size: 16px;
+  font-weight: 400;
+  background: #fff;
+  border-radius: 7px;
+  padding: 8px 10px;
+}
+.live-studio .cabinetView .cabForm legend {
+  margin-bottom: 10px;
+}
+.live-studio .cabinetView .cabWeek {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(45px, 1fr));
+  gap: 7px;
+}
+.live-studio .cabinetView .cabWeek label {
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  gap: 5px;
+  padding: 8px 0;
+  border-radius: 7px;
+  border: 1px solid var(--hair);
+  font-size: 13px;
+}
+.live-studio .cabinetView .cabWeek label:has(:checked) {
+  background: #fff3ef;
+  border-color: var(--cab-action);
+  color: var(--cab-action);
+}
+.live-studio .cabinetView .cabConfirm.cabConfirm {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  cursor: pointer;
+}
+.live-studio .cabinetView input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  margin: 0;
+  accent-color: var(--cab-action);
+  cursor: pointer;
+}
+.live-studio .cabinetView :is(.cabLatest, .cabCompare) {
+  margin: 30px 0 14px;
+}
+.live-studio .cabinetView .cabCompare > div {
+  display: grid;
+  grid-template-columns: minmax(80px, 110px) minmax(0, 1fr);
+  gap: 10px;
+  padding: 13px 0;
+  border-bottom: 1px solid var(--hair);
+}
+.live-studio .cabinetView .cabCompare p {
+  margin-top: 14px;
+}
+.live-studio .cabinetView .cabFile {
+  padding: 20px 0;
+  border-bottom: 1px solid var(--hair);
+}
+.live-studio .cabinetView .cabFile > div:first-child {
+  min-width: 0;
+}
+.live-studio .cabinetView .cabFile strong {
+  display: inline-block;
+  margin: 8px 0;
+  color: #175543;
+}
+.live-studio .cabinetView .cabFile summary {
+  display: list-item;
+  font-size: 14px;
+  color: var(--cab-text);
+  padding: 6px 0;
+}
+@media (max-width: 1050px) {
+  .live-studio .cabinetView :is(.cabTools, .cabFile) {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 14px;
+  }
+  .live-studio .cabinetView .cabItem {
+    grid-template-columns: minmax(0, 1fr) minmax(96px, 35%);
+    gap: 8px 16px;
+  }
+  .live-studio .cabinetView .cabItem .cabEdit {
+    justify-self: end;
+  }
+  .live-studio .cabinetView .cabRow > :nth-child(2) {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .live-studio .cabinetView .cabRow > :nth-child(3) {
+    justify-self: end;
+    text-align: right;
+  }
+}
+@media (max-width: 700px) {
+  .live-studio .cabinetView .cabHeading {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+  .live-studio .cabinetView .cabPager {
+    justify-content: space-between;
+  }
+  .live-studio .cabinetView .cabTabs {
+    justify-content: space-between;
+    margin-bottom: 20px;
+  }
+  .live-studio .cabinetView .cabTabs a {
+    font-size: 14px;
+    padding: 7px 0;
+  }
+  .live-studio .cabinetView .cabTools {
+    margin: 18px 0;
+  }
+  .live-studio .cabinetView .cabWeek {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .live-studio .cabinetView .cabWho {
+    gap: 8px;
+  }
+  .live-studio .cabinetView .cabItem {
+    gap: 8px;
+  }
+  .live-studio .cabinetView .cabActions {
+    width: 100%;
+    gap: 6px;
+    justify-content: flex-start;
+  }
+  .live-studio .cabinetView :is(.cabPrimary, .cabActions button, .cabSearch) {
+    width: 100%;
+    max-width: none;
+  }
+  .live-studio .cabinetView .cabCompare > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 3px;
+  }
+  .live-studio .cabinetView .studioModal header button {
+    width: 44px;
+    height: 44px;
+    flex-shrink: 0;
+  }
+}

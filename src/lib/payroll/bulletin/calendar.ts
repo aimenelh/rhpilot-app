@@ -142,7 +142,7 @@ export function paidLeaveCompanySchedule(stored: unknown): WeeklySchedule {
  * salarié aurait dû travailler jusqu'à la veille de la reprise, samedis compris
  * (une semaine du lundi au vendredi compte 6 jours ouvrables).
  */
-export function paidLeaveDaysForAbsence(input: {
+type LeaveWindow = {
   absenceStart: IsoDay;
   absenceEnd: IsoDay;
   windowStart: IsoDay;
@@ -152,7 +152,9 @@ export function paidLeaveDaysForAbsence(input: {
   companyWorkingDays?: readonly boolean[] | null;
   scheduleAt?: (day: IsoDay) => WeeklySchedule | null;
   holidays: ReadonlyMap<IsoDay, string>;
-}): number {
+};
+
+export function paidLeaveInterval(input: LeaveWindow) {
   assertSchedule(input.schedule);
   const works = (day: IsoDay): boolean => {
     const schedule = input.scheduleAt ? input.scheduleAt(day) : input.schedule;
@@ -165,7 +167,7 @@ export function paidLeaveDaysForAbsence(input: {
   // suivant le vendredi du mois précédent disparaît des compteurs.
   let start = input.absenceStart;
   while (start <= input.absenceEnd && !works(start)) start = addDays(start, 1);
-  if (start > input.absenceEnd) return 0;
+  if (start > input.absenceEnd) return null;
   let next = addDays(input.absenceEnd, 1);
   let guard = 0;
   while (!works(next) && guard < 31) { next = addDays(next, 1); guard += 1; }
@@ -173,5 +175,10 @@ export function paidLeaveDaysForAbsence(input: {
   const end = addDays(next, -1);
   const from = start > input.windowStart ? start : input.windowStart;
   const to = end < input.windowEnd ? end : input.windowEnd;
-  return to < from ? 0 : leaveDaysBetween(from, to, input.method, countingSchedule, input.holidays);
+  return { from, to, next, countingSchedule };
+}
+
+export function paidLeaveDaysForAbsence(input: LeaveWindow): number {
+  const span = paidLeaveInterval(input);
+  return !span || span.to < span.from ? 0 : leaveDaysBetween(span.from, span.to, input.method, span.countingSchedule, input.holidays);
 }

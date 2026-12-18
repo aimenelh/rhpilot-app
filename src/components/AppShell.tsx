@@ -113,6 +113,7 @@ export function AppShell({
     ["calendar", "Calendrier", "calendar", "/dashboard/calendar"],
     ["leave", "Congés et absences", "sun", "/dashboard/absences", admin],
     ["docs", "Documents", "folder", "/dashboard/documents", admin],
+    ["cabinet", "Mon cabinet", "table", "/dashboard/cabinet", admin],
     ["pay", "Variables de paie", "file", "/dashboard/payroll", admin && payrollEnabled],
     ["copilot", "Copilote RH", "chat", "/dashboard/copilote"],
     ["settings", "Configuration", "sliders", "/dashboard/configuration"],

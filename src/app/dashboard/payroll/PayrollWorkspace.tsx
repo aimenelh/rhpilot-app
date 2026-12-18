@@ -134,10 +134,10 @@ export function PayrollWorkspace({
               className="add"
               onClick={() => run({ kind: "export" })}
               disabled={busy || !exportable}
-              aria-label="Exporter le CSV"
+              aria-label="Exporter le CSV de contrôle"
             >
               <Icon name="download" />
-              Exporter le CSV
+              CSV de contrôle
             </button>
           </div>
           {calculationBlocker && (
@@ -264,7 +264,7 @@ export function PayrollWorkspace({
           <div className="ledgerFooter">
             <p>
               {exportable
-                ? "Le fichier reprend toutes les variables du mois."
+                ? "CSV de contrôle par ligne. Pour inclure les matricules et conserver chaque version, ouvrez Mon cabinet."
                 : draft && rows.length
                   ? "Vérifiez chaque ligne pour activer le téléchargement."
                   : draft
@@ -296,6 +296,7 @@ export function PayrollWorkspace({
             </Link>
           </div>
           <div className="monthlyLinks">
+            <Link href={"/dashboard/cabinet?mois="+period.year+"-"+String(period.month).padStart(2,"0")}>Préparer une version pour le cabinet</Link>
             <Link href="/dashboard/payroll?vue=profils">Profils de paie</Link>
             <Link href={`/dashboard/payroll/dsn?annee=${period.year}#mois`}>Espace DSN</Link>
             <span>Accès anticipé · Vérifiez les bulletins avant diffusion.</span>

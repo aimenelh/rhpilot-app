@@ -121,6 +121,18 @@ export function stopsFor(admin: boolean, available: string[], facts?: Progress |
       hint: ".inSearch input",
       observe: ".inSearch input",
     });
+  if (admin && available.includes("cabinet"))
+    list.push({
+      key: "cabinet",
+      destination: "cabinet",
+      title: "Préparez le mois avec votre cabinet",
+      icon: "table",
+      body: "Associez les matricules de votre équipe, puis importez les soldes du dernier relevé. Chaque version du fichier reste disponible après le téléchargement.",
+      link: "/dashboard/cabinet?vue=soldes",
+      action: "Renseigner les soldes",
+      hint: ".cabTabs",
+      observe: ".cabTabs a, .cabinetView button",
+    });
   if (available.includes("pay"))
     list.push({
       key: "pay",

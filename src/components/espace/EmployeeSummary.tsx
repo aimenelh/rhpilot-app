@@ -2,6 +2,8 @@ import Link from "next/link";
 import { Icon, dateText, longDay, weekName } from "@/components/atelier/Studio";
 import { addDays, asDay } from "@/lib/pilotPlanning";
 import { ABSENCE_STATUS_LABELS, ABSENCE_TYPE_LABELS, formatDateRange } from "@/lib/employee-space/labels";
+import type { LeaveView } from "@/lib/cabinet/leave";
+import { LeaveSummary } from "./LeaveSummary";
 type Request = {
   id: string;
   startDate: Date;
@@ -11,8 +13,6 @@ type Request = {
   returnDate?: Date | null;
   returnReasonCode?: string | null;
 };
-type Balance = { previousAcquired: number; previousTaken: number; currentAcquired: number; currentTaken: number };
-const display = (n: number) => n.toLocaleString("fr-FR", { maximumFractionDigits: 2 });
 export function EmployeeSummary({
   firstName,
   today,
@@ -30,7 +30,7 @@ export function EmployeeSummary({
   closed: boolean;
   requests: Request[];
   upcoming: Request[];
-  latest: { year: number; month: number; balances: Balance } | null;
+  latest: LeaveView;
 }) {
   const week = Array.from({ length: 7 }, (_, i) => {
     const d = addDays(today, i),
@@ -53,12 +53,6 @@ export function EmployeeSummary({
     dateText(today, { day: "numeric", month: today.slice(0, 7) === end.slice(0, 7) ? undefined : "short" }) +
     " – " +
     dateText(end);
-  const rows = latest
-    ? ([
-        ["Congés à prendre", latest.balances.previousAcquired, latest.balances.previousTaken],
-        ["En cours d’acquisition", latest.balances.currentAcquired, latest.balances.currentTaken],
-      ] as const)
-    : [];
   return (
     <>
       <div className="staffHello">
@@ -120,46 +114,8 @@ export function EmployeeSummary({
         <section>
           <div className="staffSectionTitle">
             <h2>Mes soldes</h2>
-            {latest ? (
-              <span>
-                {new Date(Date.UTC(latest.year, latest.month - 1, 1)).toLocaleDateString("fr-FR", {
-                  year: "numeric",
-                  month: "long",
-                  timeZone: "UTC",
-                })}
-              </span>
-            ) : null}
           </div>
-          {rows.length ? (
-            rows.map(([label, total, used]) => {
-              const left = total - used;
-              const n = Math.min(60, Math.max(1, Math.ceil(total)));
-              return (
-                <div key={label} className="staffBalance">
-                  <div>
-                    <b>{label}</b>
-                    <span>
-                      <strong>{display(left)}</strong> j
-                    </span>
-                  </div>
-                  <div className="staffMeter" aria-hidden="true">
-                    {Array.from({ length: n }, (_, i) => (
-                      <i
-                        key={i}
-                        style={
-                          {
-                            "--fill": Math.min(100, Math.max(0, 100 * ((total > 0 ? left / total : 0) * n - i))) + "%",
-                          } as React.CSSProperties
-                        }
-                      />
-                    ))}
-                  </div>
-                </div>
-              );
-            })
-          ) : (
-            <p className="staffEmpty">Vos soldes s’afficheront après la première paie clôturée.</p>
-          )}
+          <LeaveSummary view={latest}/>
           <Link href="/espace/conges" className="staffLink">
             Détail de mes congés <Icon name="arrow" />
           </Link>

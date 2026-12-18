@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useFormState } from "react-dom";
+import { LeaveEstimate } from "@/components/espace/LeaveEstimate";
 import { Paperclip } from "lucide-react";
 import { EMPLOYEE_REQUEST_TYPES, type EmployeeRequestType } from "@/lib/employee-space/labels";
 import { SubmitButton } from "@/components/espace/SubmitButton";
@@ -90,6 +91,8 @@ export function AbsenceRequestForm({ today,preset="" }: { today: string;preset?:
           <input type="date" name="endDate" value={end} onChange={e=>setEnd(e.target.value)} required min={start || undefined} className={field} />
         </label>
       </div>
+
+      {type === "PAID_LEAVE" ? <LeaveEstimate start={start} end={end} /> : null}
 
       {definition.justification !== "none" ? (
         <label className="mt-4 flex min-h-[48px] cursor-pointer items-center gap-2 rounded-xl border border-dashed border-surface-border px-3.5 text-[14px] text-ink-soft hover:bg-surface-subtle/60">

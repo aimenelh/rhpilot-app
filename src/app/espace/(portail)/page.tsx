@@ -1,7 +1,7 @@
 import { EmployeeSummary } from "@/components/espace/EmployeeSummary";
 import { addDays, dateKey, asDay } from "@/lib/pilotPlanning";
 import { requestsClosedReason } from "@/lib/employee-space/labels";
-import { latestBalances } from "@/lib/employee-space/latestBalances";
+import { leaveView } from "@/lib/cabinet/leave-server";
 import { prisma } from "@/lib/prisma";
 import Link from "next/link";
 import { requireEmployeeSession } from "@/lib/employee-space/session";
@@ -26,7 +26,7 @@ export default async function EspacePayslipsPage({ searchParams }: { searchParam
     listVaultDocuments(account.organizationId, account.employeeId),
     lastEmployeeDownloads(account.organizationId, account.employeeId),
     employeeArchiveParts(account.organizationId, account.employeeId),
-    latestBalances(account.organizationId, account.employeeId),
+    leaveView(account.organizationId, account.employeeId),
     prisma.absence.findMany({
       where: { ...scope, endDate: { gte: since } },
       select: { id: true, startDate: true, endDate: true, type: true, status: true },

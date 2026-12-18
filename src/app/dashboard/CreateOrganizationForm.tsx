@@ -22,6 +22,7 @@ type SiretResult = {
 export function CreateOrganizationForm() {
   const router = useRouter();
   const [mode, setMode] = useState<"create" | "join">("create");
+  const [provider, setProvider] = useState("UNDECIDED");
   const [siret, setSiret] = useState("");
   const [name, setName] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -106,7 +107,7 @@ export function CreateOrganizationForm() {
       const response = await fetch("/api/organizations", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, siret }),
+        body: JSON.stringify({ name, siret, payrollProvider:provider }),
       });
 
       if (!response.ok) {
@@ -242,6 +243,17 @@ export function CreateOrganizationForm() {
                 disabled={isSubmitting}
               />
             </div>
+
+            <fieldset className="space-y-2">
+              <legend className="text-sm font-semibold text-ink">Qui prépare vos bulletins de salaire ?</legend>
+              {[["CABINET","Notre cabinet comptable"],["INTERNAL","Notre équipe en interne"],["UNDECIDED","Je choisirai plus tard"]].map(([value,label])=>(
+                <label key={value} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border border-surface-border px-3 text-sm text-ink">
+                  <input type="radio" name="payrollProvider" value={value} checked={provider===value} onChange={()=>setProvider(value)} />
+                  {label}
+                </label>
+              ))}
+              <FieldHint>{provider==="CABINET"?"Importez vos soldes et préparez les variables mensuelles. Votre cabinet reste chargé des bulletins.":provider==="INTERNAL"?"Le calcul interne est en accès anticipé. Votre tableau de bord indiquera les fonctions disponibles.":"Vous pourrez préparer les congés et choisir votre parcours depuis le tableau de bord."}</FieldHint>
+            </fieldset>
 
             {error && (
               <p role="alert" className="text-sm text-accent-rose">

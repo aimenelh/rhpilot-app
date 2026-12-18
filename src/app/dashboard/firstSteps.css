@@ -1,0 +1,68 @@
+.live-studio .firstSteps {
+  margin: 24px var(--inset, 20px) 28px;
+  border-bottom: 1px solid var(--hair);
+  padding-bottom: 16px;
+}
+.live-studio .firstSteps > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 20px;
+  letter-spacing: -0.4px;
+  line-height: 1.35;
+  gap: 12px;
+  min-height: 44px;
+  cursor: pointer;
+}
+.live-studio .firstSteps summary span {
+  overflow-wrap: anywhere;
+}
+.live-studio .firstSteps[open] > summary svg {
+  transform: rotate(180deg);
+}
+.live-studio .firstSteps p {
+  font-size: 15px;
+  line-height: 1.55;
+  max-width: 76ch;
+  color: var(--grey);
+  margin: 5px 0 16px;
+}
+.live-studio .firstActions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.live-studio .firstActions a {
+  border: 1px solid var(--hair);
+  font-size: 15px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 46px;
+  padding: 10px 16px;
+  border-radius: 10px;
+}
+.live-studio .firstActions a:first-child {
+  background: #232421;
+  color: white;
+  border-color: #232421;
+}
+.live-studio .firstActions a:hover {
+  box-shadow: 0 0 0 1px var(--red);
+}
+.live-studio .firstDemo summary {
+  margin-top: 8px;
+  cursor: pointer;
+  font-size: 14px;
+  color: var(--grey);
+  padding: 10px 0;
+}
+@media (max-width: 600px) {
+  .live-studio .firstActions {
+    display: grid;
+  }
+  .live-studio .firstActions a {
+    width: 100%;
+  }
+}

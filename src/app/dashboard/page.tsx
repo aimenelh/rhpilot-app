@@ -1,5 +1,7 @@
 import Link from "next/link";
-import { Plus } from "lucide-react";
+import { Icon } from "@/components/atelier/Studio";
+import { canUsePayroll } from "@/lib/payrollAccess";
+import "./firstSteps.css";
 import { getCurrentMemberships } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { getUserDisplayName } from "@/lib/displayName";
@@ -35,6 +37,14 @@ const AUDIT_LABELS: Record<string, (metadata: unknown) => string> = {
   "employees.bulk_archived": (m) => `Archivage groupé (${(m as { count?: number })?.count ?? "?"} salariés)`,
   "employee_event.created": () => "Parcours RH déclenché",
   "employeeEvent.archived": () => "Parcours archivé",
+  "cabinet.balances": () => "A repris les soldes de congés",
+  "cabinet.prepared": () => "A préparé une version des variables",
+  "cabinet.download": () => "A demandé le téléchargement du fichier du cabinet",
+  "cabinet.sent": () => "A confirmé la remise au cabinet",
+  "cabinet.checked": () => "A contrôlé l’import du cabinet",
+  "cabinet.saved": () => "A enregistré une variable du mois",
+  "cabinet.removed": () => "A retiré une variable du mois",
+  "cabinet.linked": () => "A mis à jour une fiche pour le cabinet",
   "task.status_updated": () => "Statut d'une tâche mis à jour",
   "task.added_manually": () => "Étape ajoutée manuellement à un parcours",
   "task.edited_manually": () => "Étape d'un parcours modifiée",
@@ -46,7 +56,7 @@ const AUDIT_LABELS: Record<string, (metadata: unknown) => string> = {
   "membership.left_for_another_org": () => "A quitté cette organisation",
 };
 
-export default async function DashboardPage({ searchParams }: { searchParams: { filter?: string; view?: string } }) {
+export default async function DashboardPage({ searchParams }: { searchParams: { filter?: string; view?: string; demarrage?: string } }) {
   const { user, memberships } = await getCurrentMemberships();
   if (!user) return null; // Le layout affiche l'initialisation de la session.
   if (memberships.length === 0) return <CreateOrganizationForm />;
@@ -204,24 +214,32 @@ export default async function DashboardPage({ searchParams }: { searchParams: { 
     endDate: request.endDate.toISOString(),
     justification: request.status === "TO_REVIEW_JUSTIFICATION",
   }));
-  const onboarding =
-    admin && employeeCount === 0 ? (
-      <div className="guideStartLinks">
-        <Link className="textAction" href="/dashboard/employees/new">
-          <Plus size={16} />
-          Ajouter mon premier salarié
-        </Link>
-        <Link className="textAction" href="/dashboard/employees/import">
-          Importer une équipe
-        </Link>
-        <details>
-          <summary>Utiliser des données de démonstration</summary>
-          <form action={generateDemoOrganization}>
-            <DemoOrgSubmitButton />
-          </form>
-        </details>
+  const firstSteps = admin ? await prisma.auditLog.findMany({
+    where:{organizationId,action:{in:["organization.created","cabinet.prepared"]}},
+    select:{action:true,metadata:true},orderBy:{createdAt:"desc"},take:2,
+  }) : [];
+  const provider=(firstSteps.find(e=>e.action==="organization.created")?.metadata as {payrollProvider?:string}|null)?.payrollProvider;
+  const hasBatch=firstSteps.some(e=>e.action==="cabinet.prepared");
+  const internal=provider==="INTERNAL" && canUsePayroll(membership);
+  const onboarding = admin && !hasBatch && (employeeCount===0 || searchParams.demarrage==="1" || (provider && !eventCount) || provider==="CABINET") ? (
+    <details className="firstSteps" open={employeeCount===0 || (provider==="CABINET" && !eventCount)}>
+      <summary><span>{employeeCount?"Que voulez-vous faire ?":"Bienvenue dans "+membership.organization.name}</span><Icon name="down"/></summary>
+      <p>{internal ? "Le calcul des bulletins est en accès anticipé. Vérifiez la couverture du mois avant de démarrer. Le dépôt réel de DSN reste désactivé." :
+        provider==="INTERNAL" ? "Le calcul interne n’est pas activé pour votre entreprise. Vous pouvez préparer les variables et importer les soldes du cabinet." :
+        provider==="CABINET" ? "Votre cabinet peut continuer à produire les bulletins. Vous pouvez reprendre les soldes de congés et préparer les variables ici." :
+        "Commencez par vos salariés et leurs demandes de congés. Vous pourrez choisir comment préparer la paie plus tard."}</p>
+      <div className="firstActions">
+        <Link href="/dashboard/employees/new"><Icon name="plus"/>{employeeCount?"Préparer une arrivée":"Ajouter un salarié"}</Link>
+        <Link href={employeeCount?"/dashboard/portail":"/dashboard/employees/import"}><Icon name="users"/>{employeeCount?"Inviter mon équipe":"Importer mon équipe"}</Link>
+        <Link href={internal?"/dashboard/payroll":"/dashboard/cabinet"}><Icon name="table"/>Préparer le mois</Link>
       </div>
-    ) : null;
+      {employeeCount===0 ? <details className="firstDemo">
+        <summary>Essayer avec une équipe fictive</summary>
+        <p>Les salariés et les données de démonstration sont fictifs. Ne transmettez aucun exemple à votre cabinet.</p>
+        <form action={generateDemoOrganization}><DemoOrgSubmitButton/></form>
+      </details>:null}
+    </details>
+  ) : null;
   return (
     <DashboardWorkspace
       firstName={user.firstName || ""}

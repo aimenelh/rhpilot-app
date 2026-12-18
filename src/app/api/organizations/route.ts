@@ -27,6 +27,7 @@ export async function POST(request: Request) {
   }
 
   const body = await request.json().catch(() => null);
+  const payrollProvider = body?.payrollProvider === "CABINET" || body?.payrollProvider === "INTERNAL" ? body.payrollProvider : "UNDECIDED";
   const name = typeof body?.name === "string" ? body.name.trim() : "";
   // SIRET obligatoire : les tests passent par les données de démonstration
   // et les tutoriels, un espace RH correspond toujours à une vraie entreprise.
@@ -60,6 +61,7 @@ export async function POST(request: Request) {
         organizationId: org.id,
         actorUserId: user.id,
         action: "organization.created",
+        metadata:{payrollProvider},
         entityType: "Organization",
         entityId: org.id,
       },

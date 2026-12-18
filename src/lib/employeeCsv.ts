@@ -1,7 +1,10 @@
 import { parseIsoDateOnly } from "@/lib/dateOnly";
+import { referencePattern } from "@/lib/cabinet/format";
 import { buildContractWorkTime } from "@/lib/contractWorkTime";
 
 export type ParsedEmployeeRow = {
+  line:number;
+  reference:string;
   firstName: string;
   lastName: string;
   civility: "MME" | "M" | "AUTRE" | null;
@@ -22,6 +25,8 @@ export type CsvParseError = { line: number; message: string };
 
 export type CsvParseResult = {
   rows: ParsedEmployeeRow[];
+  columns?:string[];
+  ignored?:string[];
   errors: CsvParseError[];
 };
 
@@ -32,7 +37,7 @@ const VALID_UNITS = ["DAYS", "WEEKS", "MONTHS"];
 const DAY_HEADERS = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"];
 
 /** Analyse une ligne CSV en tenant compte des guillemets (pour les champs contenant une virgule). */
-function parseCsvLine(line: string): string[] {
+export function parseCsvLine(line: string): string[] {
   const result: string[] = [];
   let current = "";
   let inQuotes = false;
@@ -52,6 +57,7 @@ function parseCsvLine(line: string): string[] {
       current += char;
     }
   }
+  if(inQuotes)return [];
   result.push(current);
   return result.map((cell) => cell.trim());
 }
@@ -77,9 +83,12 @@ export function parseEmployeeCsv(text: string): CsvParseResult {
   }
 
   const headerCells = parseCsvLine(lines[0]).map((cell) => cell.toLowerCase());
-  const colIndex = (name: string) => headerCells.indexOf(name);
+  if (new Set(headerCells).size!==headerCells.length) return {rows:[],errors:[{line:1,message:"Chaque en-tête doit être unique."}]};
+  const known=new Set<string>();
+  const colIndex = (name: string) => {known.add(name);return headerCells.indexOf(name)};
 
   const idx = {
+    reference:colIndex("matricule_cabinet"),
     firstName: colIndex("prenom"),
     lastName: colIndex("nom"),
     civility: colIndex("civilite"),
@@ -117,6 +126,11 @@ export function parseEmployeeCsv(text: string): CsvParseResult {
     const cells = parseCsvLine(lines[i]);
     const get = (index: number) => (index >= 0 && index < cells.length ? cells[index].trim() : "");
 
+    const reference=get(idx.reference).toUpperCase();
+    if(reference && !referencePattern.test(reference)){
+      errors.push({line:lineNumber,message:"Matricule du cabinet invalide. Vérifiez le format sur la fiche."});
+      continue;
+    }
     const firstName = get(idx.firstName);
     const lastName = get(idx.lastName);
     const hireDateRaw = get(idx.hireDate);
@@ -245,6 +259,7 @@ export function parseEmployeeCsv(text: string): CsvParseResult {
     }
 
     rows.push({
+      line:lineNumber,reference,
       firstName,
       lastName,
       civility: VALID_CIVILITIES.includes(civilityRaw)
@@ -272,5 +287,5 @@ export function parseEmployeeCsv(text: string): CsvParseResult {
     });
   }
 
-  return { rows, errors };
+  return { rows, errors,columns:headerCells.filter(h=>known.has(h)),ignored:headerCells.filter(h=>!known.has(h)) };
 }
