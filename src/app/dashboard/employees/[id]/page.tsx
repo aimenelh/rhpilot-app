@@ -1,5 +1,7 @@
 import {StageTools} from "./StageTools";
 import {JacketArt,Icon,colors,artIndex} from "@/components/atelier/Studio";
+import { siteCalendar } from "@/lib/workSitesData";
+import { locationOn,siteLabel } from "@/lib/workSites";
 import {dateKey} from "@/lib/pilotPlanning";
 import {FileRun,Launch} from "./FileRun";
 import { canUsePayroll } from "@/lib/payrollAccess";
@@ -77,6 +79,9 @@ export default async function EmployeeDetailPage({
   if (!employee) notFound();
 
   const canManageEmployee = isOrganizationAdmin(membership);
+  const siteToday=dateKey(new Date());
+  const sites=await siteCalendar(membership.organizationId,[employee.id],siteToday);
+  const workplace=siteLabel(sites.options,locationOn(sites.history[employee.id],siteToday));
   // L'onglet Paie suit l'accès anticipé au module Paie (lib/payrollAccess).
   const canSeePayroll = canUsePayroll(membership);
   const visibleTabs = TABS.filter((item) => item.key !== "paie" || canSeePayroll);
@@ -254,7 +259,7 @@ export default async function EmployeeDetailPage({
     {files.length>1?<div className="row browseFiles"><Link className="tool" aria-label="Dossier précédent" href={"/dashboard/employees/"+files[(index+files.length-1)%files.length].id}><Icon name="left"/></Link><span>{index+1} / {files.length}</span><Link className="tool" aria-label="Dossier suivant" href={"/dashboard/employees/"+files[(index+1)%files.length].id}><Icon name="right"/></Link></div>:null}
     </div></div>
     <div id="board"><article className={"personFile "+colors[artIndex(employee.id)%colors.length]}>
-    <div className="jacket"><JacketArt id={employee.id}/><div className="fileIdentity"><h2>{employee.firstName} {employee.lastName}</h2><p>{employee.position||"Poste non renseigné"}{employee.contractEndDate?" · "+statusLabel:""}</p></div>
+    <div className="jacket"><JacketArt id={employee.id}/><div className="fileIdentity"><h2>{employee.firstName} {employee.lastName}</h2><p>{employee.position||"Poste non renseigné"}{sites.options.length?" · "+workplace:""}{employee.contractEndDate?" · "+statusLabel:""}</p></div>
     <div className="job"><b>{employee.contractType?(CONTRACT_LABELS[employee.contractType]||employee.contractType)+" · ":""}{membership.organization.name}</b><small>Entrée le {formatDate(employee.hireDate)}</small></div></div>
     <nav className="fileNav tabs" aria-label="Rubriques de la fiche">{visibleTabs.filter(item=>canManageEmployee||item.key==="apercu").map(item=><Link className="studioTab" key={item.key} aria-current={tab===item.key?"page":undefined} href={href(item.key)} scroll={false}>{item.label}</Link>)}</nav>
     <div className="fileContent">
@@ -316,7 +321,8 @@ export default async function EmployeeDetailPage({
               {canManageEmployee ? <Link href={href("informations")} className="text-sm font-medium text-brand-primary hover:underline">Modifier</Link> : null}
             </div>
             <dl className="mt-3 grid gap-x-8 gap-y-3 rounded-xl border border-surface-border bg-white px-5 py-4 sm:grid-cols-3">
-              <div><dt className="text-xs text-ink-faint">Manager direct</dt><dd className="mt-0.5 text-sm text-ink">{manager ? getUserDisplayName(manager.user) : "Non défini"}</dd></div>
+              <div><dt className="text-xs text-ink-faint">Site de travail</dt><dd className="mt-0.5 text-sm text-ink">{workplace}{canManageEmployee?<Link className="ml-3 text-brand-primary underline" href={"/dashboard/configuration/sites?salarie="+employee.id}>Modifier</Link>:null}</dd></div>
+              <div><dt className="text-xs text-ink-faint">Responsable direct</dt><dd className="mt-0.5 text-sm text-ink">{manager ? getUserDisplayName(manager.user) : "Non défini"}</dd></div>
               <div><dt className="text-xs text-ink-faint">Catégorie professionnelle</dt><dd className="mt-0.5 text-sm text-ink">{employee.professionalCategory ?? "Non renseigné"}</dd></div>
               <div><dt className="text-xs text-ink-faint">Date d&apos;entrée</dt><dd className="mt-0.5 text-sm text-ink">{formatDate(employee.hireDate)}</dd></div>
               <div><dt className="text-xs text-ink-faint">Temps de travail</dt><dd className="mt-0.5 text-sm text-ink">{workTimeSummary}</dd></div>

@@ -132,6 +132,7 @@ export function AppShell({
   const items = entries.filter((item) => item[4] !== false);
   const main =
     pathname === "/dashboard/calendar/presences" ||
+    ["/dashboard/notifications", "/dashboard/configuration/sites", "/dashboard/configuration/organisation", "/dashboard/configuration/notifications", "/dashboard/configuration/parcours"].includes(pathname) ||
     pathname === "/dashboard/payroll/dsn" ||
     pathname.startsWith("/dashboard/payroll/dsn/") ||
     /^\/dashboard\/payroll\/(?!dsn$|social-test$)[^/]+$/.test(pathname) ||

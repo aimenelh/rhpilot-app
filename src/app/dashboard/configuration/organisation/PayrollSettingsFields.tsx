@@ -1,8 +1,9 @@
+"use client";
+import { useState } from "react";
 import { MaintenanceSettingsFields } from "./MaintenanceSettingsFields";
 import type { SickPayRule } from "@/lib/payroll/bulletin/params";
 
-import { Card } from "@/components/ui/Card";
-import { FieldHint, Input, Label, Select } from "@/components/ui/Field";
+import { FieldHint, Input, Select } from "@/components/ui/Field";
 
 export type PayrollSettingsValues = {
   /** Effectif saisi par l'entreprise (vide : calcul automatique). */
@@ -21,106 +22,248 @@ export type PayrollSettingsValues = {
   mealVoucherFaceValue: string;
   mealVoucherEmployerShare: string;
   transportEmployerShare: string;
-  prevoyance: Record<"cadre" | "nonCadre", Record<"employeeT1" | "employerT1" | "employeeT2" | "employerT2", string>>;
+  prevoyance: Record<
+    "cadre" | "nonCadre",
+    Record<"employeeT1" | "employerT1" | "employeeT2" | "employerT2", string>
+  >;
 };
 
 function RateInput({ name, defaultValue, label }: { name: string; defaultValue: string; label: string }) {
   return (
     <label className="block text-xs font-medium text-ink-soft">
       {label}
-      <Input name={name} type="number" min="0" max="20" step="0.001" inputMode="decimal" defaultValue={defaultValue} placeholder="0" className="mt-1" />
+      <Input
+        name={name}
+        type="number"
+        min="0"
+        max="20"
+        step="0.001"
+        inputMode="decimal"
+        defaultValue={defaultValue}
+        placeholder="0"
+        className="mt-1"
+      />
     </label>
   );
 }
 
-export function PayrollSettingsFields({ values }: { values: PayrollSettingsValues }) {
-  return (
-    <Card className="mt-4">
-      <h2 className="text-sm font-semibold text-ink">Paramètres de paie</h2>
-      <p className="mt-1 text-sm text-ink-soft">Ils déterminent les seuils de cotisations, le décompte des congés et les éléments calculés sur chaque bulletin.</p>
-
-      <div className="mt-4 grid gap-5 sm:grid-cols-2">
-        <div>
-          <Label htmlFor="payrollHeadcount">Effectif pour les seuils de cotisations</Label>
-          <p className="mt-1 text-sm text-ink">Calculé automatiquement : {values.automaticHeadcount} salarié{values.automaticHeadcount === "0" || values.automaticHeadcount === "1" ? "" : "s"} ce mois-ci</p>
-          <Input id="payrollHeadcount" name="payrollHeadcount" type="number" min="0" step="0.01" defaultValue={values.payrollHeadcount} placeholder="Laisser vide" className="mt-2" />
-          <FieldHint>L’effectif est calculé chaque mois, hors apprentis et contrats de professionnalisation, temps partiels au prorata. Ne saisissez un effectif que si l&apos;Urssaf en retient un autre, par exemple si vous avez franchi le seuil de 11 ou de 50 salariés depuis moins de 5 ans (règle de la loi Pacte).</FieldHint>
-        </div>
-        <div>
-          <Label htmlFor="mobilityRate">Versement mobilité</Label>
-          <p className="mt-1 text-sm text-ink">
-            {values.mobilityRate
-              ? <>Taux saisi par vous : {values.mobilityRate.replace(".", ",")} %</>
-              : values.mobilityAutomatic
-                ? <>Automatique : {values.mobilityAutomatic.rate} %</>
-                : values.mobilityCommuneKnown
-                  ? <>Automatique, vérifié à chaque calcul de paie</>
-                  : <>Automatique dès que la commune de l&apos;établissement est connue</>}
-          </p>
-          {!values.mobilityRate && values.mobilityAutomatic?.detail ? <p className="mt-0.5 text-xs text-ink-faint">{values.mobilityAutomatic.detail}{values.mobilityAutomatic.checkedAt ? ` Vérifié le ${values.mobilityAutomatic.checkedAt}.` : ""}</p> : null}
-          <Input id="mobilityRate" name="mobilityRate" type="number" min="0" max="3.2" step="0.001" defaultValue={values.mobilityRate} placeholder="Laisser vide" className="mt-2" />
-          <FieldHint>Le taux vient du barème officiel de l&apos;Urssaf pour la commune de l&apos;établissement et n&apos;est dû qu&apos;à partir de 11 salariés. Videz ce champ pour revenir au barème si vous aviez saisi un taux.</FieldHint>
-        </div>
-        <div>
-          <Label htmlFor="paidLeaveMethod">Décompte des congés payés</Label>
-          <Select id="paidLeaveMethod" name="paidLeaveMethod" defaultValue={values.paidLeaveMethod}>
-            <option value="OUVRABLES">Jours ouvrables (30 jours par an)</option>
-            <option value="OUVRES">Jours ouvrés (25 jours par an)</option>
+export function PayrollSettingsFields({
+  values: v,
+  section,
+  atmp,
+}: {
+  values: PayrollSettingsValues;
+  section: string;
+  atmp: string;
+}) {
+  const [method, setMethod] = useState(v.paidLeaveMethod);
+  const [days, setDays] = useState(() => v.paidLeaveWorkingDays ?? [true, true, true, true, true, false, false]);
+  if (section === "conges")
+    return (
+      <>
+        <label>
+          Comment compter les congés ?
+          <Select
+            name="paidLeaveMethod"
+            value={method}
+            onChange={(e) => setMethod(e.target.value === "OUVRES" ? "OUVRES" : "OUVRABLES")}
+          >
+            <option value="OUVRABLES">Jours ouvrables · 30 par an</option>
+            <option value="OUVRES">Jours ouvrés · 25 par an</option>
           </Select>
-          <p className="mt-3 text-xs font-medium text-ink-soft">Calendrier des congés en jours ouvrés</p>
-          <div className="mt-2 flex flex-wrap gap-3">
-            {["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche"].map((label, day) => <label key={label} className="flex items-center gap-1.5 text-xs text-ink-soft"><input type="checkbox" name={`paidLeaveWorkingDays.${day}`} value="1" defaultChecked={values.paidLeaveWorkingDays?.[day] === true} />{label}</label>)}
-          </div>
-          <FieldHint>Avec 25 jours ouvrés, cochez les cinq jours du calendrier de congés de l&apos;entreprise. Il s&apos;applique aussi aux temps partiels et diffère de leurs jours de présence. Il n&apos;est pas utilisé pour les 30 jours ouvrables.</FieldHint>
-        </div>
-        <div>
-          <Label htmlFor="ijssSubrogation">Subrogation des indemnités journalières</Label>
-          <Select id="ijssSubrogation" name="ijssSubrogation" defaultValue={values.ijssSubrogation ? "1" : "0"}>
-            <option value="1">Oui, l&apos;entreprise perçoit les IJSS et les reverse sur le bulletin</option>
-            <option value="0">Non, la CPAM verse les IJSS au salarié</option>
-          </Select>
-        </div>
-        <div>
-          <Label htmlFor="workedSolidarityDay">Lundi de Pentecôte</Label>
-          <Select id="workedSolidarityDay" name="workedSolidarityDay" defaultValue={values.workedSolidarityDay ? "1" : "0"}>
-            <option value="0">Chômé comme les autres jours fériés</option>
-            <option value="1">Travaillé au titre de la journée de solidarité</option>
-          </Select>
-        </div>
-        <div>
-          <Label htmlFor="transportEmployerShare">Prise en charge du transport public (%)</Label>
-          <Input id="transportEmployerShare" name="transportEmployerShare" type="number" min="50" max="100" step="0.01" defaultValue={values.transportEmployerShare} placeholder="50" />
-          <FieldHint>Au moins 50 % du prix de l&apos;abonnement ; exonérée jusqu&apos;à 75 %.</FieldHint>
-        </div>
-        <div>
-          <Label htmlFor="mealVoucherFaceValue">Valeur d&apos;un titre-restaurant (€)</Label>
-          <Input id="mealVoucherFaceValue" name="mealVoucherFaceValue" type="number" min="0.01" step="0.01" defaultValue={values.mealVoucherFaceValue} placeholder="Ex. 10" />
-        </div>
-        <div>
-          <Label htmlFor="mealVoucherEmployerShare">Part patronale du titre-restaurant (%)</Label>
-          <Input id="mealVoucherEmployerShare" name="mealVoucherEmployerShare" type="number" min="50" max="60" step="0.01" defaultValue={values.mealVoucherEmployerShare} placeholder="Ex. 50" />
-          <FieldHint>Entre 50 % et 60 % de la valeur du titre pour bénéficier de l&apos;exonération.</FieldHint>
-        </div>
-      </div>
-
-      <MaintenanceSettingsFields kind="sickPayRule" rule={values.sickPayRule} />
-      <MaintenanceSettingsFields kind="workAccidentPayRule" rule={values.workAccidentPayRule} />
-
-      <div className="mt-6 border-t border-surface-border pt-5">
-        <h3 className="text-sm font-semibold text-ink">Prévoyance (taux en %)</h3>
-        <p className="mt-1 text-xs leading-5 text-ink-faint">Taux du contrat de prévoyance sur la tranche 1 (jusqu&apos;au plafond) et la tranche 2. Pour les cadres, la part patronale sur la tranche 1 est d&apos;au moins 1,50 % ; ce minimum est appliqué si le taux saisi est inférieur.</p>
-        {(["cadre", "nonCadre"] as const).map((population) => (
-          <div key={population} className="mt-4">
-            <p className="text-xs font-semibold uppercase tracking-wider text-ink-faint">{population === "cadre" ? "Cadres" : "Non-cadres"}</p>
-            <div className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-4">
-              <RateInput name={`prevoyance.${population}.employeeT1`} label="Salarié T1" defaultValue={values.prevoyance[population].employeeT1} />
-              <RateInput name={`prevoyance.${population}.employerT1`} label="Employeur T1" defaultValue={values.prevoyance[population].employerT1} />
-              <RateInput name={`prevoyance.${population}.employeeT2`} label="Salarié T2" defaultValue={values.prevoyance[population].employeeT2} />
-              <RateInput name={`prevoyance.${population}.employerT2`} label="Employeur T2" defaultValue={values.prevoyance[population].employerT2} />
+        </label>
+        {method === "OUVRES" ? (
+          <fieldset>
+            <legend>Jours comptés pour les congés</legend>
+            <p>Choisissez cinq jours pour l’entreprise. Ce calendrier s’applique aussi aux temps partiels.</p>
+            <div className="cfgWeek">
+              {["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche"].map((label, i) => (
+                <label className="cfgCheck" key={label}>
+                  <input
+                    type="checkbox"
+                    checked={!!days[i]}
+                    value="1"
+                    name={"paidLeaveWorkingDays." + i}
+                    onChange={(e) => setDays(days.map((b, k) => (k === i ? e.target.checked : b)))}
+                  />
+                  {label}
+                </label>
+              ))}
             </div>
+            <small aria-live="polite">{days.filter(Boolean).length} jours sélectionnés sur 5</small>
+          </fieldset>
+        ) : (
+          <p>Le calendrier de cinq jours est utilisé uniquement pour le décompte en jours ouvrés.</p>
+        )}
+        <label>
+          Lundi de Pentecôte
+          <Select name="workedSolidarityDay" defaultValue={v.workedSolidarityDay ? "1" : "0"}>
+            <option value="0">Jour férié non travaillé</option>
+            <option value="1">Travaillé pour la journée de solidarité</option>
+          </Select>
+        </label>
+      </>
+    );
+  if (section === "avantages")
+    return (
+      <>
+        <label>
+          Part de l’abonnement de transport remboursée (%)
+          <Input
+            name="transportEmployerShare"
+            type="number"
+            min="50"
+            max="100"
+            step="0.01"
+            required
+            defaultValue={v.transportEmployerShare}
+          />
+        </label>
+        <fieldset>
+          <legend>Titres-restaurant</legend>
+          <p>Si vous n’en proposez pas, laissez les deux champs vides.</p>
+          <div className="cfgPair">
+            <label>
+              Valeur d’un titre (€)
+              <Input
+                name="mealVoucherFaceValue"
+                type="number"
+                placeholder="10"
+                inputMode="decimal"
+                min="0.01"
+                max="100"
+                step="0.01"
+                defaultValue={v.mealVoucherFaceValue}
+              />
+            </label>
+            <label>
+              Part de l’entreprise (%)
+              <Input
+                name="mealVoucherEmployerShare"
+                type="number"
+                min="50"
+                max="60"
+                step="0.01"
+                placeholder="50"
+                defaultValue={v.mealVoucherEmployerShare}
+              />
+            </label>
           </div>
+        </fieldset>
+      </>
+    );
+  if (section === "cotisations")
+    return (
+      <>
+        <label>
+          Taux accidents du travail et maladies professionnelles (%)
+          <Input
+            type="number"
+            name="atmpRate"
+            min="0"
+            max="100"
+            inputMode="decimal"
+            step="0.0001"
+            defaultValue={atmp}
+            placeholder="Ex. 0,90"
+          />
+        </label>
+        <p>
+          Reprenez le taux AT/MP de votre notification annuelle sur{" "}
+          <a target="_blank" rel="noreferrer" href="https://www.net-entreprises.fr/">
+            Net-entreprises
+          </a>
+          .
+        </p>
+        <label>
+          Effectif retenu pour les cotisations
+          <Input
+            name="payrollHeadcount"
+            type="number"
+            min="0"
+            step="0.01"
+            defaultValue={v.payrollHeadcount}
+            placeholder={"Calcul automatique · " + v.automaticHeadcount}
+          />
+        </label>
+        <p>
+          RH Pilot calcule un effectif de {v.automaticHeadcount} ce mois-ci. Saisissez une valeur uniquement si
+          l’Urssaf retient un autre effectif.
+        </p>
+        <label>
+          Versement mobilité (%)
+          <Input
+            name="mobilityRate"
+            type="number"
+            min="0"
+            max="3.2"
+            step="0.001"
+            defaultValue={v.mobilityRate}
+            placeholder={v.mobilityAutomatic ? v.mobilityAutomatic.rate + " % (automatique)" : "Calcul automatique"}
+          />
+        </label>
+        <p>
+          {v.mobilityCommuneKnown
+            ? "Laissez vide pour utiliser le barème de la commune."
+            : "Renseignez la commune dans l’adresse pour utiliser le barème automatique."}
+        </p>
+        {v.mobilityAutomatic?.detail ? (
+          <details>
+            <summary>Origine du taux</summary>
+            <p>
+              {v.mobilityAutomatic.detail} {v.mobilityAutomatic.checkedAt}
+            </p>
+          </details>
+        ) : null}
+      </>
+    );
+  if (section === "arrets")
+    return (
+      <>
+        <label>
+          Qui reçoit les indemnités journalières de la CPAM ?
+          <Select name="ijssSubrogation" defaultValue={v.ijssSubrogation ? "1" : "0"}>
+            <option value="1">L’entreprise (subrogation)</option>
+            <option value="0">Le salarié directement</option>
+          </Select>
+        </label>
+        <MaintenanceSettingsFields kind="sickPayRule" rule={v.sickPayRule} />
+        <MaintenanceSettingsFields kind="workAccidentPayRule" rule={v.workAccidentPayRule} />
+      </>
+    );
+  if (section === "prevoyance")
+    return (
+      <>
+        <p>
+          Reprenez les pourcentages de votre contrat. La première tranche va jusqu’au plafond de la Sécurité
+          sociale, la seconde correspond à la part au-dessus.
+        </p>
+        {(["cadre", "nonCadre"] as const).map((k) => (
+          <fieldset key={k}>
+            <legend>{k === "cadre" ? "Cadres" : "Non-cadres"}</legend>
+            {(["T1", "T2"] as const).map((t) => (
+              <div key={t} className="cfgPair">
+                <RateInput
+                  name={"prevoyance." + k + ".employee" + t}
+                  label={"Salarié · tranche " + t[1] + " (%)"}
+                  defaultValue={v.prevoyance[k][`employee${t}`]}
+                />
+                <RateInput
+                  name={"prevoyance." + k + ".employer" + t}
+                  label={"Entreprise · tranche " + t[1] + " (%)"}
+                  defaultValue={v.prevoyance[k][`employer${t}`]}
+                />
+              </div>
+            ))}
+            {k === "cadre" ? (
+              <FieldHint>
+                Pour les cadres, RH Pilot applique au minimum 1,50 % à la part de l’entreprise sur la première
+                tranche.
+              </FieldHint>
+            ) : null}
+          </fieldset>
         ))}
-      </div>
-    </Card>
-  );
+      </>
+    );
+  return null;
 }

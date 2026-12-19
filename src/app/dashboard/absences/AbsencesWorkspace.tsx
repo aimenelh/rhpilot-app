@@ -89,6 +89,8 @@ type Props = {
   initialId?: string;
   view?: string;
   initialDay?: string;
+  locations?: { history: import("@/lib/workSites").LocationMap; options: import("@/lib/workSites").LocationOption[] };
+  initialSite?: string;
   coverage: PresenceLeave[];
   markers?: Milestone[];
   employees: Employee[];
@@ -203,7 +205,7 @@ export default function AbsencesWorkspace({
   initialStats,
   initialId,
   view,
-  initialDay,
+  initialDay, locations, initialSite,
   markers = [],
   holidays,
   coverage,
@@ -411,6 +413,7 @@ export default function AbsencesWorkspace({
             markers={markers}
             employees={employees}
             initialDay={startDay}
+            locations={locations} initialSite={initialSite}
             onFocus={focus}
             onRange={(preset) => setEditor({ mode: "create", absence: null, preset })}
             onOpen={(id) => {

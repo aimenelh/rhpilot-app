@@ -210,7 +210,13 @@ export async function createEmployee(
     if (!manager) return { error: "Ce manager ne fait pas partie de votre organisation." };
   }
 
+  const siteId = String(formData.get("siteId") ?? "").trim();
   const employee = await prisma.$transaction(async (tx) => {
+    if(siteId) {
+      await tx.$queryRaw`SELECT id FROM organizations WHERE id=${membership.organizationId} FOR UPDATE`;
+      const site=await tx.workSite.findFirst({where:{id:siteId,organizationId:membership.organizationId,archivedOn:null}});
+      if(!site)return null;
+    }
     const created = await tx.employee.create({
       data: {
         organizationId: membership.organizationId,
@@ -229,6 +235,7 @@ export async function createEmployee(
         dependentChildren: parseDependentChildren(fields.dependentChildrenRaw) as number | null,
       },
     });
+    if(siteId)await tx.siteAssignment.create({data:{organizationId:membership.organizationId,employeeId:created.id,siteId,since:created.hireDate,revision:randomUUID()}});
     await saveEmployeeWorkProfile(tx, {
       organizationId: membership.organizationId,
       employeeId: created.id,
@@ -242,12 +249,15 @@ export async function createEmployee(
         organizationId: membership.organizationId,
         actorUserId: user.id,
         action: "employee.created",
+        ...(siteId?{metadata:{siteId}}:{}),
         entityType: "Employee",
         entityId: created.id,
       },
     });
     return created;
   });
+  if(!employee)return {error:"Le site sélectionné n’est plus disponible."};
+  revalidatePath("/dashboard/configuration/sites");
 
   revalidatePath("/dashboard");
   revalidatePath("/dashboard/employees");

@@ -222,6 +222,7 @@ function SubmitButton({ label }: { label: string }) {
 }
 
 export function EmployeeForm({
+  sites,
   action,
   defaultValues,
   potentialManagers,
@@ -230,6 +231,7 @@ export function EmployeeForm({
   action: (state: EmployeeFormState, formData: FormData) => Promise<EmployeeFormState>;
   defaultValues: DefaultValues;
   potentialManagers: ManagerOption[];
+  sites?: {id:string;name:string}[];
   submitLabel: string;
 }) {
   const [state, formAction] = useFormState<EmployeeFormState, FormData>(action, undefined);
@@ -624,8 +626,16 @@ export function EmployeeForm({
           )}
         </div>
 
+        {sites?.length ? <div>
+          <Label htmlFor="siteId">Site de travail</Label>
+          <Select id="siteId" name="siteId" defaultValue="">
+            <option value="">Sans site</option>
+            {sites.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}
+          </Select>
+          <FieldHint>Le rattachement démarre à la date d’entrée.</FieldHint>
+        </div> : null}
         <div>
-          <Label htmlFor="managerMembershipId">Manager direct</Label>
+          <Label htmlFor="managerMembershipId">Responsable direct</Label>
           <Select
             id="managerMembershipId"
             name="managerMembershipId"

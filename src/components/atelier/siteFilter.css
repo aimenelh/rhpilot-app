@@ -1,0 +1,45 @@
+.live-studio .locationFilter {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 100%;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 550;
+}
+.live-studio .locationFilter select {
+  min-width: 0;
+  max-width: min(100%, 290px);
+  min-height: 44px;
+  background: white;
+  border: 1px solid #d6d4cc;
+  border-radius: 8px;
+  padding: 8px 10px;
+  color: inherit;
+  font-size: 16px;
+  font-weight: 400;
+}
+.live-studio .locationFilter select:focus-visible {
+  outline: 2px solid #206450;
+  outline-offset: 2px;
+}
+.live-studio .directoryTools:has(.locationFilter) {
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.live-studio .month > .locationFilter {
+  margin: 4px 0 16px;
+}
+.live-studio .rosterSheet .rosterCell.otherLocation {
+  background: repeating-linear-gradient(45deg, #f3f6f7 0 6px, #d6e0e5 6px 7px);
+  cursor: default;
+}
+@media (max-width: 740px) {
+  .live-studio .locationFilter {
+    width: 100%;
+  }
+  .live-studio .locationFilter select {
+    flex: 1;
+    max-width: none;
+  }
+}
