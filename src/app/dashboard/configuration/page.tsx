@@ -8,7 +8,7 @@ import "./settings.css";
 
 export const metadata = { title: "Configuration" };
 export const dynamic = "force-dynamic";
-export default async function ConfigurationPage() {
+export default async function ConfigurationPage({ searchParams }: { searchParams: { saved?: string } }) {
   const member = await getCurrentMembership();
   if (!member) redirect("/dashboard");
   const admin = isOrganizationAdmin(member);
@@ -31,6 +31,11 @@ export default async function ConfigurationPage() {
           <div className="officeTitle">
             <h2>{member.organization.name}</h2>
           </div>
+          {!admin && searchParams?.saved === "role" ? (
+            <p className="cfgNotice" role="status">
+              Votre fonction a été enregistrée.
+            </p>
+          ) : null}
           <div className="cfgColumns">
             <div>
               {admin ? (

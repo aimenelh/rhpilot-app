@@ -62,7 +62,7 @@ export function PayrollSettingsFields({
     return (
       <>
         <label>
-          Comment comptez-vous les jours de congé ?
+          Comment compter les congés ?
           <Select
             name="paidLeaveMethod"
             value={method}

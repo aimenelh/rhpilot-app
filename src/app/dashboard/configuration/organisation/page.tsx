@@ -238,7 +238,12 @@ export default async function OrganisationConfigPage({ searchParams }: Organisat
               <div className="officeTitle">
                 <h2>{sections[section]}</h2>
               </div>
-              <Editor key={section} section={section} version={o.updatedAt.toISOString()}>
+              <Editor
+                key={section}
+                section={section}
+                back={back}
+                version={(section === "role" ? m : o).updatedAt.toISOString()}
+              >
                 {section === "role" ? (
                   <>
                     <label>

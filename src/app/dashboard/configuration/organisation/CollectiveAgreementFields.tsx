@@ -61,6 +61,7 @@ export function CollectiveAgreementFields({
     setIdcc(normalized);
     const match = options.find((agreement) => agreement.idcc === normalized);
     if (match) setName(match.name);
+    else if (normalized !== idcc && idcc.length === 4) setName("");
   }
 
   function handleNameChange(value: string) {
@@ -72,6 +73,8 @@ export function CollectiveAgreementFields({
         (normalized === "syntec" && agreement.idcc === "1486"),
     );
     if (match) setIdcc(match.idcc);
+    else if (options.some((agreement) => agreement.idcc === idcc) || (defaultIdcc && idcc === defaultIdcc))
+      setIdcc("");
   }
 
   return (
@@ -98,7 +101,7 @@ export function CollectiveAgreementFields({
             </option>
           ))}
         </select>
-        <FieldHint>Si elle ne figure pas dans la liste, saisissez son identifiant ou son nom ci-dessous.</FieldHint>
+        <FieldHint>Si elle ne figure pas dans la liste, indiquez son identifiant et son nom.</FieldHint>
       </div>
 
       <div className="grid gap-4 md:grid-cols-2">

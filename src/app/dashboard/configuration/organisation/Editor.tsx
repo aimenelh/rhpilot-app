@@ -3,8 +3,17 @@ import { useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { saveCompanySection } from "../../settings/organizationActions";
-const base = "/dashboard/configuration/organisation";
-export function Editor({ section, version, children }: { section: string; version: string; children: ReactNode }) {
+export function Editor({
+  section,
+  version,
+  back,
+  children,
+}: {
+  section: string;
+  version: string;
+  back: string;
+  children: ReactNode;
+}) {
   const router = useRouter(),
     guard = useRef(false);
   const [pending, setPending] = useState(false),
@@ -22,7 +31,7 @@ export function Editor({ section, version, children }: { section: string; versio
         try {
           const response = await saveCompanySection(section, version, values);
           if (response.ok) {
-            router.replace(base + "?saved=" + section);
+            router.replace(back + "?saved=" + section);
             return;
           }
           setError(response.error ?? "Vérifiez les informations saisies.");
@@ -43,7 +52,7 @@ export function Editor({ section, version, children }: { section: string; versio
         <button className="cfgBtn primary" disabled={pending}>
           {pending ? "Enregistrement…" : "Enregistrer"}
         </button>
-        <Link className="cfgBtn" href={base}>
+        <Link className="cfgBtn" href={back}>
           Annuler
         </Link>
       </div>

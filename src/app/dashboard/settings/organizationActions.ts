@@ -157,6 +157,8 @@ export async function saveCompanySection(
     return { error: "Le formulaire est incomplet. Actualisez la page." };
   try {
     if (section === "role") {
+      if (version !== membership.updatedAt.toISOString())
+        return { error: "Votre fonction a changé. Actualisez la page." };
       const role = text("functionalRole");
       if (role !== "" && role !== "RH" && role !== "DIRIGEANT") return { error: "Choisissez votre fonction." };
       const updated = await prisma.membership.updateMany({
@@ -206,6 +208,14 @@ export async function saveCompanySection(
           if (org.mobilityRateSource !== "MANUEL") Object.assign(data, refresh);
         }
       } else if (section === "convention") {
+        // Les dossiers historiques peuvent ne contenir qu’un libellé libre.
+        if (
+          !org.collectiveAgreementId &&
+          !text("collectiveAgreementIdcc") &&
+          org.conventionCollective?.trim() &&
+          text("collectiveAgreementName") === org.conventionCollective.trim()
+        )
+          return { ok: true };
         const cc = await resolveCollectiveAgreement(formData);
         data = { collectiveAgreementId: cc?.id ?? null, conventionCollective: cc?.name ?? null };
       } else if (section === "mutuelle") {

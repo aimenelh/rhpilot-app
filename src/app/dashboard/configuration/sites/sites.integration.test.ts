@@ -78,7 +78,14 @@ async function fixture() {
     changeSites({ op: "assign", people: staff ?? (await people()), siteId, date });
   const org = () => prisma.organization.findUniqueOrThrow({ where: { id: organizationId } });
   const save = async (section: string, data: Record<string, string>) =>
-    saveCompanySection(section, (await org()).updatedAt.toISOString(), form(data));
+    saveCompanySection(
+      section,
+      (section === "role"
+        ? await prisma.membership.findFirstOrThrow({ where: { organizationId, userId: authState.userId! } })
+        : await org()
+      ).updatedAt.toISOString(),
+      form(data),
+    );
   return { organizationId, other, user, owner, a, b, c, manager, sites, newSite, people, move, org, save };
 }
 describe.skipIf(!process.env.DATABASE_URL)("Établissements et réglages par rubrique", () => {
@@ -235,6 +242,18 @@ describe.skipIf(!process.env.DATABASE_URL)("Établissements et réglages par rub
       ),
     ).toHaveProperty("error");
   });
+  it("préserve une convention historique sans identifiant et refuse un autre nom inconnu", async () => {
+    const name = "Libellé historique " + randomUUID();
+    await prisma.organization.update({ where: { id: f.organizationId }, data: { conventionCollective: name } });
+    const fields = { collectiveAgreementName: name, collectiveAgreementIdcc: "" };
+    expect(await f.save("convention", fields)).toEqual({ ok: true });
+    expect(await f.save("convention", { ...fields, collectiveAgreementName: name + " bis" })).toHaveProperty(
+      "error",
+    );
+    expect(await f.org()).toMatchObject({ collectiveAgreementId: null, conventionCollective: name });
+    expect(await f.save("convention", { ...fields, collectiveAgreementName: "" })).toEqual({ ok: true });
+    expect((await f.org()).conventionCollective).toBeNull();
+  });
   it("enregistre les avantages, vérifie les valeurs associées et refuse les écritures hors périmètre", async () => {
     const benefits = { mealVoucherEmployerShare: "55", mealVoucherFaceValue: "", transportEmployerShare: "65" };
     expect(await f.save("avantages", benefits)).toHaveProperty("error");
@@ -245,6 +264,7 @@ describe.skipIf(!process.env.DATABASE_URL)("Établissements et réglages par rub
     expect(
       await f.save("mutuelle", { healthPlanMonthlyAmount: "0.1", healthPlanEmployerRate: "60" }),
     ).toHaveProperty("error");
+    expect(await saveCompanySection("role", "ancienne", form({ functionalRole: "RH" }))).toHaveProperty("error");
     expect(await f.save("role", { functionalRole: "RH" })).toEqual({ ok: true });
     expect(Number((await f.org()).healthPlanMonthlyAmount)).toBe(47);
   });
