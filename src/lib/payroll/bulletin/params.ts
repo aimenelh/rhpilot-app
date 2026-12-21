@@ -49,6 +49,7 @@ export const SMIC_HOURLY: readonly Dated<number>[] = [
   { from: "2026-01-01", value: 12.02, source: "Décret portant relèvement du salaire minimum de croissance au 1er janvier 2026 (12,02 €/h)" },
   { from: "2026-06-01", value: 12.31, source: "Revalorisation automatique du Smic au 1er juin 2026 (12,31 €/h, +2,41 %)" },
   { from: "2026-12-01", until: "2026-12-31", value: 12.51, source: "Décret n° 2026-1082 du 25 novembre 2026 (JO du 26 novembre 2026) : Smic à 12,51 €/h au 1er décembre 2026 (+1,6 %, revalorisation anticipée et coup de pouce)" },
+  { from: "2027-01-01", until: "2027-12-31", value: 12.51, source: "Pas de revalorisation au 1er janvier 2027 hors Mayotte : la hausse anticipée du 1er décembre dépasse la revalorisation légale (compte rendu du Conseil des ministres du 17 décembre 2026 ; décret n° 2026-1196 du 17 décembre 2026, JO du 18 décembre, Mayotte seule) — https://www.legifrance.gouv.fr/jorf/id/JORFTEXT000055279332" },
 ];
 
 /**

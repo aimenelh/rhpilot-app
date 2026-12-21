@@ -23,7 +23,9 @@ describe("passage de décembre 2026 à janvier 2027", () => {
     expect(valueAt(AGIRC_ARRCO_RATES, new Date("2027-12-31"), "Retraite")).toMatchObject({
       from: "2027-01-01", value: { retraiteT1Employee: 0.0315, retraiteT2Employer: 0.1295, cetEmployee: 0.0014, apecEmployer: 0.00036 },
     });
-    expect(() => valueAt(SMIC_HOURLY, first, "Smic")).toThrow(MissingParameterError);
+    // Smic inchangé au 1er janvier 2027 hors Mayotte (décret n° 2026-1196, Mayotte seule).
+    expect(valueAt(SMIC_HOURLY, first, "Smic")).toMatchObject({ value: 12.51, from: "2027-01-01", source: expect.stringContaining("JORFTEXT000055279332") });
+    expect(() => valueAt(SMIC_HOURLY, next, "Smic")).toThrow(MissingParameterError);
     expect(() => valueAt(CONTRIBUTION_RATES, first, "Cotisations")).toThrow(MissingParameterError);
     expect(() => valueAt(RGDU, first, "RGDU")).toThrow(MissingParameterError);
     expect(() => valueAt(PMSS, next, "PMSS")).toThrow(MissingParameterError);
